@@ -134,6 +134,8 @@ static func _check_combat(ctx: Dictionary, bundle: Dictionary) -> void:
 		return
 	var sc: Dictionary = scenarios[0]
 	var base: Dictionary = sc.get("base", {}).duplicate(true)
+	# This fixture checks uninterrupted combat; reroll event coverage lives in reroll_cases.gd.
+	base.rerollHolder = null
 	var opened := LocalSession.open(bundle, 1.0)
 	expect.call(opened.ok, "集成·战斗：会话可从 08 数据包开局")
 	if not opened.ok:
@@ -223,6 +225,15 @@ static func _check_barrage(ctx: Dictionary, bundle: Dictionary) -> void:
 				str(action.get("type", "")), str(outcome.get("errorMessage", ""))])
 			if not outcome.ok:
 				accepted_all = false
+				break
+			while session.state().get("reroll") is Dictionary:
+				var kept: Dictionary = session.dispatch({"kind": "command", "action": {
+					"type": "resolve-reroll", "decision": "keep"}})
+				expect.call(kept.ok, "集成·炮击：当前持有方确认骰面")
+				if not kept.ok:
+					accepted_all = false
+					break
+			if not accepted_all:
 				break
 		if accepted_all:
 			expect.call(session.state().get("barrageHistory", []).size() > history_before,

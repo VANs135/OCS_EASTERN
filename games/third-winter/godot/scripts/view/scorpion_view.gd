@@ -9,6 +9,8 @@ const Reinforcement := preload("res://works/third-winter/rules/reinforcement.gd"
 const Combat := preload("res://works/third-winter/rules/combat.gd")
 const CombatResult := preload("res://works/third-winter/rules/combat_result.gd")
 const Barrage := preload("res://works/third-winter/rules/barrage.gd")
+const LogisticsMenu := preload("res://scripts/view/scorpion_logistics_menu.gd")
+const StockRecovery := preload("res://works/third-winter/rules/stock_recovery.gd")
 const SpPayment := preload("res://works/third-winter/rules/sp_payment.gd")
 const ReinforcementBoard := preload("res://works/third-winter/rules/reinforcement_board.gd")
 const SupplyPhase := preload("res://works/third-winter/rules/supply_phase.gd")
@@ -37,6 +39,8 @@ static func side_name(side: String) -> String:
 
 
 static func decision_side(state: Dictionary) -> String:
+	if state.get("reroll") is Dictionary:
+		return str(state.get("rerollHolder", ""))
 	if state.kind == "setup":
 		return state.opening.seat
 	if str(state.cursor.phase) == "reaction":
@@ -247,7 +251,7 @@ static func _project_phase(record: Dictionary, selection: Dictionary, data: Dict
 		"phase": phase, "phaseId": str(state.cursor.phase),
 		"roster": entries, "stack": _stack(selection, stacks, entries), "stacking": [],
 		"unitId": unit_id, "unitIds": unit_ids, "hex": picked_hex, "route": [],
-		"actions": actions, "menu": _menu_keys(menu_entries(state, actor, selection, data), revision),
+		"actions": actions, "menu": _menu_keys(menu_entries(state, viewer if state.get("reroll") is Dictionary else actor, selection, data), revision),
 		"ended": state.get("victory") != null,
 		"turnNumber": int(state.turn.number), "phasingSide": str(state.cursor.phasing),
 		"transportStock": transport_stock(state.get("units", {}), viewer, data),
@@ -266,6 +270,8 @@ static func _closable_phase(phase: String) -> bool:
 ## Mirrors desktop/local/actions.mjs `supplyChoices` and the segment closing commands.
 static func playing_choices(state: Dictionary, side: String, selection: Dictionary,
 		data: Dictionary) -> Array:
+	if state.get("reroll") is Dictionary:
+		return []
 	var phase := str(state.cursor.get("phase"))
 	if phase == "supply":
 		return _supply_choices(state, side, selection, data)
@@ -274,10 +280,13 @@ static func playing_choices(state: Dictionary, side: String, selection: Dictiona
 
 
 static func _supply_choices(state: Dictionary, side: String, selection: Dictionary, data: Dictionary) -> Array:
-	var decision := SupplyPhase.decision(state, side)
+	var decision := SupplyPhase.decision(state, side, data)
 	var step := str(decision.get("step", ""))
 	var window: Dictionary = state.get("supply", {})
 	var names: Dictionary = data.view.get("catalog", {}).get("definitions", {})
+	## OCS v4.3 §12.10：强制恢复是阶段义务，主清单不依赖当前选子，避免选中无关算子时无路可走。
+	if step == "recover-internal-stocks":
+		return LogisticsMenu.recovery_choices(state, side, decision.get("unitIds", []), data)
 	if step == "choose-formation-trace":
 		var formation := str(decision.get("formation", ""))
 		var pending: Dictionary = {}
@@ -369,8 +378,11 @@ static func _feed_choices(state: Dictionary, side: String, selection: Dictionary
 		var re: int = StepLoss.remaining(state.get("units", {}).get(id, {}))
 		portions.append({"unitId": id, "re": re})
 		total += re
-	## Internal-stock recovery only intervenes for counters that carry `internalStocks`; the native
-	## 08 state never does, so `planScorpionStockRecovery` settles without spending here.
+	# OCS v4.3 §12.10: preview compulsory recovery/debit on an isolated snapshot.
+	var recovery := StockRecovery.settle(state, data)
+	if not recovery.ok:
+		return []
+	state = recovery.value
 	var ledger: RefCounted = SpPayment.new(state, side, data)
 	var cost := int(ceil(float(total) / 2.0))
 	var choices: Array = []
@@ -471,7 +483,7 @@ static func project_playing(record: Dictionary, selection: Dictionary, data: Dic
 		"phase": phase, "phaseId": str(state.cursor.phase),
 		"roster": entries, "stack": _stack(selection, stacks, entries), "stacking": [],
 		"unitId": unit_id, "unitIds": unit_ids, "hex": picked_hex, "route": [],
-		"actions": actions, "menu": _menu_keys(menu_entries(state, actor, picked, data), revision), "ended": false,
+		"actions": actions, "menu": _menu_keys(menu_entries(state, viewer if state.get("reroll") is Dictionary else actor, picked, data), revision), "ended": false,
 			"turnNumber": int(state.turn.number), "phasingSide": str(state.cursor.phasing),
 			"transportStock": transport_stock(state.get("units", {}), viewer, data),
 			"breakdownStock": breakdown_stock(state.get("units", {}), state.get("pieces", []), data),
@@ -522,6 +534,8 @@ static func arrivals(state: Dictionary, side: String, data: Dictionary) -> Array
 
 ## The reinforcement-phase command list of desktop/local/actions.mjs, in its printed order.
 static func reinforcement_choices(state: Dictionary, side: String, selection: Dictionary, data: Dictionary) -> Array:
+	if state.get("reroll") is Dictionary:
+		return []
 	var choices: Array = []
 	var window: Dictionary = state.window
 	var graph: Dictionary = data.view.mapGraph
@@ -1135,6 +1149,13 @@ static func menu_entries(state: Dictionary, side: String, selection: Dictionary,
 	var menu: Array = []
 	if state.get("kind") != "playing" or state.get("victory") != null:
 		return menu
+	if state.get("reroll") is Dictionary:
+		if side == state.get("rerollHolder"):
+			var faces: Array = state.reroll.current.draw.value.faces
+			for decision: String in ["keep", "reroll"]:
+				menu.append({"label": "%s · 骰面 %s" % ["保留" if decision == "keep" else "重掷", str(faces)],
+					"actions": [{"type": "resolve-reroll", "decision": decision}]})
+		return menu
 	# 夺取窗口是阻塞状态：面板只给结算，其它命令等窗口结清（会话层同样会拒）。
 	if state.get("capture") != null:
 		_append_capture_menu(state, side, data, menu)
@@ -1152,6 +1173,7 @@ static func menu_entries(state: Dictionary, side: String, selection: Dictionary,
 	_append_kessel_move_rows(state, side, selection, data, menu)
 	_append_transport_fuel_menu(state, side, selection, data, menu)
 	_append_repack_rows(state, side, selection, data, menu)
+	menu.append_array(LogisticsMenu.entries(state, side, selection, data))
 	_append_kessel_rows(state, side, selection, data, menu)
 	_append_engage_menu(state, side, selection, data, menu)
 	_append_hedgehog_menu(state, side, selection, data, menu)
@@ -1287,7 +1309,7 @@ static func _append_air_refit_menu(state: Dictionary, side: String, data: Dictio
 ## needs fuel gets one row per payable source, carrying `fuelDumpId`.
 static func _append_move_menu(state: Dictionary, side: String, selection: Dictionary,
 		data: Dictionary, menu: Array) -> void:
-	if str(state.get("cursor", {}).get("phase", "")) != "movement":
+	if str(state.get("cursor", {}).get("phase", "")) not in ["movement", "reaction", "exploitation"]:
 		return
 	if str(state.get("turn", {}).get("weather", {}).get("ground", "")) != "freeze":
 		return
@@ -1302,7 +1324,12 @@ static func _append_move_menu(state: Dictionary, side: String, selection: Dictio
 	var unit: Dictionary = state.get("units", {}).get(unit_id, {})
 	if unit.is_empty() or str(unit.get("side", "")) != side:
 		return
-	if unit.get("extender") != null or state.get("moved", []).has(unit_id):
+	## 桌面 interaction.mjs `moveChoices`：已移动算子只有在本段暂停运输槽指向它时才保留移动行，
+	## 与 GroundMove.check 的 continuing 同口径；其余已移动算子不出行。
+	var activity: Dictionary = state.get("groundActivity", {}) if state.get("groundActivity") is Dictionary else {}
+	var paused: Dictionary = activity.get("transport", {}) if activity.get("transport") is Dictionary else {}
+	var continuing: bool = unit.get("combat") != true and paused.get("unitId") == unit_id
+	if unit.get("extender") != null or (state.get("moved", []).has(unit_id) and not continuing):
 		return
 	if int(unit.get("allowance", 0)) <= 0:
 		return
