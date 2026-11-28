@@ -10,6 +10,7 @@ const ScorpionView := preload("res://scripts/view/scorpion_view.gd")
 const ScorpionMatch := preload("res://works/third-winter/scenarios/08-korsun-pocket/scorpion_match.gd")
 const ScorpionOpening := preload("res://works/third-winter/scenarios/08-korsun-pocket/opening.gd")
 const Result := preload("res://scripts/core/result.gd")
+const NativeStore := preload("res://scripts/session/native_store.gd")
 
 const POINT_ACTIONS := ["base-aircraft", "place-setup-alert", "place-arrival", "place-supply", "place-alert"]
 
@@ -36,6 +37,18 @@ func _init(data: Dictionary) -> void:
 	_data = data
 	for hex: String in data.get("hexIds", []):
 		_hex_ids[hex] = true
+
+
+## 续档：校验通过的权威记录直接入会话，不重掷开局骰。
+static func resume(data: Dictionary, record: Dictionary) -> Dictionary:
+	var session: RefCounted = load(SESSION_PATH).new(data)
+	session._record = record.duplicate(true)
+	session._shown = session.project(session._actor())
+	return Result.success(session)
+
+
+func save_to(path: String, fingerprint: String) -> Dictionary:
+	return NativeStore.save(path, _record, fingerprint)
 
 
 func revision() -> int:

@@ -10,14 +10,19 @@ signal bridge_failed(message: String)
 signal bridge_log(message: String)
 
 const SESSION_SCRIPT := preload("res://scripts/session/local_session.gd")
+const NativeStore := preload("res://scripts/session/native_store.gd")
 const DEFAULT_DATA := "../../../dist/godot/08-opening-data.json"
+const DEFAULT_SAVE := "user://scorpion-08.json"
 
 var config: Dictionary = {}
 var session: RefCounted
 var model: Dictionary = {}
+var save_path: String = ""
 var _queue: Array[Dictionary] = []
 var _next_id := 1
 var _failed := false
+var _saved_revision := -1
+var _fingerprint := ""
 
 
 func _ready() -> void:
@@ -49,11 +54,25 @@ func _boot(data_path: String) -> void:
 		_fail("原生开局数据无法解析：%s" % data_path)
 		return
 	var seed_value := float(config.get("seed", 20261127))
-	var opened := SESSION_SCRIPT.open(parsed, seed_value)
+	var fingerprint := str(parsed.get("fingerprint", ""))
+	_fingerprint = fingerprint
+	save_path = _resolve_path(_save_setting())
+	var opened: Dictionary = {}
+	if _resume_enabled():
+		var saved := NativeStore.read(save_path)
+		if saved.ok and saved.value != null:
+			var restored := NativeStore.restore(saved.value, fingerprint, parsed)
+			if restored.ok:
+				opened = SESSION_SCRIPT.resume(parsed, restored.value)
+			else:
+				bridge_log.emit("续档被拒绝，保留原存档并新开对局：%s" % str(restored.get("errorMessage", "")))
+	if opened.is_empty():
+		opened = SESSION_SCRIPT.open(parsed, seed_value)
 	if not opened.ok:
 		_fail("原生开局失败：%s" % str(opened.get("errorMessage", "unknown")))
 		return
 	session = opened.value
+	_saved_revision = session.revision()
 	model = _native_model(parsed.view.model)
 	print("[Native] 08 开局已载入：%dx%d · %d 个盒区 · 修订 %d" % [
 		int(model.get("width", 0)), int(model.get("height", 0)),
@@ -79,7 +98,24 @@ func _pump() -> void:
 		if view.is_empty():
 			_fail("原生会话已超出 08 开局阶段，请改用 Node 桥或等待该阶段迁移")
 			continue
+		if session.revision() != _saved_revision:
+			var saved: Dictionary = session.save_to(save_path, _fingerprint)
+			if not saved.ok:
+				_fail(str(saved.get("errorMessage", "unknown")))
+				continue
+			_saved_revision = session.revision()
 		view_ready.emit(view)
+
+
+func _save_setting() -> String:
+	var override := OS.get_environment("OCS_NATIVE_SAVE")
+	if not override.is_empty():
+		return override
+	return str(config.get("native_save", DEFAULT_SAVE))
+
+
+func _resume_enabled() -> bool:
+	return OS.get_environment("OCS_NATIVE_RESUME") == "1" or bool(config.get("resume", false))
 
 
 func _resolve_path(value: String) -> String:
