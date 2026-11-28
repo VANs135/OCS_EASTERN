@@ -163,7 +163,7 @@ godot --headless --path games/third-winter/godot --script res://tests/runner.gd 
 node --experimental-strip-types games/third-winter/scripts/godot-logistics.mjs 'D:/war game/OCS各作数据库/OCS第三个冬天'
 ```
 
-`tests/cases/logistics_cases.gd` 自动加载 `dist/godot/08-logistics.json`，检查同指纹、逐步盘面/货载/MP/库存/RNG/阶段义务、拒绝原子性、同 ID 重试、过期修订和真实菜单提交。当前完整 Godot 无头回归 **3851/3851**，全仓 `npm run check` 通过，第三冬 TS **689/689**。
+`tests/cases/logistics_cases.gd` 自动加载 `dist/godot/08-logistics.json`，检查同指纹、逐步盘面/货载/MP/库存/RNG/阶段义务、拒绝原子性、同 ID 重试、过期修订和真实菜单提交。当前完整 Godot 无头回归 **3882/3882**，全仓 `npm run check` 通过，第三冬 TS **689/689**。
 
 本轮发现实库与旧缓存指纹不同，已按当前资料重生成整套 08 对照，未改外部数据库。后续若数据指纹改变，应重生成初设与全部对应 oracle，保留指纹门禁。
 
@@ -178,3 +178,15 @@ node --experimental-strip-types games/third-winter/scripts/godot-logistics.mjs '
 ## 2026-11-28 可变补给与地面炮击重掷
 
 增援可变补给、地面炮击及半步损失骰已接同一重掷窗口。断补、进格夺取和警戒抽签沿用直接随机结算。重掷向量扩展到 8 场景、28 步，生成前需要同指纹的初设、战斗、炮击和后勤对照。完整六参数 Godot 无头回归 3851/3851，全仓检查通过。
+
+## 2026-11-29 空军任务原生化
+
+新增 `scripts/rules/series/hex_grid.gd`（格号规范化与轴向距离）、`scripts/rules/series/air.gd`（空战结果表与 Flak 损失候选）、`works/third-winter/rules/air_bases.gd`（基地归属、航程、巡逻、苏军分区）、`air_barrage.gd`（空袭目标校验与强度）、`air_operations.gd`（宣告与应答状态机）。`ScorpionMatch` 直通空军命令，三支炮击统一在 `Barrage.apply` 之后交还 `AirOperations.finish_air_barrage`；`barrage.gd` 公开表列入口并为空中炮击的 shortRange 加列位移。
+
+侧栏新增扫荡/轰炸/贴地射击/转场宣告行，以及拦截与放弃、弃机、选攻/选守、Flak 损失、返航基地、机场超容停放行。数据包 `08-opening-data.json` 的 aircraft 定义补 `air:{normal,reduced}`（由 TS `aircraftProfile` 导出）；对照夹具 `08-air.json` 覆盖 4 接受/6 拒绝并带侧栏探针，生成命令：
+
+```powershell
+node --experimental-strip-types games/third-winter/scripts/godot-air.mjs 'D:/war game/OCS各作数据库/OCS第三个冬天'
+```
+
+当前六参数 Godot 无头回归 **3882/3882**，全仓 `npm run check` 通过，第三冬 TS **689/689**。未迁移：空运/空投、机场炮击与破路、反坦克损失筛选、空军掷骰的重掷窗口；详见[空军任务切片](../docs/2026-11-29-08原生空军任务.md)。
