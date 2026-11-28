@@ -26,6 +26,8 @@ const Overrun := preload("res://works/third-winter/rules/overrun.gd")
 const AirRefit := preload("res://works/third-winter/rules/air_refit.gd")
 const Breakdown := preload("res://works/third-winter/rules/breakdown.gd")
 const Extender := preload("res://works/third-winter/rules/extender.gd")
+const AirBases := preload("res://works/third-winter/rules/air_bases.gd")
+const AirOperations := preload("res://works/third-winter/rules/air_operations.gd")
 
 const SIDE_NAMES := {"axis": "轴心", "soviet": "苏军"}
 const PHASE_NAMES := {
@@ -1163,6 +1165,16 @@ static func menu_entries(state: Dictionary, side: String, selection: Dictionary,
 	if state.get("breakdownAbsorb") is Dictionary:
 		_append_breakdown_absorb_menu(state, side, data, menu)
 		return menu
+	# 空军任务待应答时也锁盘：只有当事方能出决策行（会话层同样会拒其它命令）。
+	if state.get("airfieldCapacityChoice") is Dictionary:
+		_append_air_capacity_menu(state, side, data, menu)
+		if not menu.is_empty():
+			return menu
+	if state.get("airMission") is Dictionary:
+		if side == AirOperations.pending_actor(state):
+			_append_air_pending_menu(state, side, data, menu)
+		if not menu.is_empty():
+			return menu
 	_append_unit_menu(state, side, selection, data, menu)
 	_append_air_refit_menu(state, side, data, menu)
 	_append_move_menu(state, side, selection, data, menu)
@@ -1179,6 +1191,7 @@ static func menu_entries(state: Dictionary, side: String, selection: Dictionary,
 	_append_hedgehog_menu(state, side, selection, data, menu)
 	_append_combat_menu(state, side, data, menu)
 	_append_barrage_menu(state, side, selection, data, menu)
+	_append_air_launch_menu(state, side, selection, data, menu)
 	return menu
 
 
@@ -2275,3 +2288,195 @@ static func _terrain_name(terrain: String) -> String:
 		"Mountain": "山地", "Swamp": "沼泽",
 	}
 	return str(names.get(terrain, terrain))
+
+
+## 机场超容：由机场所属玩家点名超额飞机（按 id 顺序给出默认一组，玩家可换到别的条目）。
+static func _append_air_capacity_menu(state: Dictionary, side: String, data: Dictionary, menu: Array) -> void:
+	var choice: Dictionary = state.get("airfieldCapacityChoice")
+	if str(choice.get("side", "")) != side:
+		return
+	var hex := str(choice.get("hex", ""))
+	var excess := int(choice.get("excess", 0))
+	var parked: Array = AirBases.active_at(state, side, {"kind": "hex", "hex": hex})
+	if excess <= 0 or parked.size() < excess:
+		return
+	var picked: Array = []
+	for piece: Dictionary in parked:
+		picked.append(str(piece.get("id", "")))
+	picked = picked.slice(0, excess)
+	var names: Array = []
+	for id: String in picked:
+		names.append(_aircraft_name(state, id, data))
+	menu.append({"label": "超容停放 %s · %s" % [hex, "、".join(names)], "group": "空军任务",
+		"actions": [{"type": "settle-airfield-capacity", "unitIds": picked}]})
+
+
+# ---------- 空军任务菜单（TTW 3.2 / OCS 6.1g） ----------
+
+## 待应答的空军决策只给当事方出行；返航步按机主各自选基地。
+static func _append_air_pending_menu(state: Dictionary, side: String, data: Dictionary, menu: Array) -> void:
+	var mission: Dictionary = state.get("airMission")
+	var step: Dictionary = mission.get("step", {})
+	var kind := str(step.get("kind", ""))
+	var target: Dictionary = mission.get("target", {})
+	if kind == "interception":
+		for id: String in step.get("candidates", []):
+			menu.append({"label": "%s 起飞拦截" % _aircraft_name(state, id, data), "group": "空军任务",
+				"actions": [{"type": "respond-interception", "unitId": id}]})
+		menu.append({"label": "放弃拦截", "group": "空军任务",
+			"actions": [{"type": "respond-interception", "unitId": null}]})
+		return
+	if kind == "combat-aborts":
+		menu.append({"label": "不弃机", "group": "空战", "actions": [{"type": "choose-air-aborts", "unitIds": []}]})
+		for piece: Dictionary in AirBases.active_at(state, side, target):
+			menu.append({"label": "弃机 %s" % _aircraft_name(state, str(piece.get("id", "")), data),
+				"group": "空战", "actions": [{"type": "choose-air-aborts", "unitIds": [str(piece.get("id", ""))]}]})
+		return
+	if kind == "pick-attacker" or kind == "pick-defender":
+		for piece: Dictionary in AirBases.active_at(state, side, target):
+			if kind == "pick-attacker" and AirBases.profile_of(data, piece).get("fighter") != true:
+				continue
+			menu.append({"label": "%s 交战" % _aircraft_name(state, str(piece.get("id", "")), data),
+				"group": "空战", "actions": [{"type": "choose-air-combat-unit", "unitId": str(piece.get("id", ""))}]})
+		return
+	if kind == "flak-loss":
+		for id: String in step.get("candidates", []):
+			menu.append({"label": "损失 %s" % _aircraft_name(state, id, data), "group": "高炮",
+				"actions": [{"type": "choose-flak-loss", "unitId": id}]})
+		return
+	if kind == "return":
+		var rows := 0
+		for id: String in mission.get("returning", []):
+			for option: Dictionary in AirBases.return_options(state, side, id, data):
+				if rows >= 12:
+					return
+				rows += 1
+				menu.append({"label": "返航 %s → %s" % [_aircraft_name(state, id, data), _base_label(option)],
+					"group": "空军任务", "actions": [{"type": "return-aircraft", "unitId": id, "base": option}]})
+
+
+## 起飞宣告：点目标格后列出可执行任务；规则层仍逐条复核（这里只做可行性筛选，最终以拒绝码为准）。
+static func _append_air_launch_menu(state: Dictionary, side: String, selection: Dictionary,
+		data: Dictionary, menu: Array) -> void:
+	if state.get("airMission") is Dictionary or state.get("airfieldCapacityChoice") != null:
+		return
+	if state.get("combat") != null or state.get("barrage") != null:
+		return
+	var cursor: Dictionary = state.get("cursor", {})
+	var phase := str(cursor.get("phase", ""))
+	if not ["movement", "reaction", "exploitation"].has(phase):
+		return
+	var acting := _air_acting_side(state)
+	if side != acting:
+		return
+	var flight := str(state.get("turn", {}).get("weather", {}).get("flight", ""))
+	if flight == "none":
+		return
+	var target_hex := str(selection.get("hex", ""))
+	if target_hex.is_empty():
+		return
+	var target := {"kind": "hex", "hex": target_hex}
+	var enemy := "soviet" if side == "axis" else "axis"
+	var limited := flight == "limited"
+	var swept := _enemy_base_occupied(state, enemy, target_hex)
+	var rows := 0
+	for base: Dictionary in AirBases.friendly_bases(state, side):
+		if str(base.get("kind", "")) != "hex":
+			continue
+		var planes: Array = AirBases.active_at(state, side, base)
+		if planes.is_empty():
+			continue
+		var origin_hex := str(base.get("hex", ""))
+		if origin_hex == target_hex:
+			continue
+		# 战斗机扫荡（单机，目标须是驻有 Active 敌机的敌方机场）
+		if swept and not limited:
+			for piece: Dictionary in planes:
+				var profile := AirBases.profile_of(data, piece)
+				if profile.get("fighter") != true:
+					continue
+				if not AirBases.in_range(base, target, int(profile.get("range", 0))):
+					continue
+				if rows >= 12:
+					return
+				rows += 1
+				menu.append({"label": "扫荡 %s · %s" % [target_hex, _aircraft_name(state, str(piece.get("id", "")), data)],
+					"group": "空军任务", "actions": [{"type": "launch-air-mission", "kind": "fighter-sweep",
+						"unitIds": [str(piece.get("id", ""))], "target": target}]})
+		# 对地空袭（1–4 架）与贴地射击（单机、需侦察）
+		var bombers: Array = []
+		for piece: Dictionary in planes:
+			var profile := AirBases.profile_of(data, piece)
+			if int(profile.get("bombing", 0)) <= 0:
+				continue
+			if not AirBases.in_range(base, target, int(profile.get("range", 0))):
+				continue
+			bombers.append(str(piece.get("id", "")))
+		if not bombers.is_empty() and _has_enemy_units(state, enemy, target_hex):
+			var chosen: Array = bombers.slice(0, 4)
+			if rows < 12:
+				rows += 1
+				menu.append({"label": "轰炸 %s · %d 架" % [target_hex, chosen.size()], "group": "空军任务",
+					"actions": [{"type": "launch-air-mission", "kind": "barrage", "unitIds": chosen,
+						"target": target, "targetKind": "units"}]})
+			if side == "axis" and bombers.size() == 1 and not limited:
+				var hip := AirBases.piece_of(state, bombers[0])
+				if AirBases.profile_of(data, hip).get("hipShoot") == true \
+						and Barrage.has_spotter(state, side, target_hex, data):
+					if rows < 12:
+						rows += 1
+						menu.append({"label": "贴地射击 %s · %s" % [target_hex, _aircraft_name(state, bombers[0], data)],
+							"group": "空军任务", "actions": [{"type": "launch-air-mission", "kind": "hip-shoot",
+								"unitIds": [bombers[0]], "target": target}]})
+		# 转场（到另一个本方机场，2 倍航程）
+		var landing := ""
+		for other: Dictionary in AirBases.friendly_bases(state, side):
+			if AirBases.at_base(other, target):
+				landing = str(other.get("kind", ""))
+				break
+		if not landing.is_empty():
+			for piece: Dictionary in planes:
+				var profile := AirBases.profile_of(data, piece)
+				if not AirBases.in_range(base, target, int(profile.get("range", 0)) * AirBases.BASE_TRANSFER_RANGE_MULTIPLIER):
+					continue
+				if rows >= 12:
+					return
+				rows += 1
+				menu.append({"label": "转场 %s → %s" % [_aircraft_name(state, str(piece.get("id", "")), data), target_hex],
+					"group": "空军任务", "actions": [{"type": "launch-air-mission", "kind": "base-transfer",
+						"unitIds": [str(piece.get("id", ""))], "target": target}]})
+
+
+static func _air_acting_side(state: Dictionary) -> String:
+	var phasing := str(state.get("cursor", {}).get("phasing", ""))
+	if str(state.get("cursor", {}).get("phase", "")) == "reaction":
+		return "soviet" if phasing == "axis" else "axis"
+	return phasing
+
+
+static func _enemy_base_occupied(state: Dictionary, enemy: String, hex: String) -> bool:
+	for base: Dictionary in (state.get("airBases", []) as Array):
+		if str(base.get("side", "")) != enemy or str(base.get("hex", "")) != hex:
+			continue
+		return not AirBases.active_at(state, enemy, {"kind": "hex", "hex": hex}).is_empty()
+	return false
+
+
+static func _has_enemy_units(state: Dictionary, enemy: String, hex: String) -> bool:
+	for id: String in state.get("units", {}):
+		var unit: Dictionary = state.get("units", {}).get(id, {})
+		if str(unit.get("side", "")) == enemy and str(unit.get("hex", "")) == hex:
+			return true
+	return false
+
+
+static func _aircraft_name(state: Dictionary, id: String, data: Dictionary) -> String:
+	var piece := AirBases.piece_of(state, id)
+	var names: Dictionary = data.view.get("catalog", {}).get("definitions", {})
+	return str(names.get(str(piece.get("definition", "")), {}).get("name", id))
+
+
+static func _base_label(base: Dictionary) -> String:
+	if str(base.get("kind", "")) == "off-map-air":
+		return "盒外"
+	return str(base.get("hex", ""))

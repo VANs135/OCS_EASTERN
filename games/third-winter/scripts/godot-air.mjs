@@ -1,0 +1,416 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { loadLocalScorpion } from '../desktop/local/data.mjs'
+import { sampleScorpionOpening } from './scorpion-sample-opening.mjs'
+import { finishScorpionAirBarrage, launchScorpionAirMission, respondScorpionAirMission,
+  scorpionAirReturnOptions } from '../src/match/scorpion-air-operations.ts'
+import { applyScorpionBarrage } from '../src/match/scorpion-barrage.ts'
+import { settleScorpionAirfieldCapacity } from '../src/match/scorpion-airfield-barrage.ts'
+import { scorpionHexDistance } from '../src/import/hex-id.ts'
+import { createRngState } from '@ocs-eastern/series/rng'
+
+// 对照夹具：第三冬 08 空军任务（src/match/scorpion-air-operations.ts）。
+// 覆盖：战斗机扫荡的完整空战轮转、对地空中炮击（无巡逻 / 有巡逻拦截 + Flak + 炮击结算）、
+// 盒外转场与机场超容选择，以及阶段/天气/机群/航程/分区/贴地射击的拒绝路径。
+// 不含：空运、空投、机场炮击、破路、反坦克损失筛选（本切片未接入，夹具亦不取）。
+const dist = fileURLToPath(new URL('../../../dist/', import.meta.url))
+const [root, output = join(dist, 'godot', '08-air.json'), tables = dist] = process.argv.slice(2)
+if (!root) throw new Error('请提供第三冬资料库目录，可另传输出路径和图表目录')
+
+const seed = 19440126
+const bundle = JSON.parse(await readFile(join(tables, 'godot', '08-opening-data.json'), 'utf8'))
+const data = await loadLocalScorpion(resolve(root), resolve(tables))
+const opening = sampleScorpionOpening(data.setup, data.assets, seed)
+const base = JSON.parse(JSON.stringify(opening.started.state))
+
+const SOVIET_BASE = 's18.07'
+const AXIS_BASE = 's13.11'
+const BOMB_TARGET = 's13.05'
+const FIGHTER_ID = 'air-setup:aircraft:id:2553:1'   // Sov La.5 5th Air Army
+const BOMBER_ID = 'air-setup:aircraft:id:2557:1'    // Sov IL.2 5th Air Army
+const TRANSFER_ID = 'air-setup:aircraft:id:2543:1'  // Sov Yak.9
+const AXIS_FIGHTER = 'air-setup:aircraft:id:4165:1' // Ge Bf.109G
+
+const board = { barrage: data.board.barrage, facilityBarrage: data.board.facilityBarrage }
+
+function forge(rngSeed, phase, patch) {
+  const state = JSON.parse(JSON.stringify(base))
+  state.cursor = { turn: 1, first: 'soviet', phasing: 'soviet', phase, retention: 'soviet' }
+  state.rng = createRngState(rngSeed)
+  state.weather = state.weather ?? {}
+  state.turn.weather = { ground: 'freeze', flight: 'normal' }
+  state.airMission = null
+  state.airHistory = []
+  state.barrage = null
+  state.barrageHistory = []
+  state.trainbusting = []
+  state.airfieldCapacityChoice = null
+  // 所有飞机先进盒外并置为 Inactive，再由各用例点名布置，避免互相干扰巡逻区。
+  for (const piece of state.pieces) {
+    if (piece.kind !== 'aircraft') continue
+    piece.location = { kind: 'off-map-air' }
+    piece.active = false
+  }
+  if (patch) patch(state)
+  return state
+}
+
+function based(state, id, hex) {
+  const piece = state.pieces.find((entry) => entry.id === id)
+  if (!piece) throw new Error(`Missing aircraft ${id}`)
+  piece.location = { kind: 'hex', hex }
+  piece.active = true
+  return piece
+}
+
+function inBox(state, id) {
+  const piece = state.pieces.find((entry) => entry.id === id)
+  if (!piece) throw new Error(`Missing aircraft ${id}`)
+  piece.location = { kind: 'off-map-air' }
+  piece.active = true
+  return piece
+}
+
+function slicePiece(piece) {
+  return { side: piece.side, kind: piece.kind, definition: piece.definition,
+    location: piece.location, reduced: Boolean(piece.reduced), active: Boolean(piece.active) }
+}
+
+function snapshot(state) {
+  const pieces = {}
+  for (const piece of state.pieces) {
+    if (piece.kind === 'aircraft') pieces[piece.id] = slicePiece(piece)
+  }
+  return { pieces, airMission: state.airMission ?? null, airHistory: state.airHistory ?? [],
+    airfieldCapacityChoice: state.airfieldCapacityChoice ?? null, barrage: state.barrage ?? null,
+    barrageHistory: state.barrageHistory ?? [], rng: state.rng }
+}
+
+function missionActor(state) {
+  const mission = state.airMission
+  if (!mission) return null
+  if (mission.step.kind === 'return') {
+    const piece = state.pieces.find((entry) => mission.returning.includes(entry.id))
+    return piece?.side ?? mission.side
+  }
+  return mission.step.actor
+}
+
+function activeAt(state, side, base) {
+  return state.pieces.filter((piece) => piece.kind === 'aircraft' && piece.side === side && piece.active &&
+    (base.kind === 'hex' ? piece.location.kind === 'hex' && piece.location.hex === base.hex
+      : piece.location.kind === base.kind))
+}
+
+// 单一应答策略：不弃机、攻方取第一架战斗机、守方取第一架敌机、Flak 取首个候选、
+// 返航取第一个合法基地。夹具只记录这条确定性路径。
+function nextResponse(state) {
+  const mission = state.airMission
+  if (!mission) return null
+  const actor = missionActor(state)
+  const step = mission.step
+  if (step.kind === 'interception') return { actor, action: { type: 'respond-interception', unitId: null } }
+  if (step.kind === 'combat-aborts') return { actor, action: { type: 'choose-air-aborts', unitIds: [] } }
+  if (step.kind === 'pick-attacker') {
+    const fighters = activeAt(state, actor, mission.target).filter((piece) =>
+      (data.assets.catalog.definitions.get(piece.definition).source.abilities ?? []).includes('interception'))
+    if (!fighters.length) throw new Error('No fighter available to attack')
+    return { actor, action: { type: 'choose-air-combat-unit', unitId: fighters[0].id } }
+  }
+  if (step.kind === 'pick-defender') {
+    const target = activeAt(state, actor, mission.target)
+    if (!target.length) throw new Error('No defender available')
+    return { actor, action: { type: 'choose-air-combat-unit', unitId: target[0].id } }
+  }
+  if (step.kind === 'flak-loss') {
+    return { actor, action: { type: 'choose-flak-loss', unitId: step.candidates[0] } }
+  }
+  if (step.kind === 'return') {
+    const id = mission.returning[0]
+    const options = scorpionAirReturnOptions(state, actor, id, data.assets)
+    if (!options.length) throw new Error(`No return base for ${id}`)
+    return { actor, action: { type: 'return-aircraft', unitId: id, base: options[0] } }
+  }
+  return null
+}
+
+function fire(state, actor, action) {
+  return finishScorpionAirBarrage(applyScorpionBarrage(state, actor, action, data.assets, board.barrage))
+}
+
+// 把一次任务从宣告推到结束：空战与返航走应答策略，炮击步交给被炮击方选地形与损失。
+function run(caseState, actor, actions, steps, actors) {
+  let state = caseState
+  for (let guard = 0; guard < 24; guard += 1) {
+    if (state.barrage) {
+      const terrain = data.assets.map.hexes.get(state.barrage.target).terrains[0]
+      const defender = state.barrage.defender
+      const terrainAction = { type: 'choose-barrage-terrain', terrain }
+      state = fire(state, defender, terrainAction)
+      actions.push(terrainAction)
+      steps.push({ after: snapshot(state) })
+      actors.push(defender)
+      if (state.barrage?.lossesDue > 0) {
+        const allocation = []
+        let remainder = state.barrage.lossesDue
+        for (const [id, unit] of Object.entries(state.units)) {
+          if (remainder <= 0) break
+          if (!unit.combat || unit.side !== defender || unit.hex !== state.barrage.target) continue
+          allocation.push({ unitId: id, steps: 1 })
+          remainder -= 1
+        }
+        const lossAction = { type: 'assign-barrage-loss', allocation }
+        state = fire(state, defender, lossAction)
+        actions.push(lossAction)
+        steps.push({ after: snapshot(state) })
+        actors.push(defender)
+      }
+      continue
+    }
+    if (!state.airMission) break
+    const response = nextResponse(state)
+    if (!response) throw new Error(`Unhandled air step ${state.airMission.step.kind}`)
+    state = respondScorpionAirMission(state, response.actor, response.action, data.assets, board)
+    actions.push(response.action)
+    steps.push({ after: snapshot(state) })
+    actors.push(response.actor)
+  }
+  if (state.airMission) throw new Error(`Air mission did not close: ${state.airMission.step.kind}`)
+  return state
+}
+
+function rejectCode(message) {
+  if (/Air mission is unavailable in the current segment/.test(message)) return 'air_mission_phase'
+  if (/Flight conditions prohibit/.test(message)) return 'air_weather'
+  if (/Choose a legal mission and aircraft stack/.test(message)) return 'air_mission_stack'
+  if (/Fighter sweep requires/.test(message)) return 'air_sweep_target'
+  if (/Base transfer or transport requires/.test(message)) return 'air_transfer_target'
+  if (/Choose unused active friendly aircraft/.test(message)) return 'air_aircraft'
+  if (/Aircraft is out of range/.test(message)) return 'air_range'
+  if (/Aircraft is ineligible for this mission/.test(message)) return 'air_aircraft'
+  if (/outside the Soviet Air Army sector/.test(message)) return 'ttw:scenario-8:p53'
+  if (/Different Soviet Air Armies/.test(message)) return 'ttw:3.2d'
+  if (/Hip Shoot requires/.test(message)) return 'air_barrage_hip'
+  if (/An air barrage needs at least one barrage point/.test(message)) return 'air_barrage_strength'
+  if (/requires an adjacent friendly combat spotter/.test(message)) return 'air_barrage_spotter'
+  if (/Choose a valid on-map air barrage target/.test(message)) return 'air_barrage_target'
+  return 'air_unknown'
+}
+
+const cases = []
+const aircraftDefinitions = {}
+
+function rememberAircraft(state) {
+  for (const piece of state.pieces) {
+    if (piece.kind !== 'aircraft') continue
+    aircraftDefinitions[piece.definition] ??= bundle.view.catalog.definitions[piece.definition]
+  }
+}
+
+// 1. 战斗机扫荡：苏军 La.5 单机抹掉轴心机场上的 Bf.109G，空战轮转到一方清空后返航。
+{
+  const state = forge(77, 'movement', (patched) => {
+    based(patched, FIGHTER_ID, SOVIET_BASE)
+    based(patched, AXIS_FIGHTER, AXIS_BASE)
+  })
+  const action = { type: 'launch-air-mission', mission: 'fighter-sweep',
+    target: { kind: 'hex', hex: AXIS_BASE }, unitIds: [FIGHTER_ID] }
+  const actions = []
+  const steps = []
+  const actors = []
+  let next = launchScorpionAirMission(state, 'soviet', action, data.assets, board)
+  actions.push(action)
+  steps.push({ after: snapshot(next) })
+  actors.push('soviet')
+  run(next, 'soviet', actions, steps, actors)
+  rememberAircraft(state)
+  cases.push({ id: 'fighterSweep', description: '苏军 La.5 扫荡 s13.11：空战轮转、弃机、损失、返航',
+    state, actions, steps, actors })
+}
+
+// 2. 对地空袭（无巡逻）：苏军 IL.2 轰炸 s13.05 的轴心装甲部队，Flak 后进入炮击表结算。
+{
+  const state = forge(78, 'movement', (patched) => {
+    based(patched, BOMBER_ID, SOVIET_BASE)
+  })
+  const action = { type: 'launch-air-mission', mission: 'barrage', targetKind: 'units',
+    target: { kind: 'hex', hex: BOMB_TARGET }, unitIds: [BOMBER_ID] }
+  const actions = []
+  const steps = []
+  const actors = []
+  let next = launchScorpionAirMission(state, 'soviet', action, data.assets, board)
+  actions.push(action)
+  steps.push({ after: snapshot(next) })
+  actors.push('soviet')
+  run(next, 'soviet', actions, steps, actors)
+  rememberAircraft(state)
+  cases.push({ id: 'barrage', description: '苏军 IL.2 轰炸 s13.05：Flak、对地炮击、损失分配、返航',
+    state, actions, steps, actors })
+}
+
+// 3. 对地空袭（有巡逻）：轴心 Bf.109G 在巡逻区内，苏军放弃拦截；Flak 修正含巡逻加成。
+{
+  const state = forge(79, 'movement', (patched) => {
+    based(patched, BOMBER_ID, SOVIET_BASE)
+    based(patched, AXIS_FIGHTER, AXIS_BASE)
+  })
+  const action = { type: 'launch-air-mission', mission: 'barrage', targetKind: 'units',
+    target: { kind: 'hex', hex: BOMB_TARGET }, unitIds: [BOMBER_ID] }
+  const actions = []
+  const steps = []
+  const actors = []
+  let next = launchScorpionAirMission(state, 'soviet', action, data.assets, board)
+  actions.push(action)
+  steps.push({ after: snapshot(next) })
+  actors.push('soviet')
+  run(next, 'soviet', actions, steps, actors)
+  rememberAircraft(state)
+  cases.push({ id: 'barragePatrol', description: '轴心战斗机在巡逻区：放弃拦截后的 Flak 修正与炮击',
+    state, actions, steps, actors })
+}
+
+// 4. 盒外转场：Yak.9 从空军盒转场到 s18.07，正常航程内且为战斗机，落地保持 Active；
+//    机场容量 5 已满，落地后给出超额选择，再由苏方选一架转为 Inactive。
+{
+  const state = forge(80, 'movement', (patched) => {
+    inBox(patched, TRANSFER_ID)
+    const five = ['air-setup:aircraft:id:2543:2', 'air-setup:aircraft:id:2545:1',
+      'air-setup:aircraft:id:2545:2', 'air-setup:aircraft:id:2546:1', 'air-setup:aircraft:id:2543:3']
+    for (const id of five) based(patched, id, SOVIET_BASE)
+  })
+  const actions = []
+  const steps = []
+  const actors = []
+  const launchAction = { type: 'launch-air-mission', mission: 'base-transfer',
+    target: { kind: 'hex', hex: SOVIET_BASE }, unitIds: [TRANSFER_ID] }
+  let next = launchScorpionAirMission(state, 'soviet', launchAction, data.assets, board)
+  actions.push(launchAction)
+  steps.push({ after: snapshot(next) })
+  actors.push('soviet')
+  const choiceAction = { type: 'settle-airfield-capacity', unitIds: ['air-setup:aircraft:id:2543:2'] }
+  next = settleScorpionAirfieldCapacity(next, 'soviet', choiceAction.unitIds)
+  actions.push(choiceAction)
+  steps.push({ after: snapshot(next) })
+  actors.push('soviet')
+  rememberAircraft(state)
+  cases.push({ id: 'baseTransfer', description: '盒外 Yak.9 转场 s18.07：落地保持 Active 并触发机场超额选择',
+    state, actions, steps, actors })
+}
+
+// 5. 拒绝：战斗阶段不能起飞空军任务。
+{
+  const state = forge(81, 'combat', (patched) => based(patched, FIGHTER_ID, SOVIET_BASE))
+  const action = { type: 'launch-air-mission', mission: 'fighter-sweep',
+    target: { kind: 'hex', hex: AXIS_BASE }, unitIds: [FIGHTER_ID] }
+  let rejected = null
+  try {
+    launchScorpionAirMission(state, 'soviet', action, data.assets, board)
+  } catch (error) {
+    rejected = { code: rejectCode(error.message), message: error.message }
+  }
+  cases.push({ id: 'combatPhase', description: '战斗阶段不能宣告空军任务', state, actions: [action], steps: [], reject: rejected })
+}
+
+// 6. 拒绝：有限飞行在反应阶段不能起飞。
+{
+  const state = forge(82, 'reaction', (patched) => {
+    based(patched, FIGHTER_ID, SOVIET_BASE)
+    based(patched, AXIS_FIGHTER, AXIS_BASE)
+    patched.turn.weather.flight = 'limited'
+    // 反应阶段行动方为「非 phasing」一方；轴心为 phasing 时苏军才是行动方。
+    patched.cursor.phasing = 'axis'
+  })
+  const action = { type: 'launch-air-mission', mission: 'fighter-sweep',
+    target: { kind: 'hex', hex: AXIS_BASE }, unitIds: [FIGHTER_ID] }
+  let rejected = null
+  try {
+    launchScorpionAirMission(state, 'soviet', action, data.assets, board)
+  } catch (error) {
+    rejected = { code: rejectCode(error.message), message: error.message }
+  }
+  cases.push({ id: 'limitedFlight', description: '有限飞行只能在移动阶段执行普通任务', state, actions: [action], steps: [], reject: rejected })
+}
+
+// 7. 拒绝：扫荡目标没有 Active 敌机。
+{
+  const state = forge(83, 'movement', (patched) => {
+    based(patched, FIGHTER_ID, SOVIET_BASE)
+  })
+  const action = { type: 'launch-air-mission', mission: 'fighter-sweep',
+    target: { kind: 'hex', hex: AXIS_BASE }, unitIds: [FIGHTER_ID] }
+  let rejected = null
+  try {
+    launchScorpionAirMission(state, 'soviet', action, data.assets, board)
+  } catch (error) {
+    rejected = { code: rejectCode(error.message), message: error.message }
+  }
+  cases.push({ id: 'sweepEmptyBase', description: '扫荡要求敌方机场上有 Active 敌机', state, actions: [action], steps: [], reject: rejected })
+}
+
+// 8. 拒绝：2 集团军的轰炸机不能打到 9 列以后（Q08 分区）。
+{
+  const state = forge(84, 'movement', (patched) => based(patched, 'air-setup:aircraft:id:2552:1', SOVIET_BASE))
+  const action = { type: 'launch-air-mission', mission: 'barrage', targetKind: 'units',
+    target: { kind: 'hex', hex: BOMB_TARGET }, unitIds: ['air-setup:aircraft:id:2552:1'] }
+  let rejected = null
+  try {
+    launchScorpionAirMission(state, 'soviet', action, data.assets, board)
+  } catch (error) {
+    rejected = { code: rejectCode(error.message), message: error.message }
+  }
+  cases.push({ id: 'sectorMismatch', description: '2 集团军限 1–8 列，越界拒绝', state, actions: [action], steps: [], reject: rejected })
+}
+
+// 9. 拒绝：苏军轰炸机不能贴地射击（TTW 3.2a）。
+{
+  const state = forge(85, 'movement', (patched) => {
+    based(patched, BOMBER_ID, SOVIET_BASE)
+  })
+  const action = { type: 'launch-air-mission', mission: 'hip-shoot', targetKind: 'units',
+    target: { kind: 'hex', hex: BOMB_TARGET }, unitIds: [BOMBER_ID] }
+  let rejected = null
+  try {
+    launchScorpionAirMission(state, 'soviet', action, data.assets, board)
+  } catch (error) {
+    rejected = { code: rejectCode(error.message), message: error.message }
+  }
+  cases.push({ id: 'hipShootSoviet', description: '贴地射击只许单架轴心 Ju.87 / Hs.129', state, actions: [action], steps: [], reject: rejected })
+}
+
+// 10. 拒绝：非战斗机不能执行扫荡。
+{
+  const state = forge(86, 'movement', (patched) => {
+    based(patched, BOMBER_ID, SOVIET_BASE)
+    based(patched, AXIS_FIGHTER, AXIS_BASE)
+  })
+  const action = { type: 'launch-air-mission', mission: 'fighter-sweep',
+    target: { kind: 'hex', hex: AXIS_BASE }, unitIds: [BOMBER_ID] }
+  let rejected = null
+  try {
+    launchScorpionAirMission(state, 'soviet', action, data.assets, board)
+  } catch (error) {
+    rejected = { code: rejectCode(error.message), message: error.message }
+  }
+  cases.push({ id: 'sweepBomber', description: '扫荡只能由战斗机执行（IL.2 被拒）', state, actions: [action], steps: [], reject: rejected })
+}
+
+const fixture = {
+  version: 1, scenarioId: '08-korsun-pocket', seed, fingerprint: data.fingerprint,
+  barrageTable: { columns: data.board.barrage.columns, costs: data.board.barrage.costs,
+    matrix: data.board.barrage.matrix },
+  data: {
+    view: { mapGraph: bundle.view.mapGraph, catalog: { definitions: aircraftDefinitions } },
+    deployment: { airBases: bundle.deployment.airBases, controlSites: bundle.deployment.controlSites ?? {},
+      frontControl: bundle.deployment.frontControl ?? {} },
+  },
+  cases,
+}
+
+await mkdir(dirname(resolve(output)), { recursive: true })
+await writeFile(resolve(output), JSON.stringify(fixture) + '\n')
+const accepted = cases.filter((entry) => !entry.reject).length
+const rejected = cases.length - accepted
+console.log(`已导出 08 空军任务对照 · 接受 ${accepted} 例 · 拒绝 ${rejected} 例 · ${resolve(output)}`)
+
+

@@ -1,0 +1,218 @@
+extends RefCounted
+
+## 08 空军任务对照用例（src/match/scorpion-air-operations.ts）。
+## 期望值全部来自 dist/godot/08-air.json（由 scripts/godot-air.mjs 用 TS 状态机算出）。
+## 入口契约：static func run(ctx: Dictionary) -> void。
+## 覆盖：战斗机扫荡的空战轮转、对地空袭（无巡逻 / 有巡逻 + 拦截放弃）、盒外转场与机场超容、
+## 以及阶段/天气/扫荡目标/分区/贴地射击/机型的拒绝路径。炮击步按会话同样顺序走
+## `Barrage.apply` 后再交还 `AirOperations.finish_air_barrage`。
+
+const JsonFile := preload("res://scripts/data/json_file.gd")
+const AirOperations := preload("res://works/third-winter/rules/air_operations.gd")
+const Barrage := preload("res://works/third-winter/rules/barrage.gd")
+const ScorpionView := preload("res://scripts/view/scorpion_view.gd")
+
+const FIXTURE_REL := "../../../dist/godot/08-air.json"
+const AIR_TYPES := ["launch-air-mission", "respond-interception", "choose-air-aborts",
+	"choose-air-combat-unit", "choose-flak-loss", "return-aircraft", "settle-airfield-capacity"]
+const BARRAGE_TYPES := ["declare-artillery-barrage", "choose-barrage-terrain", "assign-barrage-loss"]
+
+
+static func run(ctx: Dictionary) -> void:
+	var expect: Callable = ctx.expect
+	var fixture_path: String = _fixture_path()
+	var read: Dictionary = JsonFile.read(fixture_path)
+	if not read.get("ok", false):
+		expect.call(false, "08 空军任务对照夹具可读 · " + str(read.get("errorMessage", fixture_path)))
+		return
+	var fixture: Dictionary = read.value.document
+	var data := _build_data(fixture)
+	for case: Dictionary in fixture.get("cases", []):
+		var case_id := str(case.get("id", ""))
+		var state: Dictionary = case.get("state", {}).duplicate(true)
+		var actions: Array = case.get("actions", [])
+		var actors: Array = case.get("actors", [])
+		var reject: Variant = case.get("reject")
+		if reject != null:
+			_check_reject(ctx, state, data, actions[0], actors, reject, case_id)
+		else:
+			_check_accepted(ctx, state, data, actions, actors, case.get("steps", []), case_id)
+	_check_menus(ctx, fixture, data)
+
+
+## 侧栏探针：宣告行、待拦截行、机场超容行都要能从菜单直接点出来。
+static func _check_menus(ctx: Dictionary, fixture: Dictionary, data: Dictionary) -> void:
+	var expect: Callable = ctx.expect
+	var cases: Array = fixture.get("cases", [])
+	var barrage_case: Dictionary = _case_of(cases, "barrage")
+	var patrol_case: Dictionary = _case_of(cases, "barragePatrol")
+	var transfer_case: Dictionary = _case_of(cases, "baseTransfer")
+	if barrage_case.is_empty() or patrol_case.is_empty() or transfer_case.is_empty():
+		expect.call(false, "08 空军菜单探针缺少对照用例")
+		return
+	var target := {"kind": "hex", "hex": "s13.05"}
+	var menu: Array = ScorpionView.menu_entries(barrage_case.state, "soviet", target, data)
+	var launch: Variant = _find_action(menu, "launch-air-mission", "barrage")
+	expect.call(launch != null and launch.get("unitIds", []) == ["air-setup:aircraft:id:2557:1"],
+		"08 空军菜单 轰炸宣告行 · %s" % str(launch))
+	var after_launch: Dictionary = _replay(patrol_case, data, 1)
+	var intercept_menu: Array = ScorpionView.menu_entries(after_launch, "axis", {}, data)
+	var intercept: Variant = _find_action(intercept_menu, "respond-interception", null)
+	var decline: Variant = _find_action(intercept_menu, "respond-interception", null, true)
+	expect.call(intercept != null and decline != null, "08 空军菜单 拦截与放弃拦截行")
+	expect.call(ScorpionView.menu_entries(after_launch, "soviet", {}, data).is_empty(),
+		"08 空军菜单 非当事方无决策行")
+	var after_return: Dictionary = _replay(transfer_case, data, 1)
+	var capacity_menu: Array = ScorpionView.menu_entries(after_return, "soviet", {}, data)
+	var capacity: Variant = _find_action(capacity_menu, "settle-airfield-capacity", null)
+	expect.call(capacity != null and capacity.get("unitIds", []).size() == int(after_return.get(
+		"airfieldCapacityChoice", {}).get("excess", 0)), "08 空军菜单 机场超容行")
+
+
+static func _replay(case: Dictionary, data: Dictionary, steps: int) -> Dictionary:
+	var state: Dictionary = case.get("state", {}).duplicate(true)
+	var actions: Array = case.get("actions", [])
+	var actors: Array = case.get("actors", [])
+	for index in mini(steps, actions.size()):
+		var result: Dictionary = _apply(state, str(actors[index]) if index < actors.size() else "",
+			actions[index], data)
+		if not result.ok:
+			return {}
+		state = result.value
+	return state
+
+
+static func _case_of(cases: Array, id: String) -> Dictionary:
+	for case: Dictionary in cases:
+		if str(case.get("id", "")) == id:
+			return case
+	return {}
+
+
+static func _find_action(menu: Array, action_type: String, kind: Variant, null_unit: bool = false) -> Variant:
+	for entry: Dictionary in menu:
+		var actions: Array = entry.get("actions", [])
+		for action: Dictionary in actions:
+			if str(action.get("type", "")) != action_type:
+				continue
+			if kind != null and str(action.get("kind", "")) != str(kind):
+				continue
+			if null_unit:
+				if action.get("unitId") != null:
+					continue
+			elif action.get("unitId", "") == null and action_type == "respond-interception":
+				continue
+			return action
+	return null
+
+
+static func _build_data(fixture: Dictionary) -> Dictionary:
+	var slice: Dictionary = fixture.get("data", {})
+	var view: Dictionary = slice.get("view", {})
+	return {
+		"view": {"mapGraph": view.get("mapGraph", {}), "catalog": view.get("catalog", {})},
+		"deployment": slice.get("deployment", {}),
+		"barrageTable": fixture.get("barrageTable", {}),
+	}
+
+
+static func _apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
+	var action_type := str(action.get("type", ""))
+	if AIR_TYPES.has(action_type):
+		return AirOperations.apply(state, actor, action, data)
+	if BARRAGE_TYPES.has(action_type):
+		var applied: Dictionary = Barrage.apply(state, actor, action, data)
+		if not applied.ok:
+			return applied
+		return AirOperations.finish_air_barrage(applied.value)
+	return AirOperations.apply(state, actor, action, data)
+
+
+static func _check_accepted(ctx: Dictionary, state: Dictionary, data: Dictionary, actions: Array,
+		actors: Array, steps: Array, case_id: String) -> void:
+	var expect: Callable = ctx.expect
+	for index in actions.size():
+		var action: Dictionary = actions[index]
+		var actor := str(actors[index]) if index < actors.size() else ""
+		var result: Dictionary = _apply(state, actor, action, data)
+		expect.call(result.ok, "08 空军 %s 第 %d 步被接受 · %s" % [
+			case_id, index + 1, str(result.get("errorMessage", ""))])
+		if not result.ok:
+			return
+		state = result.value
+		var after: Dictionary = steps[index].get("after", {})
+		_compare_slice(ctx, state, after, "%s 第 %d 步" % [case_id, index + 1])
+
+
+static func _check_reject(ctx: Dictionary, state: Dictionary, data: Dictionary, action: Dictionary,
+		actors: Array, reject: Dictionary, case_id: String) -> void:
+	var expect: Callable = ctx.expect
+	var actor := str(actors[0]) if not actors.is_empty() else "soviet"
+	var before := _snapshot(state)
+	var result: Dictionary = _apply(state, actor, action, data)
+	var expected_code := str(reject.get("code", ""))
+	expect.call(not result.ok and str(result.get("errorCode", "")) == expected_code,
+		"08 空军 %s 拒绝 · %s（实际 %s / %s）" % [
+			case_id, expected_code, str(result.get("errorCode", "")), str(result.get("errorMessage", ""))])
+	expect.call(_same(_snapshot(state), before), "08 空军 %s 拒绝不改盘面" % case_id)
+
+
+static func _snapshot(state: Dictionary) -> Dictionary:
+	var pieces := {}
+	for piece: Dictionary in (state.get("pieces", []) as Array):
+		if str(piece.get("kind", "")) != "aircraft":
+			continue
+		pieces[str(piece.get("id", ""))] = {
+			"side": str(piece.get("side", "")), "kind": "aircraft",
+			"definition": str(piece.get("definition", "")),
+			"location": piece.get("location", {}),
+			"reduced": piece.get("reduced") == true, "active": piece.get("active") == true,
+		}
+	return {
+		"pieces": pieces,
+		"airMission": state.get("airMission"),
+		"airHistory": state.get("airHistory", []),
+		"airfieldCapacityChoice": state.get("airfieldCapacityChoice"),
+		"barrage": state.get("barrage"),
+		"barrageHistory": state.get("barrageHistory", []),
+		"rng": state.get("rng", {}),
+	}
+
+
+static func _compare_slice(ctx: Dictionary, state: Dictionary, after: Dictionary, label: String) -> void:
+	var expect: Callable = ctx.expect
+	if not _same(_snapshot(state), after):
+		expect.call(false, "08 空军 %s 盘面与 TS 不一致" % label)
+
+
+static func _same(actual: Variant, expected: Variant) -> bool:
+	if expected == null:
+		return actual == null
+	if actual is bool or expected is bool:
+		return actual is bool and expected is bool and actual == expected
+	if actual is int or actual is float or expected is int or expected is float:
+		if not (actual is int or actual is float) or not (expected is int or expected is float):
+			return false
+		return absf(float(actual) - float(expected)) <= 1e-9
+	if actual is String or expected is String:
+		return actual is String and expected is String and actual == expected
+	if actual is Array and expected is Array:
+		if actual.size() != expected.size():
+			return false
+		for index: int in actual.size():
+			if not _same(actual[index], expected[index]):
+				return false
+		return true
+	if actual is Dictionary and expected is Dictionary:
+		if actual.size() != expected.size():
+			return false
+		for key: Variant in expected:
+			if not actual.has(key) or not _same(actual[key], expected[key]):
+				return false
+		return true
+	return actual == expected
+
+
+static func _fixture_path() -> String:
+	var base := ProjectSettings.globalize_path("res://").trim_suffix("/")
+	return (base + "/" + FIXTURE_REL).simplify_path()
