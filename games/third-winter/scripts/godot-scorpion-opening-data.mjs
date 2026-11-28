@@ -7,6 +7,7 @@ import { scorpionModeFace } from '../src/import/scorpion-mode-face.ts'
 import { scorpionGroundProfile } from '../src/import/ground-profile.ts'
 import { scorpionArtillery } from '../src/import/scorpion-artillery.ts'
 import { prepareScorpionOpening } from '../src/match/scorpion-setup.ts'
+import { aircraftProfile } from '../src/match/scorpion-air-bases.ts'
 import { scorpionAirstripPool } from '../src/match/scorpion-airfield-work.ts'
 import { scorpionTransportStock, transportPoints } from '../src/match/scorpion-transport-points.ts'
 import { scorpionFixedSupply } from '../src/ttw/scorpion/fixed-supply.ts'
@@ -117,6 +118,14 @@ const definitions = Object.fromEntries([...definitionIds].map((id) => {
     // Printed aircraft ranges: the combat face is the normal range, the move face the reduced one.
     range: typeof source.faces.combat?.stats?.range === 'number' ? source.faces.combat.stats.range : null,
     rangeMove: typeof source.faces.move?.stats?.range === 'number' ? source.faces.move.stats.range : null,
+    // Printed aircraft face ratings (normal and reduced) straight from aircraftProfile, so the
+    // native mission loop never re-derives air combat, bombing or transport values by hand.
+    air: definition.kind === 'aircraft' ? {
+      normal: aircraftProfile({ id, side: source.side, kind: 'aircraft', definition: id,
+        reduced: false, active: true, location: { kind: 'off-map-air' } }, { catalog }),
+      reduced: aircraftProfile({ id, side: source.side, kind: 'aircraft', definition: id,
+        reduced: true, active: true, location: { kind: 'off-map-air' } }, { catalog }),
+    } : null,
     faces: {
       combat: source.faces.combat?.asset ?? null, move: source.faces.move?.asset ?? null } }]
 }))
