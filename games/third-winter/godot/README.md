@@ -163,7 +163,7 @@ godot --headless --path games/third-winter/godot --script res://tests/runner.gd 
 node --experimental-strip-types games/third-winter/scripts/godot-logistics.mjs 'D:/war game/OCS各作数据库/OCS第三个冬天'
 ```
 
-`tests/cases/logistics_cases.gd` 自动加载 `dist/godot/08-logistics.json`，检查同指纹、逐步盘面/货载/MP/库存/RNG/阶段义务、拒绝原子性、同 ID 重试、过期修订和真实菜单提交。当前完整 Godot 无头回归 **3530/3530**，全仓 `npm run check` 通过，第三冬 TS **689/689**。
+`tests/cases/logistics_cases.gd` 自动加载 `dist/godot/08-logistics.json`，检查同指纹、逐步盘面/货载/MP/库存/RNG/阶段义务、拒绝原子性、同 ID 重试、过期修订和真实菜单提交。当前完整 Godot 无头回归 **3851/3851**，全仓 `npm run check` 通过，第三冬 TS **689/689**。
 
 本轮发现实库与旧缓存指纹不同，已按当前资料重生成整套 08 对照，未改外部数据库。后续若数据指纹改变，应重生成初设与全部对应 oracle，保留指纹门禁。
 
@@ -177,4 +177,4 @@ node --experimental-strip-types games/third-winter/scripts/godot-logistics.mjs '
 
 ## 2026-11-28 可变补给与地面炮击重掷
 
-增援可变补给、地面炮击及半步损失骰已接同一重掷窗口。断补、进格夺取和警戒抽签沿用直接随机结算。重掷向量扩展到 8 场景、28 步，生成前需要同指纹的初设、战斗、炮击和后勤对照。完整六参数 Godot 无头回归 3776/3776，全仓检查通过。
+增援可变补给、地面炮击及半步损失骰已接同一重掷窗口。断补、进格夺取和警戒抽签沿用直接随机结算。重掷向量扩展到 8 场景、28 步，生成前需要同指纹的初设、战斗、炮击和后勤对照。完整六参数 Godot 无头回归 3851/3851，全仓检查通过。
