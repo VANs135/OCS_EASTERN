@@ -31,8 +31,12 @@ export function dnieperStackingBoard(map: ReturnType<typeof import('../ttw/campa
   const profiles = campaignMovementProfiles(Object.fromEntries(catalog))
   return { map,
     combatOf: (state, id) => profiles.profileOf(state, id)?.combat === true,
-    losses: { stepsOf: (state, id) => state.counters[id]?.location.kind === 'map'
-      ? state.counters[id].currentRe : undefined } }
+    losses: {
+      stepsOf: (state, id) => state.counters[id]?.location.kind === 'map'
+        ? state.counters[id].currentRe : undefined,
+      // OCS v4.3 §4.8a：此板只移除整枚算子，不提供部分步损的 RE 折算。
+      reAfterLoss: () => undefined,
+    } }
 }
 
 export function dnieperGroundMovementBoard(map: ReturnType<typeof import('../ttw/campaign/play-area.ts').campaignMapInPlayArea>,
@@ -124,7 +128,8 @@ export function dnieperGroundMovementBoard(map: ReturnType<typeof import('../ttw
               const counter = current.counters[id]
               const definition = definitions[counter?.definition ?? '']
               if (!counter || !definition) return undefined
-              return definition.source.faces[campaignCounterGroundMode(counter, true).face]?.stats.dropRange
+              const range = definition.source.faces[campaignCounterGroundMode(counter, true).face]?.stats.dropRange
+              return typeof range === 'number' ? range : undefined
             },
             mobilityOf: () => 'leg',
           }),

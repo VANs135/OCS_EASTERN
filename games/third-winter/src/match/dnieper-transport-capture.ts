@@ -16,7 +16,7 @@ function classOf(definition: Definition<BackupUnit> | undefined): TransportClass
   return undefined
 }
 
-export function dnieperTransportCaptureBoard(map: CampaignGroundMap,
+export function dnieperTransportCaptureBoard(map: CampaignGroundMap & { availableHexes: ReadonlySet<string> },
   catalog: ReadonlyMap<string, Definition<BackupUnit>>): CampaignTransportCaptureBoard {
   const cache = new Map<string, Map<string, number>>()
   const distanceMap = (from: string) => {
@@ -26,7 +26,7 @@ export function dnieperTransportCaptureBoard(map: CampaignGroundMap,
     found = new Map([[canonical, 0]])
     const queue = [canonical]
     for (let index = 0; index < queue.length; index += 1) {
-      const hex = queue[index]
+      const hex = queue[index]!
       for (const neighbor of map.neighbors(hex)) {
         if (found.has(neighbor)) continue
         found.set(neighbor, found.get(hex)! + 1)

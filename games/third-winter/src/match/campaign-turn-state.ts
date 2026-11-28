@@ -251,6 +251,8 @@ export interface SetCampaignFrontPosture {
 
 export interface CampaignTurnContext {
   reinforcement: CampaignReinforcementContext
+  /** Bind the current immutable board snapshot for supply sites and other live reinforcement facts. */
+  reinforcementForState?: (state: Readonly<CampaignTurnState>, base: CampaignReinforcementContext) => CampaignReinforcementContext
   breakoutBoard?: CampaignBreakoutBoard
   groundMovement?: CampaignGroundMovementBoard
   railTransport?: CampaignRailBoard

@@ -14,7 +14,7 @@ import type { CampaignKesselPlacementBoard } from './campaign-kessel-placement.t
 import type { CampaignGroundMap } from './campaign-ground-position.ts'
 import type { CampaignTurnState } from './campaign-turn-state.ts'
 
-type PlayableMap = CampaignGroundMap & { terrainAt(hex: string): readonly Terrain[] }
+type PlayableMap = CampaignGroundMap & { terrainAt(hex: string): readonly Terrain[] | undefined }
 type TerrainFacts = ReturnType<typeof import('../import/campaign-terrain.ts').campaignTerrain>
 
 function columnOf(hex: string): number {
@@ -84,7 +84,10 @@ export function dnieperKesselBoard(map: PlayableMap, terrain: TerrainFacts,
       const ground = state.weather?.ground
       const crossing = terrain.crossingAt(from, to)
       const terrains = map.terrainAt(to)
-      const cost = crossing && ground ? ttwOrdinaryTerrainCost(terrains, crossing, 'leg', ground) : null
+      // TTW SR §2.3a B：未桥 Volga 另行禁止；本处查询其他普通地形的全额 MP 限制。
+      const ordinary = crossing?.barrier === 'volga' ? { barrier: 'none' as const, routes: crossing.routes } : crossing
+      const cost = ordinary && terrains && (ground === 'dry' || ground === 'freeze' || ground === 'mud')
+        ? ttwOrdinaryTerrainCost(terrains, ordinary, 'leg', ground) : null
       const adjusted = crossing?.barrier === 'volga'
         ? campaignVolgaBridgeCostState(state, crossing, from, to)
         : crossing

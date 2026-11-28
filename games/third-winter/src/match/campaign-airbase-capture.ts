@@ -81,15 +81,15 @@ export function captureCampaignAirBase(state: Readonly<CampaignTurnState>, side:
       counters[id] = { ...counter, location: { kind: 'dead-pile' }, active: false }
       continue
     }
-    if (loss) counters[id] = { ...counter, stepsLost: (counter.stepsLost ?? 0) + 1 }
+    const damaged = loss ? { ...counter, stepsLost: (counter.stepsLost ?? 0) + 1 } : counter
     const legal = destinations.get(id) ?? []
     if (!legal.length) {
-      counters[id] = { ...counters[id], location: { kind: 'dead-pile' }, active: false }
+      counters[id] = { ...damaged, location: { kind: 'dead-pile' }, active: false }
       continue
     }
     const destination = options.destination ?? (legal.length === 1 ? legal[0] : undefined)
     if (!destination) throw new Error(`Choose a transfer airbase for ${id} within twice its range`)
-    counters[id] = { ...counters[id], location: { kind: 'map', hex: destination }, active: false }
+    counters[id] = { ...damaged, location: { kind: 'map', hex: destination }, active: false }
   }
 
   return { ...state, rng, counters, airBases: capturedBases }

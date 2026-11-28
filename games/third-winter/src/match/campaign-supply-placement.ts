@@ -11,11 +11,12 @@ function readPlacementPlan(state: Readonly<CampaignReinforcementState>, context:
   const input = context.supplyPlacementPlan?.(state)
   if (!input) throw new Error('The campaign supply placement plan is not configured')
   const remaining = new Map(gross.map(({ kind, tokens }) => [kind, tokens]))
-  const plan = new Map<Pool, { tokens: number; sites: Map<string, Quota> }>()
+  const plan = new Map<Pool, { tokens: number; flexible: boolean; sites: Map<string, Quota> }>()
   const enemyHexes = new Set(Object.values(state.counters).flatMap(({ side, location }) =>
     side !== state.cursor.phasing && location.kind === 'map' ? [context.resolveHex(location.hex)] : []))
   let total = 0
-  for (const { pool, tokens, sites: source } of input) {
+  let fixedTotal = 0
+  for (const { pool, tokens, flexibleTokens = false, sites: source } of input) {
     const limit = remaining.get(pool)
     if (limit === undefined || !Number.isSafeInteger(tokens) || tokens < 0 || tokens > limit) {
       throw new Error('Invalid campaign supply pool allocation')
@@ -30,10 +31,11 @@ function readPlacementPlan(state: Readonly<CampaignReinforcementState>, context:
       }
       sites.set(hex, { min: minTokens, max: maxTokens })
     }
-    plan.set(pool, { tokens, sites })
+    plan.set(pool, { tokens, flexible: flexibleTokens, sites })
     total += tokens
+    if (!flexibleTokens) fixedTotal += tokens
   }
-  if (remaining.size || total !== net) throw new Error('Campaign supply plan must cover each pool and the exact net award')
+  if (remaining.size || fixedTotal > net || total < net) throw new Error('Campaign supply plan must cover each pool and the exact net award')
   return plan
 }
 
@@ -56,11 +58,18 @@ export function placeCampaignSupply(state: Readonly<CampaignReinforcementState>,
     used.set(hex, total)
     spending.set(pool, used)
   }
+  const placed = [...spending].flatMap(([pool, sites]) => [...sites].map(([hex, tokens]) => ({ pool, hex, tokens })))
+  if (placed.reduce((sum, entry) => sum + entry.tokens, 0) !== award.tokensToPlace) {
+    throw new Error('Place the entire authorized campaign supply award (exact net total)')
+  }
+  const refusal = context.supplyPlacementRefusal?.(state, placed)
+  if (refusal) throw new Error(refusal)
   const side = state.cursor.phasing
   const dumps = { ...state.supplyDumps[side] }
-  for (const [pool, { tokens, sites }] of plan) {
+  for (const [pool, { tokens, flexible, sites }] of plan) {
     const used = spending.get(pool) ?? new Map<string, number>()
-    if ([...used.values()].reduce((sum, amount) => sum + amount, 0) !== tokens) {
+    const poolTotal = [...used.values()].reduce((sum, amount) => sum + amount, 0)
+    if (flexible ? poolTotal > tokens : poolTotal !== tokens) {
       throw new Error('Place the entire authorized campaign supply pool')
     }
     for (const [hex, quota] of sites) {

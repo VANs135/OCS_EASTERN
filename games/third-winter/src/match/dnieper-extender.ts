@@ -4,9 +4,10 @@ import type { Side } from '@ocs-eastern/series/state-types'
 import type { Definition } from '../import/unit-catalog.ts'
 import type { BackupUnit } from '../import/unit-backup.ts'
 import type { CampaignGroundMap } from './campaign-ground-position.ts'
-import type { CampaignExtenderBoard, ExtenderTransportKind } from './campaign-extender.ts'
+import type { ExtenderTransportKind } from '@ocs-eastern/series/extender-conversion'
+import type { CampaignExtenderBoard } from './campaign-extender.ts'
 
-function extenderKind(color: string | undefined): ExtenderTransportKind | undefined {
+function extenderKind(color: string | null | undefined): ExtenderTransportKind | undefined {
   if (color === 'black') return 'truck'
   if (color === 'white') return 'wagon'
   return undefined
@@ -25,8 +26,9 @@ export function dnieperExtenderBoard(map: CampaignGroundMap, catalog: ReadonlyMa
         const definition = catalog.get(counter.definition)
         const kind = extenderKind(definition?.source.faces.combat?.maColor)
         const points = counter.transportPoints ?? 0
-        if (!kind || points <= 0) return []
-        return [{ id, kind, points, ma: definition?.source.faces.combat?.stats.move ?? 0,
+        const ma = definition?.source.faces.combat?.stats.move ?? 0
+        if (!kind || points <= 0 || typeof ma !== 'number') return []
+        return [{ id, kind, points, ma,
           mpSpent: 0, loaded: (counter.transportCargoTokens ?? 0) > 0 }]
       })
     },

@@ -68,7 +68,7 @@ export function applyCampaignReinforcementPhase(state: Readonly<CampaignTurnStat
   const active = campaignReinforcementAtCursor(state)
   if (!active) throw new Error('Ordinary campaign reinforcement is not open')
   const updated = action.type === 'return-campaign-breakout' ? returnCampaignBreakout(active, actor, action, context.breakoutReturns)
-    : applyCampaignReinforcement(active, actor, action, context.reinforcement)
+    : applyCampaignReinforcement(active, actor, action, context.reinforcementForState?.(state, context.reinforcement) ?? context.reinforcement)
   const { rng, counters, supplyDumps, withdrawalSupplyDebt, replacementHoldings, cursor: _cursor, when: _when, ...window } = updated
   return { ...state, rng, counters, supplyDumps, withdrawalSupplyDebt, replacementHoldings, reinforcement: { stage: 'ordinary', window } }
 }

@@ -98,7 +98,7 @@ export function projectCampaignMatch(record: Readonly<Pick<CampaignMatch, 'state
   const { stage } = reinforcement
   if (stage === 'ordinary') {
     const window = campaignReinforcementAtCursor(state)!
-    const active = projectCampaignReinforcementActive(window, viewer, context.reinforcement)
+    const active = projectCampaignReinforcementActive(window, viewer, context.reinforcementForState?.(state, context.reinforcement) ?? context.reinforcement)
     if (!active) return { ...player, segment: window.segment, active: null }
     const breakoutReturns = campaignBreakoutReturnOptions(window, context.breakoutReturns)
     return { ...player, segment: window.segment, active: { ...active, breakoutReturns } }

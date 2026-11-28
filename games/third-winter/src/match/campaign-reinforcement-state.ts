@@ -24,7 +24,15 @@ export type CampaignSupplyAward = { dice: DiceRoll | null; pools: readonly Campa
 export interface CampaignSupplyPlacementPlan {
   pool: CampaignSupplyPool['kind']
   tokens: number
+  /** Player may allocate a withdrawal deduction across these pools; tokens is their gross ceiling. */
+  flexibleTokens?: boolean
   sites: readonly { hex: string; side: Side; minTokens?: number; maxTokens: number }[]
+}
+
+export interface CampaignSupplyPlacement {
+  pool: CampaignSupplyPool['kind']
+  hex: string
+  tokens: number
 }
 
 export interface CampaignReplacementAward {
@@ -137,6 +145,8 @@ export interface CampaignReinforcementContext {
   skipReplacementRolls?: boolean
   /** Game-specific quotas and legal locations, including an approved distribution of any withheld tokens. */
   supplyPlacementPlan?(state: Readonly<CampaignReinforcementState>): readonly CampaignSupplyPlacementPlan[] | undefined
+  /** Additional cross-site rules, after canonicalization, quota checks and exact net accounting. */
+  supplyPlacementRefusal?(state: Readonly<CampaignReinforcementState>, placements: readonly CampaignSupplyPlacement[]): string | undefined
   replacementTable?(state: Readonly<CampaignReinforcementState>, diceTotal: number): CampaignReplacementAward | undefined
   specialReplacementTable?(state: Readonly<CampaignReinforcementState>, face: number): readonly CampaignSpecialReplacement[] | undefined
   consolidation?: CampaignConsolidationBoard
@@ -148,7 +158,7 @@ export type CampaignReinforcementAction =
   | { type: 'complete-scheduled-reinforcements' }
   | { type: 'roll-campaign-supply' }
   | { type: 'issue-fixed-campaign-supply' }
-  | { type: 'place-campaign-supply'; placements: readonly { pool: CampaignSupplyPool['kind']; hex: string; tokens: number }[] }
+  | { type: 'place-campaign-supply'; placements: readonly CampaignSupplyPlacement[] }
   | { type: 'roll-campaign-replacements' }
   | { type: 'roll-campaign-special-replacement' }
   | ConsolidateCampaignUnits

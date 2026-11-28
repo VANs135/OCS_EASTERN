@@ -1,6 +1,7 @@
 // 剧本 01 的最小生产盘面装配：地面移动、道路/HQ/铁路 trace、9.14c 运输点夺取、
 // 9.14d 强制崩溃、12.7 延补队、2.4a 要塞铁路限制、4.8a 堆叠、2.3a Kessel 放置/免费移动、3.5a RVGK 标记铁路、
-// 2.3b E/c G/d 被毁 HQ 免费重建落点。战斗、空军、增援等仍由调用方注入，
+// TTW SR §2.3b E/c G/d 被毁 HQ 免费重建，以及 §1.7/§2.1b/§3.1b 真实表格与增援/补给地图落点。
+// 战斗、空军、增援日程/实例绑定及重建成本等仍由调用方注入，
 // 避免用测试夹具冒充完整会话。
 import type { Definition } from '../import/unit-catalog.ts'
 import type { BackupUnit } from '../import/unit-backup.ts'
@@ -20,6 +21,7 @@ import { campaignHqHooks, type CampaignHqCatalog } from './campaign-hq-boards.ts
 import { dnieperKesselBoard, dnieperKesselPlacementBoard } from './dnieper-kessel.ts'
 import { dnieperRvgkMarkerBoard } from './dnieper-rvgk-marker.ts'
 import { dnieperHqRecoveryBoard } from './dnieper-hq-recovery.ts'
+import { dnieperReinforcementContext } from './dnieper-reinforcement.ts'
 
 type Playable = ReturnType<typeof import('../ttw/campaign/play-area.ts').campaignMapInPlayArea>
 type Terrain = ReturnType<typeof import('../import/campaign-terrain.ts').campaignTerrain>
@@ -40,7 +42,7 @@ export interface DnieperCampaignBoardsOptions {
 
 /** 01 的移动/后勤生产板集合；返回片段可直接展开进 CampaignTurnContext。 */
 export function dnieperCampaignBoards(input: DnieperCampaignBoardsInput, options: DnieperCampaignBoardsOptions = {}):
-Pick<CampaignTurnContext, 'groundMovement' | 'transportCapture' | 'extenderWork' | 'stacking' | 'fortressBoard' | 'railTransport' | 'kesselPlacement' | 'kesselBoard' | 'rvgkMarker' | 'hqRecovery'> & {
+Pick<CampaignTurnContext, 'groundMovement' | 'transportCapture' | 'extenderWork' | 'stacking' | 'fortressBoard' | 'railTransport' | 'kesselPlacement' | 'kesselBoard' | 'rvgkMarker' | 'hqRecovery' | 'reinforcementForState'> & {
   edgeSupplySourcesForTurn: (turn: number, state?: import('./campaign-turn-state.ts').CampaignTurnState) => Readonly<Record<Side, readonly string[]>>
 } {
   const transportCapture = dnieperTransportCaptureBoard(input.playable, input.catalog.definitions)
@@ -67,6 +69,7 @@ Pick<CampaignTurnContext, 'groundMovement' | 'transportCapture' | 'extenderWork'
   return {
     groundMovement, transportCapture, extenderWork, stacking, fortressBoard, railTransport,
     kesselPlacement, kesselBoard, rvgkMarker, hqRecovery, edgeSupplySourcesForTurn,
+    reinforcementForState: (state, base) => dnieperReinforcementContext(input, groundMovement!, state, base),
   }
 }
 

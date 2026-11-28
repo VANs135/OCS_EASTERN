@@ -43,9 +43,13 @@ test('placement site quotas in tokens: Army HQ capped 3 SP, Front HQ mandatory 2
   assert.deepEqual(ttwSupplySiteQuota('axis-army-hq', 8), { minTokens: 0, maxTokens: 8 })
   // Army Group HQ gets the pool residual (no per-site cap)
   assert.deepEqual(ttwSupplySiteQuota('axis-army-group-hq', 40), { minTokens: 0, maxTokens: 40 })
-  assert.deepEqual(ttwSupplySiteQuota('axis-air-base', 40), { minTokens: 0, maxTokens: 40 })
-  // Soviet Front HQ mandatory 2 SP = 8 tokens, max bounded by pool
+  assert.deepEqual(ttwSupplySiteQuota('axis-air-base', 40), { minTokens: 0, maxTokens: 2 })
+  // TTW SR §3.1b: the mandatory 8T never shrinks when the net award is short.
   assert.deepEqual(ttwSupplySiteQuota('soviet-front-hq', 40), { minTokens: 8, maxTokens: 40 })
-  assert.deepEqual(ttwSupplySiteQuota('soviet-front-hq', 4), { minTokens: 4, maxTokens: 4 })
+  assert.deepEqual(ttwSupplySiteQuota('soviet-front-hq', 4), { minTokens: 8, maxTokens: 8 })
   assert.deepEqual(ttwSupplySiteQuota('soviet-fixed-hex', 40), { minTokens: 0, maxTokens: 40 })
+})
+test('TTW SR §2.1b/§3.1b: each Air Base receives at most 2T from its supply award', () => {
+  assert.deepEqual(ttwSupplySiteQuota('axis-air-base', 40), { minTokens: 0, maxTokens: 2 })
+  assert.deepEqual(ttwSupplySiteQuota('soviet-air-base', 1), { minTokens: 0, maxTokens: 1 })
 })

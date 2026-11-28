@@ -34,7 +34,7 @@ test('scenario 01 initial gauge traces Soviet east/north rail edge entries, incl
   const counts = { broad: 0, standard: 0 }
   for (const gauge of Object.values(gauges)) counts[gauge]++
 
-  assert.deepEqual(counts, { broad: 289, standard: 1542 })
+  assert.deepEqual(counts, { broad: 286, standard: 1545 })
   assert.equal(gauges[edgeKey('B43.20', 'B44.19')], 'broad',
     'RVGK-2 start lies on the northern-edge Soviet rail line, not a standard-gauge spur')
   assert.equal(gauges[edgeKey('B32.18', 'B32.19')], 'broad')
@@ -82,4 +82,45 @@ test('scenario 01 opening control covers settlements/VP sites, not railhead-only
     assert.ok(opening.hexControl?.[hex], `${hex} is a victory-point city hex and must carry opening control`)
   }
   assert.equal(opening.hexControl?.['D54.5'], undefined, 'a plain rail hex has no control record')
+})
+
+test('TTW S01 Wrong Gauge lines stay standard while their other rail directions remain broad', async () => {
+  const loaded = await load()
+  const network = dnieperRailNetwork({ map: loaded.playable, railAt: loaded.terrain.railAt }, [])
+  // TTW S01 p.1 Wrong Gauge Markers, paired markers define the intervening line.
+  const germanLines = [
+    ['D57.1', 'D56.1', 'D55.2', 'D55.3', 'D55.4', 'D56.4'],
+    ['B20.30', 'B20.31', 'B20.32', 'B20.33', 'B19.34', 'B19.35', 'B18.35'],
+    ['B54.9', 'B53.10', 'B52.9', 'B51.10', 'B50.9', 'B49.9', 'B48.8',
+      'B47.8', 'B46.7', 'B45.7', 'B44.6', 'B43.7', 'B42.6'],
+    ['D50.35', 'B49.1', 'B48.0', 'B47.0', 'D47.33', 'D48.32', 'D48.31',
+      'D48.30', 'D48.29', 'D48.28', 'D47.28', 'D47.27', 'D46.26', 'D46.25', 'D45.25'],
+  ]
+  for (const line of germanLines) for (let index = 1; index < line.length; index++) {
+    const [a, b] = [line[index - 1], line[index]]
+    assert.equal(network.edge(a, b)?.gauge, 'standard', a + ' to ' + b)
+    assert.equal(network.edge(b, a)?.gauge, 'standard', b + ' to ' + a)
+  }
+  // The original D50.35 marker is the canonical B50.1 seam hex.
+  assert.equal(loaded.playable.resolveHex('D50.35'), 'B50.1')
+  assert.equal(network.edge('D50.35', 'B49.1')?.gauge, 'standard')
+  assert.equal(network.edge('B50.01', 'B49.01')?.gauge, 'standard')
+  assert.equal(network.edge('D50.35', 'B51.2')?.gauge, 'broad',
+    'the southwest restriction must leave the northeast Soviet line usable')
+  assert.equal(network.edge('B54.09', 'B55.10')?.gauge, 'broad',
+    'the western German line must leave the eastern Soviet line usable')
+  assert.equal(network.edge('B20.30', 'B20.29')?.gauge, 'broad')
+  assert.equal(network.edge('B20.28', 'B20.27')?.gauge, 'standard')
+  const betweenRailheads = ['D55.5', 'D56.5', 'D56.6', 'D56.7', 'D55.8', 'D55.9']
+  for (let index = 1; index < betweenRailheads.length; index++) {
+    assert.equal(network.edge(betweenRailheads[index - 1], betweenRailheads[index])?.gauge, 'broad')
+  }
+})
+
+test('TTW S01 refuses a changed map when a printed Wrong Gauge line loses a rail edge', async () => {
+  const loaded = await load()
+  const railAt = (a, b) => edgeKey(a, b) === edgeKey('B50.1', 'B49.1')
+    ? undefined : loaded.terrain.railAt(a, b)
+  assert.throws(() => dnieperInitialRailGauge({ map: loaded.playable, railAt }),
+    /German railway is missing: B50.1 to B49.1/)
 })
