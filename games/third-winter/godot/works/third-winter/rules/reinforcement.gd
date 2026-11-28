@@ -2,6 +2,7 @@ extends RefCounted
 
 const Board := preload("res://works/third-winter/rules/reinforcement_board.gd")
 const Result := preload("res://scripts/core/result.gd")
+const Reroll := preload("res://works/third-winter/rules/reroll.gd")
 const Rng := preload("res://scripts/core/rng.gd")
 
 ## OCS v4.3 §2.2 — the player-turn phase order.
@@ -230,11 +231,11 @@ static func _finish_scheduled(state: Dictionary, actor: String, data: Dictionary
 				forfeited.append(entry.id)
 		arrival_state.forfeited = forfeited
 		state.arrival = arrival_state
-	return _award_variable(state, actor)
+	return _award_variable(state, actor, data.get("_reroll_probe"))
 
 
 ## TTW S08 p.53 — the printed variable table. The first turn awards nothing and draws no dice.
-static func _award_variable(state: Dictionary, actor: String) -> Dictionary:
+static func _award_variable(state: Dictionary, actor: String, probe: RefCounted) -> Dictionary:
 	var window: Dictionary = state.window
 	var turn := int(state.cursor.turn)
 	if turn < 1 or turn > 8:
@@ -244,7 +245,7 @@ static func _award_variable(state: Dictionary, actor: String) -> Dictionary:
 	var alert := 0
 	var dice: Variant = null
 	if turn != 1:
-		var draw := Rng.roll_dice(state.rng, 2)
+		var draw := Reroll.roll(probe, state.rng, {"kind": "supply", "side": actor}, 2)
 		if not draw.ok:
 			return draw
 		state.rng = draw.value.rng

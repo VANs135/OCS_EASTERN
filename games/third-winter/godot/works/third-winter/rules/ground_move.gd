@@ -4,10 +4,11 @@ const Result := preload("res://scripts/core/result.gd")
 const TerrainCost := preload("res://works/third-winter/rules/terrain_cost.gd")
 const SupplyPosition := preload("res://works/third-winter/rules/supply_position.gd")
 const Fuel := preload("res://works/third-winter/rules/fuel.gd")
+const Activity := preload("res://works/third-winter/rules/ground_activity.gd")
 const Capture := preload("res://works/third-winter/rules/capture.gd")
 
 
-## OCS 6.1 and 14.8c — one normal single-counter ground move of src/match/scorpion-movement.ts.
+## OCS v4.3 §6.1 / §14.8c — one normal single-counter ground move of src/match/scorpion-movement.ts.
 ## The whole route is checked before the board changes, so a rejected move leaves the ledger intact.
 static func apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
 	var unit_id := str(action.get("unitId", ""))
@@ -39,11 +40,15 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	var checked := check(state, actor, unit_id, path, data, fuel_paid)
 	if not checked.ok:
 		return Result.failure(str(checked.errorCode), str(checked.message))
-	var spent: int = int(checked.spent)
+	var spent: float = float(checked.spent)
 	var from := str(checked.to)
 	var activity := _activity(state)
 	var spent_book: Dictionary = activity.spent.duplicate()
-	spent_book[unit_id] = int(spent_book.get(unit_id, 0)) + spent
+	var total_spent := float(spent_book.get(unit_id, 0)) + spent
+	if floor(total_spent) == total_spent:
+		spent_book[unit_id] = int(total_spent)
+	else:
+		spent_book[unit_id] = total_spent
 	activity.spent = spent_book
 	state.groundActivity = activity
 	var entered := from
@@ -62,9 +67,16 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	state = working
 	var moved: Array = state.get("moved", [])
 	var next_moved: Array = moved.duplicate()
-	next_moved.append(unit_id)
+	if not next_moved.has(unit_id):
+		next_moved.append(unit_id)
 	state.moved = next_moved
 	state.overrunMarch = null
+	var settled_activity := _activity(state)
+	if state.units[unit_id].get("combat") == true:
+		settled_activity.erase("transport")
+	else:
+		settled_activity.transport = {"unitId": unit_id, "enteredHex": true}
+	state.groundActivity = settled_activity
 	return Result.success(state)
 
 
@@ -77,9 +89,12 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 	if state.get("victory") != null:
 		return _refuse("match_over", "对局已结束")
 	var cursor: Dictionary = state.cursor
-	if str(cursor.get("phase")) != "movement":
+	if str(cursor.get("phase")) not in ["movement", "reaction", "exploitation"]:
 		return _refuse("movement_phase", "当前不在移动阶段")
-	if str(cursor.get("phasing")) != actor:
+	var acting := str(cursor.get("phasing"))
+	if cursor.get("phase") == "reaction":
+		acting = "axis" if acting == "soviet" else "soviet"
+	if acting != actor:
 		return _refuse("wrong_actor", "该方不能执行移动")
 	if str(state.turn.weather.ground) == "thaw":
 		return _refuse("movement_weather", "解冻天气禁止移动")
@@ -88,16 +103,30 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 		return _refuse("movement_unit", "请选择本方的地面算子")
 	if unit.get("extender") != null:
 		return _refuse("movement_unit", "延补队不能自行移动")
-	var allowance := _allowance(unit, str(cursor.get("phase")))
+	if not Activity.can_move(unit, str(cursor.get("phase"))) or Activity.movement_segment_closed(state) \
+			or (cursor.get("phase") == "exploitation" and not state.get("combatTargets", []).is_empty()):
+		return _refuse("movement_phase", "该算子当前不能在此移动段行动")
+	var allowance := Activity.allowance(unit, str(cursor.get("phase")))
+	var activity := _activity(state)
+	var paused: Dictionary = activity.get("transport", {}) if activity.get("transport") is Dictionary else {}
+	var continuing: bool = unit.get("combat") != true and paused.get("unitId") == unit_id
+	var prior_handling: bool = not state.get("moved", []).has(unit_id) and unit.get("combat") != true \
+		and float(activity.spent.get(unit_id, 0)) > 0.0
+	var continuation: bool = continuing or prior_handling
+	if continuation:
+		allowance -= float(activity.spent.get(unit_id, 0))
+	if activity.airlifted.has(unit_id):
+		allowance = minf(allowance, maxf(0.0, Activity.allowance(unit, str(cursor.get("phase"))) / 2.0 \
+			- float(activity.spent.get(unit_id, 0))))
 	if allowance <= 0:
 		return _refuse("movement_allowance", "该算子没有可用移动力")
-	# OCS 6.1 — a combat counter with a mechanised face needs fuel before it can use that face.
-	# 12.5c — 批量油标记覆盖的算子不必再逐枚付油（`hasScorpionBulkFuel`）。
+	# OCS v4.3 §6.1 — a combat counter with a mechanised face needs fuel before it can use that face.
+	# OCS v4.3 §12.5c — 批量油标记覆盖的算子不必再逐枚付油（`hasScorpionBulkFuel`）。
 	if not fuel_paid and unit.get("combat") == true and str(unit.get("mobility")) != "leg" \
 			and unit.get("fueled") != true and not Fuel.has_bulk_fuel(state, unit_id):
 		return _refuse("movement_fuel", "机械化战斗面需要先加油")
 	var moved: Array = state.get("moved", [])
-	if moved.has(unit_id):
+	if moved.has(unit_id) and not continuing:
 		return _refuse("movement_spent", "该算子在本阶段已经移动")
 	if path.is_empty():
 		return _refuse("movement_path", "请选择移动路线")
@@ -110,7 +139,9 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 	var weather := "freeze" if str(state.turn.weather.ground) == "freeze" else "dry"
 	var truck := str(unit.get("mobility")) == "truck"
 	var from := str(unit.hex)
-	var spent := 0
+	if continuation and paused.get("enteredHex") == true and truck and unnegated.has(from):
+		return _refuse("movement_zoc", "卡车进入敌方控制区后不能继续移动")
+	var spent := 0.0
 	for index in path.size():
 		var to: String = path[index]
 		var last: bool = index == path.size() - 1
@@ -120,35 +151,22 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 		if step == null:
 			return _refuse("movement_passable", "没有可通行的格边")
 		if step is String:
-			# OCS 6.1c — an "all" crossing consumes the whole allowance and must be the only hex.
-			if index != 0 or not last:
+			# OCS v4.3 §6.1c — an "all" crossing consumes the whole allowance and must be the only hex.
+			if continuation or activity.airlifted.has(unit_id) or index != 0 or not last:
 				return _refuse("movement_crossing", "该横渡需要耗尽全部移动力")
 			spent = allowance
 		else:
-			spent += int(step)
+			spent += float(step)
 			if spent > allowance:
 				return _refuse("movement_allowance", "移动力不足以走到该格")
 		if not last and truck and unnegated.has(to):
 			return _refuse("movement_zoc", "卡车进入敌方控制区必须停下")
 		from = to
-	var activity := _activity(state)
-	if activity.airlifted.has(unit_id):
-		var limit: int = allowance / 2
-		if int(activity.spent.get(unit_id, 0)) + spent > limit:
-			return _refuse("movement_airlift", "空运后的地面移动力不足")
 	return {"ok": true, "spent": spent, "to": from}
 
 
 static func _refuse(code: String, message: String) -> Dictionary:
 	return {"ok": false, "errorCode": code, "message": message}
-
-
-## src/match/scorpion-movement.ts — the move factor is 1 in the Movement Phase; other phases are not
-## migrated yet, so they are rejected before this is consulted.
-static func _allowance(unit: Dictionary, phase: String) -> int:
-	if phase != "movement":
-		return 0
-	return int(unit.get("allowance", 0))
 
 
 ## src/match/scorpion-ground-activity.ts — the books reset whenever the acting player turn or phase moves.

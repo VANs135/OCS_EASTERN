@@ -9,6 +9,7 @@ const Attrition := preload("res://scripts/rules/series/attrition.gd")
 const Rng := preload("res://scripts/core/rng.gd")
 const StepLoss := preload("res://scripts/rules/series/step_loss.gd")
 const Round := preload("res://works/third-winter/rules/round.gd")
+const StockRecovery := preload("res://works/third-winter/rules/stock_recovery.gd")
 const SpPayment := preload("res://works/third-winter/rules/sp_payment.gd")
 
 
@@ -50,6 +51,10 @@ static func check_attrition(state: Dictionary, actor: String, data: Dictionary) 
 	if state.kind != "playing" or str(state.cursor.get("phase")) != "supply" or str(state.cursor.get("phasing")) != actor \
 			or window == null:
 		return Result.failure("supply_unavailable", "当前不在本方补给阶段")
+	var recovery := StockRecovery.settle(state, data)
+	if not recovery.ok:
+		return recovery
+	state = recovery.value
 	if window.get("attrition") != null or _pending_split(window):
 		return Result.failure("supply_allocation", "请先确认各编队的追溯来源")
 	var stacks := {}
@@ -99,10 +104,10 @@ static func check_attrition(state: Dictionary, actor: String, data: Dictionary) 
 
 
 ## OCS 12.8 — the phase closes only after the trace choices, feeding and attrition are settled.
-static func complete_supply(state: Dictionary, actor: String) -> Dictionary:
+static func complete_supply(state: Dictionary, actor: String, data: Dictionary = {}) -> Dictionary:
 	if _window_of(state, actor).is_empty():
 		return Result.failure("supply_unavailable", "当前不在本方补给阶段")
-	var step := decision(state, actor)
+	var step := decision(state, actor, data)
 	if step.is_empty() or str(step.get("step")) != "complete-supply":
 		return Result.failure("supply_pending", "请先结算断补损耗与追溯选择")
 	var stacked := Stacking.assert_phase_stacking(state, actor)
@@ -117,8 +122,8 @@ static func complete_supply(state: Dictionary, actor: String) -> Dictionary:
 
 
 ## src/match/scorpion-supply-phase.ts — the next obligation of the supply phase, or the closing
-## command. Internal stock recovery is not modelled for 08 yet, so it never obliges.
-static func decision(state: Dictionary, actor: String) -> Dictionary:
+## command. OCS v4.3 §12.10 recovery takes precedence over formation trace and feeding.
+static func decision(state: Dictionary, actor: String, data: Dictionary = {}) -> Dictionary:
 	var window: Variant = state.get("supply")
 	if state.kind != "playing" or str(state.cursor.get("phase")) != "supply" \
 			or str(state.cursor.get("phasing")) != actor or window == null:
@@ -126,6 +131,11 @@ static func decision(state: Dictionary, actor: String) -> Dictionary:
 	if state.get("victory") != null or str(state.turn.step.kind) != "player-turn":
 		return {}
 	if window.get("attrition") == null:
+		if _list(window.get("fed")).is_empty():
+			var recovery := StockRecovery.plan(state, data)
+			if recovery.kind == "required":
+				return {"actor": actor, "segment": "stock-recovery", "step": "recover-internal-stocks",
+					"unitIds": recovery.unitIds}
 		var pending := _pending_split(window)
 		if not pending.is_empty():
 			return {"actor": actor, "segment": "supply-check", "step": "choose-formation-trace",
@@ -193,12 +203,14 @@ static func _list(value: Variant) -> Array:
 
 ## src/match/scorpion-supply-phase.ts `selectTraceAnchor` — a split formation picks one source for
 ## the whole group, and only before any feeding or attrition settles.
-static func choose_formation(state: Dictionary, actor: String, action: Dictionary) -> Dictionary:
+static func choose_formation(state: Dictionary, actor: String, action: Dictionary, data: Dictionary = {}) -> Dictionary:
 	var window := _window_of(state, actor)
 	if window.is_empty():
 		return Result.failure("supply_unavailable", "当前不在本方补给阶段")
 	if window.get("attrition") != null or not _list(window.get("fed")).is_empty():
 		return Result.failure("supply_allocation", "先结算追溯来源再付补给或查断补")
+	if decision(state, actor, data).get("segment") == "stock-recovery":
+		return Result.failure("stock_recovery_required", "请先恢复有足够补给可恢复的部队储备")
 	var formation := str(action.get("formation", ""))
 	var anchor := str(action.get("anchor", ""))
 	var splits: Array = []
@@ -293,7 +305,13 @@ static func feed_units(state: Dictionary, actor: String, action: Dictionary, dat
 	var window := _window_of(state, actor)
 	if window.is_empty():
 		return Result.failure("supply_unavailable", "当前不在本方补给阶段")
-	ready_check(window)
+	var recovery := StockRecovery.settle(state, data)
+	if not recovery.ok:
+		return recovery
+	state = recovery.value
+	var ready := ready_check(window)
+	if not ready.ok:
+		return ready
 	var payments: Variant = action.get("payments", [])
 	if not (payments is Array) or (payments as Array).is_empty():
 		return Result.failure("supply_payment", "请先分配补给支付")

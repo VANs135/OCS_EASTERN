@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Reroll := preload("res://works/third-winter/rules/reroll.gd")
 const Fuel := preload("res://works/third-winter/rules/fuel.gd")
 const CommandLog := preload("res://scripts/core/command_log.gd")
 const Deployment := preload("deployment.gd")
@@ -24,6 +25,8 @@ const Kessel := preload("res://works/third-winter/rules/kessel.gd")
 const Overrun := preload("res://works/third-winter/rules/overrun.gd")
 const AirRefit := preload("res://works/third-winter/rules/air_refit.gd")
 const Breakdown := preload("res://works/third-winter/rules/breakdown.gd")
+const TransportLoad := preload("res://works/third-winter/rules/transport_load.gd")
+const StockRecovery := preload("res://works/third-winter/rules/stock_recovery.gd")
 const Extender := preload("res://works/third-winter/rules/extender.gd")
 
 
@@ -31,7 +34,29 @@ static func submit(record: Dictionary, seat: String, command: Dictionary, data: 
 	return CommandLog.accept_command(record, seat, command, _apply.bind(data))
 
 
+## OCS v4.3 §6.1g / §13.2a: only handling/fueling may interrupt this transport and retain its move.
 static func _apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
+	var original_type: String = str(state.get("reroll", {}).get("action", {}).get("type", action.get("type"))) if state.get("reroll") is Dictionary else str(action.get("type"))
+	var result := Reroll.apply(state, actor, action, _execute_roll.bind(data))
+	if result.ok and result.value.get("reroll") != null:
+		return result
+	if result.ok and result.value.get("kind") == "playing" and original_type not in [
+			"ground-move", "load-transport", "unload-transport", "fuel-formation",
+			"fuel-headquarters", "fuel-from-paused-transport", "repack-transport"]:
+		var activity: Variant = result.value.get("groundActivity")
+		if activity is Dictionary:
+			activity.erase("transport")
+	return result
+
+
+static func _execute_roll(state: Dictionary, actor: String, action: Dictionary, probe: Variant, data: Dictionary) -> Dictionary:
+	var configured := data.duplicate()
+	if probe != null:
+		configured["_reroll_probe"] = probe
+	return _dispatch(state, actor, action, configured)
+
+
+static func _dispatch(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
 	# TS 会话级守卫：夺取窗口未结算时，除 settle-capture 外一切命令都被挡住。
 	if state.get("kind") == "playing" and state.get("capture") != null \
 			and str(action.get("type", "")) != "settle-capture":
@@ -79,6 +104,10 @@ static func _apply(state: Dictionary, actor: String, action: Dictionary, data: D
 	if action.get("type") == "fuel-headquarters":
 		return Fuel.buy_headquarters_fuel(state, actor, str(action.get("headquartersId", "")),
 			action.get("payments", []), data)
+	if action.get("type") in ["load-transport", "unload-transport"]:
+		return TransportLoad.apply(state, actor, action, data)
+	if action.get("type") == "recover-internal-stocks":
+		return StockRecovery.recover(state, actor, action, data)
 	if action.get("type") == "repack-transport":
 		return TransportPoints.repack(state, actor, action, data)
 	if action.get("type") in ["place-kessel-hq", "remove-kessel-hq"]:
@@ -96,13 +125,13 @@ static func _apply(state: Dictionary, actor: String, action: Dictionary, data: D
 	if action.get("type") == "check-attrition":
 		return SupplyPhase.check_attrition(state, actor, data)
 	if action.get("type") == "choose-formation-trace":
-		return SupplyPhase.choose_formation(state, actor, action)
+		return SupplyPhase.choose_formation(state, actor, action, data)
 	if action.get("type") == "feed-units":
 		return SupplyPhase.feed_units(state, actor, action, data)
 	if action.get("type") == "assign-attrition":
 		return SupplyPhase.assign_attrition(state, actor, action, data)
 	if action.get("type") == "complete-supply":
-		return SupplyPhase.complete_supply(state, actor)
+		return SupplyPhase.complete_supply(state, actor, data)
 	if action.get("type") in ["complete-reaction", "complete-combat", "complete-exploitation", "complete-cleanup"]:
 		return PhaseFlow.apply(state, actor, action, data)
 	if action.get("type") in ["retain-initiative", "roll-initiative", "choose-first"]:
@@ -159,7 +188,8 @@ static func _combat_command(state: Dictionary, actor: String, action: Dictionary
 		"select-combat-rating":
 			return Combat.select_rating(state, actor, str(action.get("unitId", "")))
 		"choose-combat-terrain":
-			return Combat.choose_terrain(state, actor, action, data, board)
+			return Combat.choose_terrain(state, actor, action, data, board,
+				{"_probe": data._reroll_probe} if data.get("_reroll_probe") != null else {})
 	return Result.failure("unsupported_action", "该战斗命令尚未接入原生 08 对局")
 
 

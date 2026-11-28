@@ -207,7 +207,9 @@ static func choose_terrain(state: Dictionary, actor: String, action: Dictionary,
 	var attacker_leader: Dictionary = state.get("units", {}).get(str(combat.get("attackerLeader", "")), {})
 	var defender_leader: Dictionary = state.get("units", {}).get(str(combat.get("defenderLeader", "")), {})
 	var modifier := CombatTerrain.combat_rating(attacker_leader) - CombatTerrain.combat_rating(defender_leader)
-	var rolls := CombatRolls.new(state.get("rng", {}), offer)
+	var offered := offer.duplicate()
+	offered["_hex"] = combat.get("target")
+	var rolls := CombatRolls.new(state.get("rng", {}), offered)
 	var roll: Dictionary = CombatResult.roll_combat(board.get("table", {}),
 		CombatTerrain.combat_terrain_category(terrain), attack, defend,
 		modifier, int(combat.get("hedgehog", 0)), rolls, combat.get("kind") == "overrun")

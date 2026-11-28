@@ -2,12 +2,14 @@ extends RefCounted
 
 ## src/match/scorpion-sp-payment.ts — the concrete-supply ledger for a side: which on-map dumps and
 ## organic truck loads can reach a counter, what one allotment costs, and how spending settles back
-## onto the board. Unloaded-token provenance (`scorpionUnloadedTokens`) needs airlift bookkeeping the
-## native state does not carry yet, so spending simply debits `dump.tokens`.
+## onto the board. OCS v4.3 §12.2b consumes recently unloaded tokens before older loadable stock.
 
 const SupplyPosition := preload("res://works/third-winter/rules/supply_position.gd")
 const SupplyTrace := preload("res://works/third-winter/rules/supply_trace.gd")
 const Result := preload("res://scripts/core/result.gd")
+
+const Dumps := preload("res://works/third-winter/rules/supply_dumps.gd")
+const Logistics := preload("res://scripts/rules/series/ground_logistics.gd")
 
 const ORGANIC_TOKENS := 4
 
@@ -128,13 +130,13 @@ func spend(payments: Array, permitted: Callable) -> Dictionary:
 		var id := str(row.get("dumpId", ""))
 		var tokens := int(row.get("tokens", 0))
 		var from := source(id)
-		if seen.has(id) or from.is_empty() or tokens < 1 or tokens > int(from.tokens):
+		if not Logistics.whole_tokens(row.get("tokens")) or from.is_empty() or tokens > int(from.tokens) - int(seen.get(id, 0)):
 			return Result.failure("supply_payment",
 				"补给须来自可追溯的本方补给堆或运输车，且油量足够")
 		if not permitted.call(row):
 			return Result.failure("supply_payment",
 				"这枚单位无法使用该补给来源")
-		seen[id] = true
+		seen[id] = int(seen.get(id, 0)) + tokens
 		debits.append({"id": id, "tokens": tokens, "truck": not (from.get("truck", {}) as Dictionary).is_empty()})
 	for debit: Dictionary in debits:
 		var id: String = debit.id
@@ -143,8 +145,7 @@ func spend(payments: Array, permitted: Callable) -> Dictionary:
 			_cargo[id] = int(_cargo.get(id, carried_tokens(truck))) - int(debit.tokens)
 		else:
 			var dump: Dictionary = _dumps[id]
-			var next: Dictionary = dump.duplicate(true)
-			next.tokens = int(dump.get("tokens", 0)) - int(debit.tokens)
+			var next: Dictionary = Dumps.spend(_state, id, dump, int(debit.tokens))
 			_dumps[id] = next
 	return Result.success({})
 

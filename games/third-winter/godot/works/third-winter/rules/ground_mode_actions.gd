@@ -9,7 +9,8 @@ const Result := preload("res://scripts/core/result.gd")
 
 ## 投影时不逐面重算、必须原样保留的运行时字段。
 const RUNTIME_KEYS := ["hex", "stepsLost", "fueled", "outOfSupply", "reserve", "released",
-	"disorganized", "exploit", "organicTruck", "extender", "remnantOf", "optionalForce"]
+	"disorganized", "exploit", "organicTruck", "extender", "remnantOf", "optionalForce",
+	"internalStocks", "transportCargoTokens"]
 
 
 ## 按数据包逐面模板把算子投影到指定朝向；模板缺该面时返回 null。

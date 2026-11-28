@@ -7,7 +7,7 @@ extends RefCounted
 ## 前沿炮击（declare-front-barrage / ScorpionFrontBarrage）。
 
 const Result := preload("res://scripts/core/result.gd")
-const Rng := preload("res://scripts/core/rng.gd")
+const Reroll := preload("res://works/third-winter/rules/reroll.gd")
 const Modes := preload("res://scripts/rules/series/modes.gd")
 const CombatTerrain := preload("res://works/third-winter/rules/combat_terrain.gd")
 const SpPayment := preload("res://works/third-winter/rules/sp_payment.gd")
@@ -229,7 +229,7 @@ static func _settle_terrain(state: Dictionary, actor: String, barrage: Dictionar
 	var rolled := _roll_ground_barrage(table, int(barrage.get("initialColumn", 0)), {
 		"density": density, "hedgehog": int(barrage.get("hedgehog", 0)), "terrain": category,
 		"spotter": spotter, "air": barrage.get("air"), "dieModifier": 0,
-	}, state.get("rng", {}))
+	}, state.get("rng", {}), target, data.get("_reroll_probe"))
 	if not rolled.ok:
 		return rolled
 	var roll: Dictionary = rolled.value.roll
@@ -353,7 +353,7 @@ static func _volley_strength(batteries: Array) -> Dictionary:
 
 ## series/tables/barrage.ts `rollGroundBarrage`：修正列位、掷骰、定代码/损失/混乱。
 static func _roll_ground_barrage(table: Dictionary, initial_column: int, facts: Dictionary,
-		rng_state: Dictionary) -> Dictionary:
+		rng_state: Dictionary, target: String, probe: RefCounted) -> Dictionary:
 	var density: int = int(facts.get("density", 0))
 	var hedgehog: int = int(facts.get("hedgehog", 0))
 	var terrain := str(facts.get("terrain", ""))
@@ -381,7 +381,7 @@ static func _roll_ground_barrage(table: Dictionary, initial_column: int, facts: 
 		+ strategic_shift))
 	var columns: Array = table.get("columns", [])
 	var column := clampi(initial_column + shift_sum, 0, columns.size() - 1)
-	var dice_draw := Rng.roll_dice(rng_state, 2)
+	var dice_draw := Reroll.roll(probe, rng_state, {"kind": "barrage", "hex": target}, 2)
 	if not dice_draw.ok:
 		return dice_draw
 	var dice: Array = dice_draw.value.value.faces
@@ -399,10 +399,10 @@ static func _roll_ground_barrage(table: Dictionary, initial_column: int, facts: 
 	var need_half: bool = code == "1/2" or (code == "[1/2]" and air == null and hedgehog < 3 and spotter)
 	var half_die: Variant = null
 	if need_half:
-		var half := Rng.roll_die(rng_next)
+		var half := Reroll.roll(probe, rng_next, {"kind": "barrage-half-loss", "hex": target}, 1)
 		if not half.ok:
 			return half
-		half_die = int(half.value.value)
+		half_die = int(half.value.value.faces[0])
 		rng_next = half.value.rng
 	var loss: int
 	if half_die != null:
@@ -480,15 +480,14 @@ static func _disorganize(units: Dictionary, hex: String, side: String) -> void:
 		var unit: Dictionary = units[unit_id]
 		if str(unit.get("hex")) != hex or str(unit.get("side")) != side:
 			continue
+		# OCS v4.3 §5.10: DG preserves the printed face and clears competing markers.
 		if unit.get("combat") == true:
 			unit["disorganized"] = true
-			unit["reserve"] = null
+			unit.erase("reserve")
 			unit["exploit"] = false
-			unit["exploitRating"] = null
-			units[unit_id] = unit
-		elif unit.has("organicTruck") and unit.get("reserve") == true:
-			unit["reserve"] = null
-			units[unit_id] = unit
+			unit.erase("exploitRating")
+		elif unit.get("organicTruck") != null and unit.get("reserve") != null:
+			unit.erase("reserve")
 
 
 static func _activity(state: Dictionary) -> Dictionary:

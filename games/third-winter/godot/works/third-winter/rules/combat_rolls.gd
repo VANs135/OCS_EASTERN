@@ -52,6 +52,15 @@ func failed() -> bool:
 
 ## offer 里按键取骰面（数组按序切片）；键不存在返回 null 表示走真掷骰。
 func _offered(site: Dictionary, count: int) -> Variant:
+	if offer.get("_probe") != null:
+		var location := site.duplicate(true)
+		location["hex"] = offer.get("_hex")
+		var rolled: Dictionary = offer._probe.draw(rng, location, count)
+		if not rolled.ok:
+			error = rolled
+			return []
+		rng = rolled.value.rng
+		return rolled.value.value.faces
 	if offer.is_empty():
 		return null
 	var key := str(site.get("kind", ""))
