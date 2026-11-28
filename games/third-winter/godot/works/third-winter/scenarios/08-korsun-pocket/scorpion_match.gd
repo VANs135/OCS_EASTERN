@@ -28,6 +28,11 @@ const Breakdown := preload("res://works/third-winter/rules/breakdown.gd")
 const TransportLoad := preload("res://works/third-winter/rules/transport_load.gd")
 const StockRecovery := preload("res://works/third-winter/rules/stock_recovery.gd")
 const Extender := preload("res://works/third-winter/rules/extender.gd")
+const AirOperations := preload("res://works/third-winter/rules/air_operations.gd")
+
+## 空军任务的宣告与应答命令（src/match/scorpion-air-actions.ts）。
+const AIR_COMMANDS := ["launch-air-mission", "respond-interception", "choose-air-aborts",
+	"choose-air-combat-unit", "choose-flak-loss", "return-aircraft", "settle-airfield-capacity"]
 
 
 static func submit(record: Dictionary, seat: String, command: Dictionary, data: Dictionary) -> Dictionary:
@@ -69,6 +74,15 @@ static func _dispatch(state: Dictionary, actor: String, action: Dictionary, data
 		return Result.failure("breakdown_absorb_pending", "须先完成段末拆分单位吸收")
 	if action.get("type") == "settle-capture":
 		return Capture.settle(state, actor, action, data)
+	# 空军任务宣告与应答（OCS 14.2f）：任务挂起期间其它命令一律先结算任务。
+	if str(action.get("type", "")) in AIR_COMMANDS:
+		return AirOperations.apply(state, actor, action, data)
+	if state.get("kind") == "playing" and state.get("airMission") is Dictionary \
+			and str(state.airMission.get("step", {}).get("kind", "")) != "barrage":
+		return Result.failure("air_mission_pending", "须先结算待决的空军任务")
+	if state.get("airfieldCapacityChoice") is Dictionary \
+			and str(action.get("type", "")) != "settle-airfield-capacity":
+		return Result.failure("airfield_capacity_pending", "须先选择机场超额飞机")
 	if action.get("type") in ["base-aircraft", "place-setup-alert", "choose-setup-loss", "confirm-setup"]:
 		if not data.has("deployment"):
 			return Result.failure("deployment_data_unavailable", "请重新生成包含部署数据的 08 数据包")
@@ -162,9 +176,12 @@ static func _dispatch(state: Dictionary, actor: String, action: Dictionary, data
 	# OCS 13.3 工事作业：构筑（8T）/ 拆除（0T），限本方移动阶段。
 	if action.get("type") == "work-hedgehog":
 		return Hedgehogs.work(state, actor, action, data)
-	# OCS 10.0 地面炮兵炮击：声明 / 选地形 / 分配射击损失。
+	# OCS 10.0 地面炮兵炮击：声明 / 选地形 / 分配射击损失；空中炮击共用同一条应答链。
 	if action.get("type") in ["declare-artillery-barrage", "choose-barrage-terrain", "assign-barrage-loss"]:
-		return Barrage.apply(state, actor, action, data)
+		var applied := Barrage.apply(state, actor, action, data)
+		if not applied.ok:
+			return applied
+		return AirOperations.finish_air_barrage(applied.value)
 	return Result.failure("unsupported_action", "该机制尚未接入原生 08 对局")
 
 

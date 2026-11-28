@@ -377,8 +377,10 @@ static func _roll_ground_barrage(table: Dictionary, initial_column: int, facts: 
 	var hedgehog_shift: float = -1.0 if hedgehog > 0 else 0.0
 	var spotter_shift: float = 0.0 if spotter else -3.0
 	var strategic_shift: float = 3.0 if facts.get("strategicTarget") == true else 0.0
+	# OCS 10.0 空中炮击：所有飞机自 10 格内起飞时列位 +1（series/tables/barrage.ts shortRange）。
+	var short_shift: float = 1.0 if (air is Dictionary and air.get("shortRange") == true) else 0.0
 	var shift_sum := int(roundi(density_shift + terrain_shift + hedgehog_shift + spotter_shift \
-		+ strategic_shift))
+		+ strategic_shift + short_shift))
 	var columns: Array = table.get("columns", [])
 	var column := clampi(initial_column + shift_sum, 0, columns.size() - 1)
 	var dice_draw := Reroll.roll(probe, rng_state, {"kind": "barrage", "hex": target}, 2)
@@ -418,7 +420,22 @@ static func _roll_ground_barrage(table: Dictionary, initial_column: int, facts: 
 		"dice": dice, "halfDie": half_die, "loss": loss,
 		"disorganize": code != "-",
 	}
+	if air is Dictionary:
+		roll.shifts["shortRange"] = short_shift
 	return Result.success({"roll": roll, "rng": rng_next})
+
+
+## 只读入口：空中炮击层复用同一张炮击表、列位换算与格距，避免两套口径。
+static func table_for(data: Dictionary) -> Dictionary:
+	return _table(data)
+
+
+static func column_for(table: Dictionary, strength: float) -> Dictionary:
+	return _barrage_column(table, strength)
+
+
+static func hex_distance(from: String, to: String) -> int:
+	return _hex_distance(from, to)
 
 
 # ---------- 内部辅助 ----------
