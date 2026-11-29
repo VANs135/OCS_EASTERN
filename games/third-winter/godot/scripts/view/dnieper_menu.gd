@@ -1,0 +1,251 @@
+extends RefCounted
+
+## 剧本 01 地图右键菜单：只产出操作结构（type + 参数），由会话提交给规则层。
+## 不可用项直接不出现；不写描述文字，条款号留给界面 tooltip/帮助。
+
+const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
+const DnieperCombat := preload("res://works/third-winter/rules/dnieper_combat.gd")
+const DnieperSetup := preload("res://works/third-winter/rules/dnieper_setup.gd")
+const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
+const Losses := preload("res://works/third-winter/rules/dnieper_combat_losses.gd")
+
+
+static func build(state: Dictionary, selection: Dictionary, data: Dictionary,
+		viewer: String, hex: String, unit_id: String, revision: int) -> Array:
+	if hex == "":
+		return []
+	var cursor: Dictionary = state.get("cursor", {})
+	var phase := str(cursor.get("phase", ""))
+	var rows := []
+	if phase == "setup":
+		rows = _setup_rows(state, data, viewer, hex, unit_id, revision)
+	elif phase == "reaction" and str(state.get("lateTurnSegment", "")) == "movement":
+		rows = _release_rows(state, viewer, hex, unit_id, revision)
+	elif phase in ["combat", "exploitation"]:
+		if str(state.get("lateTurnSegment", "")) == "shooting":
+			rows = _barrage_rows(state, selection, data, viewer, hex, unit_id, revision)
+		elif str(state.get("lateTurnSegment", "")) == "ground-combat":
+			rows = _combat_rows(state, selection, data, viewer, hex, unit_id, revision)
+	rows.append_array(_pending_rows(state, data, viewer, hex, revision))
+	return rows
+
+
+static func _setup_rows(state: Dictionary, data: Dictionary, viewer: String, hex: String,
+		unit_id: String, revision: int) -> Array:
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	if unit_id == "":
+		for id: String in units:
+			if str(units[id].get("hex", "")) != hex:
+				continue
+			var side := str(units[id].get("side", ""))
+			if units[id].has("reserve") or bool(DnieperSetup.reserve_check(state, side, id, data).get("ok", false)):
+				unit_id = id
+				break
+	if unit_id == "":
+		return []
+	var unit: Dictionary = units.get(unit_id, {})
+	var side := str(unit.get("side", ""))
+	if side == "":
+		return []
+	var done: Dictionary = state.get("setup", {}).get("done", {})
+	if bool(done.get(side, false)):
+		return []
+	if unit.has("reserve"):
+		return [_row(revision, 0, "取消预备", [{"type": "unmark-campaign-reserve",
+			"unitId": unit_id, "side": side}])]
+	if not bool(DnieperSetup.reserve_check(state, side, unit_id, data).get("ok", false)):
+		return []
+	return [_row(revision, 0, "标为预备", [{"type": "mark-campaign-reserve",
+		"unitId": unit_id, "side": side}])]
+
+
+static func _release_rows(state: Dictionary, viewer: String, hex: String, unit_id: String,
+		revision: int) -> Array:
+	var cursor: Dictionary = state.get("cursor", {})
+	if DnieperMovement.acting_side(cursor) != viewer:
+		return []
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	var ids := [unit_id] if unit_id != "" else []
+	if ids.is_empty():
+		for id: String in units:
+			if str(units[id].get("hex", "")) == hex:
+				ids.append(id)
+				break
+	if ids.is_empty():
+		return []
+	var unit: Dictionary = units.get(ids[0], {})
+	if str(unit.get("side", "")) != viewer or not unit.has("reserve"):
+		return []
+	return [_row(revision, 0, "释放预备", [{"type": "release-campaign-reserve",
+		"unitId": str(ids[0])}])]
+
+
+static func _barrage_rows(state: Dictionary, selection: Dictionary, data: Dictionary,
+		viewer: String, hex: String, unit_id: String, revision: int) -> Array:
+	var cursor: Dictionary = state.get("cursor", {})
+	if DnieperMovement.acting_side(cursor) != viewer:
+		return []
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	if not _enemy_combat_at(units, viewer, hex):
+		return []
+	var batteries := _batteries(state, selection, data, viewer, unit_id, hex)
+	if batteries.is_empty():
+		return []
+	var dumps: Dictionary = state.get("supplyDumps", {}).get(viewer, {})
+	var network := DnieperSupply.network_for(state, data, viewer)
+	var rows := []
+	for dump_hex: String in dumps:
+		if int(dumps[dump_hex]) <= 0:
+			continue
+		var traceable := true
+		for battery: Dictionary in batteries:
+			var unit: Dictionary = units[str(battery.unitId)]
+			if not network.can_use_dump(str(unit.get("hex", "")), dump_hex,
+					str(unit.get("mobility", "leg"))):
+				traceable = false
+				break
+		if not traceable:
+			continue
+		rows.append(_row(revision, rows.size(), "炮击", [{"type": "declare-campaign-barrage",
+			"batteries": batteries, "target": hex,
+			"supply": {"source": {"kind": "dump", "hex": dump_hex}}}]))
+	return rows
+
+
+static func _combat_rows(state: Dictionary, selection: Dictionary, data: Dictionary,
+		viewer: String, hex: String, unit_id: String, revision: int) -> Array:
+	var cursor: Dictionary = state.get("cursor", {})
+	if DnieperMovement.acting_side(cursor) != viewer:
+		return []
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	if not _enemy_combat_at(units, viewer, hex):
+		return []
+	var neighbors: Array = data.get("view", {}).get("mapGraph", {}).get("neighbors", {}).get(hex, [])
+	var ids := []
+	for id: String in _selection_ids(selection, unit_id, viewer, units):
+		var unit: Dictionary = units[id]
+		if unit.get("attackCapable") == true and str(unit.get("hex", "")) in neighbors:
+			ids.append(id)
+	if ids.is_empty():
+		return []
+	var terrains: Array = data.get("view", {}).get("mapGraph", {}).get("terrains", {}).get(hex, [])
+	var terrain := str(terrains[0]) if not terrains.is_empty() else ""
+	return [_row(revision, 0, "地面战斗", [{"type": "declare-campaign-combat",
+		"attackers": ids, "target": hex, "terrain": terrain}])]
+
+
+static func _pending_rows(state: Dictionary, data: Dictionary, viewer: String, hex: String,
+		revision: int) -> Array:
+	var rows := []
+	var barrage: Variant = state.get("barrage")
+	if barrage is Dictionary:
+		var current: Dictionary = barrage
+		if str(current.get("defender", "")) == viewer and str(current.get("target", "")) == hex:
+			if not current.has("roll"):
+				var terrains: Array = data.get("view", {}).get("mapGraph", {}).get("terrains", {}).get(hex, [])
+				for terrain: Variant in terrains:
+					rows.append(_row(revision, 100 + rows.size(), "地形：%s" % str(terrain),
+						[{"type": "choose-campaign-barrage-terrain", "terrain": str(terrain)}]))
+			elif int(current.get("lossesDue", 0)) > 0:
+				var units: Dictionary = state.get("opening", {}).get("units", {})
+				var due := int(current.get("lossesDue", 0))
+				for id: String in current.get("defenders", []):
+					var unit: Dictionary = units.get(id, {})
+					if Losses.remaining(unit) >= due:
+						rows.append(_row(revision, 100 + rows.size(), "损失：%s" % str(unit.get("label", id)),
+							[{"type": "assign-campaign-barrage-loss",
+								"allocation": [{"unitId": id, "steps": due}]}]))
+		return rows
+	var combat: Variant = state.get("combat")
+	if combat is Dictionary:
+		var current: Dictionary = combat
+		if str(current.get("step", "")) == "attacker-result" \
+				and str(current.get("attacker", "")) == viewer and str(current.get("target", "")) == hex:
+			var allocation := _auto_allocation(current, state)
+			if allocation.ok:
+				rows.append(_row(revision, 200, "结算战斗",
+					[{"type": "resolve-campaign-combat", "allocation": allocation.value}]))
+		elif str(current.get("step", "")) == "advance" and str(current.get("attacker", "")) == viewer \
+				and str(current.get("target", "")) == hex:
+			rows.append(_row(revision, 201, "推进战斗", [{"type": "advance-campaign-combat"}]))
+	return rows
+
+
+static func _auto_allocation(combat: Dictionary, state: Dictionary) -> Dictionary:
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	var available := 0
+	for id: String in combat.get("attackers", []):
+		available += Losses.remaining(units.get(id, {}))
+	var roll: Dictionary = combat.get("roll", {})
+	var required := mini(int(roll.get("attacker", {}).get("loss", 0)) \
+		+ int(roll.get("attacker", {}).get("option", 0)), available)
+	var remaining := required
+	var allocation := []
+	for id: String in combat.get("attackers", []):
+		if remaining <= 0:
+			break
+		var steps := mini(remaining, Losses.remaining(units.get(id, {})))
+		if steps > 0:
+			allocation.append({"unitId": id, "steps": steps})
+			remaining -= steps
+	return {"ok": remaining == 0, "value": allocation}
+
+
+static func _batteries(state: Dictionary, selection: Dictionary, data: Dictionary,
+		viewer: String, unit_id: String, target: String) -> Array:
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	var neighbors: Dictionary = data.get("view", {}).get("mapGraph", {}).get("neighbors", {})
+	var definitions: Dictionary = data.get("view", {}).get("catalog", {}).get("definitions", {})
+	var batteries := []
+	for id: String in _selection_ids(selection, unit_id, viewer, units):
+		var unit: Dictionary = units[id]
+		var face := _face_stats(unit, definitions)
+		var raw: Variant = face.get("barrage")
+		if not (raw is int or raw is float) or float(raw) < 1:
+			continue
+		var printed_range := int(face.get("range", -1))
+		if printed_range < 0 or str(unit.get("mode", "combat")) == "strat":
+			continue
+		if DnieperCombat._distance(neighbors, str(unit.get("hex", "")), target, printed_range) > printed_range:
+			continue
+		batteries.append({"unitId": id})
+	return batteries
+
+
+static func _selection_ids(selection: Dictionary, unit_id: String, viewer: String,
+		units: Dictionary) -> Array:
+	var ids := []
+	for raw: Variant in selection.get("unitIds", []):
+		var id := str(raw)
+		if units.has(id) and str(units[id].get("side", "")) == viewer:
+			ids.append(id)
+	if ids.is_empty() and unit_id != "" and units.has(unit_id) \
+			and str(units[unit_id].get("side", "")) == viewer:
+		ids.append(unit_id)
+	if ids.is_empty():
+		var selected := str(selection.get("unitId", ""))
+		if selected != "" and units.has(selected) and str(units[selected].get("side", "")) == viewer:
+			ids.append(selected)
+	return ids
+
+
+static func _enemy_combat_at(units: Dictionary, viewer: String, hex: String) -> bool:
+	for id: String in units:
+		var unit: Dictionary = units[id]
+		if str(unit.get("side", "")) != viewer and str(unit.get("hex", "")) == hex \
+				and unit.get("combat") == true:
+			return true
+	return false
+
+
+static func _face_stats(unit: Dictionary, definitions: Dictionary) -> Dictionary:
+	var definition: Dictionary = definitions.get(str(unit.get("definition", "")), {})
+	var key := "moveStats" if str(unit.get("mode", "combat")) != "combat" else "combatStats"
+	var stats: Variant = definition.get(key)
+	if not stats is Dictionary:
+		stats = definition.get("combatStats")
+	return stats if stats is Dictionary else {}
+
+
+static func _row(revision: int, index: int, label: String, actions: Array) -> Dictionary:
+	return {"key": "menu:%d:%d" % [revision, index], "label": label, "actions": actions}

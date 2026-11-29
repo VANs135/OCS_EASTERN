@@ -10,6 +10,7 @@ const ScorpionView := preload("res://scripts/view/scorpion_view.gd")
 const ScorpionMatch := preload("res://works/third-winter/scenarios/08-korsun-pocket/scorpion_match.gd")
 const ScorpionOpening := preload("res://works/third-winter/scenarios/08-korsun-pocket/opening.gd")
 const DnieperView := preload("res://scripts/view/dnieper_view.gd")
+const DnieperMenu := preload("res://scripts/view/dnieper_menu.gd")
 const DnieperOpening := preload("res://works/third-winter/scenarios/01-dnepr-battles/opening.gd")
 const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaign.gd")
 const DnieperReinforcement := preload("res://works/third-winter/rules/dnieper_reinforcement.gd")
@@ -105,9 +106,7 @@ func dispatch(request: Dictionary) -> Dictionary:
 		"board-left":
 			return _board_left(request)
 		"board-menu":
-			_menu = []
-			_shown.menu = []
-			return Result.success(_shown)
+			return _board_menu(request)
 		"apply":
 			var chosen: Dictionary = {}
 			for control: Dictionary in _shown.get("actions", []) + _menu + _shown.get("menu", []):
@@ -194,6 +193,9 @@ func _board_left(request: Dictionary) -> Dictionary:
 			return _pick_unit(str(hit.ownIds[0]))
 		if unit_id != "" and hit.unitId != "" and hit.ownIds.has(hit.unitId):
 			return _pick_unit(str(hit.unitId))
+		if unit_id != "" and not (str(_record.state.cursor.get("phase", "")) in ["movement", "reaction"]):
+			_shown = _render()
+			return Result.success(_shown)
 		var stack_ids: Array = _selection.get("stackUnitIds", [])
 		if unit_id != "" and not stack_ids.is_empty() and str(hit.get("hex", "")) != "":
 			var from := ""
@@ -240,6 +242,21 @@ func _board_left(request: Dictionary) -> Dictionary:
 		if hit.ownIds.size() > 0:
 			_selection.stackHex = hit.hex
 	_shown = _render()
+	return Result.success(_shown)
+
+
+## 右键动作菜单：只产出 operation，点击菜单项后由 _run 走规则层。
+func _board_menu(request: Dictionary) -> Dictionary:
+	var hit := _hit_at(request)
+	if _is_dnieper_session():
+		var hex := str(hit.get("hex", ""))
+		var unit_id := str(hit.get("unitId", ""))
+		_menu = DnieperMenu.build(_record.state, _selection, _data, _actor(), hex, unit_id,
+			int(_record.revision))
+	else:
+		_menu = []
+	_shown = _render()
+	_shown["menu"] = _menu
 	return Result.success(_shown)
 
 

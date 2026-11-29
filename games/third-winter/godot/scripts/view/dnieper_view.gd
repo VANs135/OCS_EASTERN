@@ -63,7 +63,7 @@ static func _roster(state: Dictionary, data: Dictionary, viewer: String) -> Arra
 		var done: Dictionary = state.get("setup", {}).get("done", {})
 		if bool(done.get(viewer, false)):
 			return []
-	elif phase == "movement" or phase == "reaction":
+	elif phase in ["movement", "reaction", "combat", "exploitation"]:
 		if DnieperMovement.acting_side(cursor) != viewer:
 			return []
 	else:
