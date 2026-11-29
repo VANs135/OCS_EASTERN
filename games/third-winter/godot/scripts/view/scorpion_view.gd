@@ -2553,6 +2553,8 @@ static func _append_air_launch_menu(state: Dictionary, side: String, selection: 
 						"unitIds": [str(piece.get("id", ""))], "target": target}]})
 		# 对地空袭（1–4 架）与贴地射击（单机、需侦察）
 		var bombers: Array = []
+		var tank_busters: Array = []
+		var ordinary_bombers: Array = []
 		for piece: Dictionary in planes:
 			var profile := AirBases.profile_of(data, piece)
 			if int(profile.get("bombing", 0)) <= 0:
@@ -2560,41 +2562,55 @@ static func _append_air_launch_menu(state: Dictionary, side: String, selection: 
 			if not AirBases.in_range(base, target, int(profile.get("range", 0))):
 				continue
 			bombers.append(str(piece.get("id", "")))
+			if profile.get("tankBuster") == true:
+				tank_busters.append(str(piece.get("id", "")))
+			else:
+				ordinary_bombers.append(str(piece.get("id", "")))
 		if not bombers.is_empty() and _has_enemy_units(state, enemy, target_hex):
-			var chosen: Array = bombers.slice(0, 4)
-			if rows < 12:
-				rows += 1
-				menu.append({"label": "轰炸 %s · %d 架" % [target_hex, chosen.size()], "group": "空军任务",
-					"actions": [{"type": "launch-air-mission", "mission": "barrage", "unitIds": chosen,
-						"target": target, "targetKind": "units"}]})
-			if side == "axis" and not limited:
-				for bomber_id: String in bombers:
-					var hip := AirBases.piece_of(state, bomber_id)
-					if AirBases.profile_of(data, hip).get("hipShoot") != true \
-							or not Barrage.has_spotter(state, side, target_hex, data):
-						continue
-					if rows >= 12:
-						return
+			var ground_bombers: Array = bombers
+			if not tank_busters.is_empty() and not _has_tank_buster_target(state, enemy, target_hex):
+				ground_bombers = ordinary_bombers
+			if not ground_bombers.is_empty():
+				var chosen: Array = ground_bombers.slice(0, 4)
+				if rows < 12:
 					rows += 1
-					menu.append({"label": "贴地射击 %s · %s" % [target_hex, _aircraft_name(state, bomber_id, data)],
-						"group": "空军任务", "actions": [{"type": "launch-air-mission", "mission": "hip-shoot",
-							"unitIds": [bomber_id], "target": target}]})
-		# 机场炮击：目标格须有敌方机场；与对地空袭共用轰炸机队。
-		if not bombers.is_empty() and _enemy_base(state, enemy, target_hex):
+					menu.append({"label": "轰炸 %s · %d 架" % [target_hex, chosen.size()], "group": "空军任务",
+						"actions": [{"type": "launch-air-mission", "mission": "barrage", "unitIds": chosen,
+							"target": target, "targetKind": "units"}]})
+		if not bombers.is_empty() and _has_enemy_units(state, enemy, target_hex) \
+				and side == "axis" and not limited:
+			for bomber_id: String in bombers:
+				var hip := AirBases.piece_of(state, bomber_id)
+				var hip_profile := AirBases.profile_of(data, hip)
+				if hip_profile.get("hipShoot") != true \
+						or not Barrage.has_spotter(state, side, target_hex, data):
+					continue
+				# 反坦克机贴地射击同样要落到黄/红符号目标，否则任务会在结算时中止。
+				if hip_profile.get("tankBuster") == true \
+						and not _has_tank_buster_target(state, enemy, target_hex):
+					continue
+				if rows >= 12:
+					return
+				rows += 1
+				menu.append({"label": "贴地射击 %s · %s" % [target_hex, _aircraft_name(state, bomber_id, data)],
+					"group": "空军任务", "actions": [{"type": "launch-air-mission", "mission": "hip-shoot",
+						"unitIds": [bomber_id], "target": target}]})
+		# 机场炮击与破路都不能带反坦克机：专规只允许它们打地面单位。
+		if not ordinary_bombers.is_empty() and _enemy_base(state, enemy, target_hex):
 			if rows >= 12:
 				return
 			rows += 1
-			menu.append({"label": "机场炮击 %s · %d 架" % [target_hex, bombers.slice(0, 4).size()],
+			menu.append({"label": "机场炮击 %s · %d 架" % [target_hex, ordinary_bombers.slice(0, 4).size()],
 				"group": "空军任务", "actions": [{"type": "launch-air-mission", "mission": "barrage",
-					"unitIds": bombers.slice(0, 4), "target": target, "targetKind": "air-base"}]})
+					"unitIds": ordinary_bombers.slice(0, 4), "target": target, "targetKind": "air-base"}]})
 		# 破路：设施表直接落 trainbusting 标记；目标格不要求有敌方地面单位。
-		if not bombers.is_empty() and not target_hex.is_empty():
+		if not ordinary_bombers.is_empty() and not target_hex.is_empty():
 			if rows >= 12:
 				return
 			rows += 1
-			menu.append({"label": "破路 %s · %d 架" % [target_hex, bombers.slice(0, 4).size()],
+			menu.append({"label": "破路 %s · %d 架" % [target_hex, ordinary_bombers.slice(0, 4).size()],
 				"group": "空军任务", "actions": [{"type": "launch-air-mission", "mission": "trainbusting",
-					"unitIds": bombers.slice(0, 4), "target": target}]})
+					"unitIds": ordinary_bombers.slice(0, 4), "target": target}]})
 		# 转场（到另一个本方机场，2 倍航程）
 		var landing := ""
 		for other: Dictionary in AirBases.friendly_bases(state, side):
@@ -2741,6 +2757,17 @@ static func _has_enemy_units(state: Dictionary, enemy: String, hex: String) -> b
 	for id: String in state.get("units", {}):
 		var unit: Dictionary = state.get("units", {}).get(id, {})
 		if str(unit.get("side", "")) == enemy and str(unit.get("hex", "")) == hex:
+			return true
+	return false
+
+
+## 专规 2.2f：反坦克机只能把黄/红符号（非 other）战斗单位作为炮击目标。
+static func _has_tank_buster_target(state: Dictionary, enemy: String, hex: String) -> bool:
+	for id: String in state.get("units", {}):
+		var unit: Dictionary = state.get("units", {}).get(id, {})
+		if str(unit.get("side", "")) == enemy and str(unit.get("hex", "")) == hex \
+				and unit.get("combat") == true \
+				and str(unit.get("combatClass", "other")) != "other":
 			return true
 	return false
 

@@ -47,6 +47,7 @@ static func run(ctx: Dictionary) -> void:
 	_check_tank_buster_flak(ctx, fixture, data)
 	_check_tank_buster_loss_allocation(ctx, fixture, data, "s18.09")
 	_check_tank_buster_terrain_rules(ctx, fixture, data, "s18.09")
+	_check_tank_buster_launch_general_rules(ctx, fixture, data, "s18.09")
 	_check_airlift_cargo_options(ctx, fixture, data)
 
 
@@ -523,6 +524,109 @@ static func _check_tank_buster_terrain_rules(ctx: Dictionary, fixture: Dictionar
 		"08 空军反坦克覆盖结果后不再掷半损骰")
 	expect.call(barrage.get("lossCandidates") is Array and (barrage.get("lossCandidates") as Array).has(target_id),
 		"08 空军反坦克只把最高战斗强度的非 other 单位列入损失候选")
+
+
+static func _check_tank_buster_launch_general_rules(ctx: Dictionary, fixture: Dictionary, data: Dictionary,
+		target: String) -> void:
+	var expect: Callable = ctx.expect
+	var source_case: Dictionary = _case_of(fixture.get("cases", []), "airdropGround")
+	if source_case.is_empty():
+		expect.call(false, "08 空军反坦克一般规则探针缺少 airdropGround 状态")
+		return
+	var probe_data: Dictionary = data.duplicate(true)
+	var tb_def := "aircraft:id:4289"
+	var bomber_def := "aircraft:id:4170"
+	# 与专规 2.2f 同步的实际机型定义；测试只在内存里注入，不写回实库。
+	if not probe_data.view.catalog.definitions.has(tb_def):
+		probe_data.view.catalog.definitions[tb_def] = {
+			"name": "Ge Hs.129",
+			"air": {"normal": {"range": 54, "airCombat": 2, "bombing": 10, "airArmy": null,
+				"fighter": false, "tankBuster": true, "transport": 0, "hipShoot": true},
+				"reduced": {"range": 54, "airCombat": 1, "bombing": 5, "airArmy": null,
+					"fighter": false, "tankBuster": true, "transport": 0, "hipShoot": true}}
+		}
+	if not probe_data.view.catalog.definitions.has(bomber_def):
+		probe_data.view.catalog.definitions[bomber_def] = {
+			"name": "Ge Ju.87D",
+			"air": {"normal": {"range": 95, "airCombat": 1, "bombing": 17, "airArmy": null,
+				"fighter": false, "tankBuster": false, "transport": 0, "hipShoot": true},
+				"reduced": {"range": 95, "airCombat": 0, "bombing": 9, "airArmy": null,
+					"fighter": false, "tankBuster": false, "transport": 0, "hipShoot": true}}
+		}
+	var state: Dictionary = source_case.get("state", {}).duplicate(true)
+	for piece: Dictionary in (state.get("pieces", []) as Array):
+		if str(piece.get("kind", "")) != "aircraft":
+			continue
+		piece["location"] = {"kind": "off-map-air"}
+		piece["active"] = false
+	state.pieces.append({"id": "test:tankbuster", "side": "axis", "kind": "aircraft",
+		"definition": tb_def, "location": {"kind": "hex", "hex": "s13.11"}, "reduced": false, "active": true})
+	state.pieces.append({"id": "test:bomber", "side": "axis", "kind": "aircraft",
+		"definition": bomber_def, "location": {"kind": "hex", "hex": "s13.11"}, "reduced": false, "active": true})
+	var target_id := "setup:land:id:2102:1"
+	state.units[target_id]["hex"] = target
+	state.units[target_id]["side"] = "soviet"
+	state.units[target_id]["combat"] = true
+	state.units[target_id]["combatClass"] = "armor"
+	state.units[target_id]["strength"] = 5
+	state.units["test:tank-spotter"] = {"kind": "land", "side": "axis", "hex": "s18.08",
+		"combat": true, "definition": "land:id:2102", "steps": 2, "printedRe": 1, "strength": 1,
+		"stepsLost": 0}
+	state.cursor = {"turn": 1, "first": "axis", "phasing": "axis", "phase": "movement", "retention": "axis"}
+	state.airMission = null
+	state.barrage = null
+	state.barrageHistory = []
+	state.airHistory = []
+	state.combat = null
+	state.combatTargets = []
+	state.turn.step.kind = "player-turn"
+	state.turn.weather.flight = "normal"
+	# 目标同时有敌方机场，检查侧栏不会把反坦克机塞进机场炮击或破路。
+	state.airBases.append({"hex": target, "side": "soviet", "level": 1})
+	var menu: Array = ScorpionView.menu_entries(state, "axis", {"hex": target}, probe_data)
+	var saw_airbase := false
+	var saw_trainbusting := false
+	var saw_tankbuster_hip := false
+	for entry: Dictionary in menu:
+		for candidate: Dictionary in entry.get("actions", []):
+			if str(candidate.get("type", "")) != "launch-air-mission":
+				continue
+			var ids: Array = candidate.get("unitIds", [])
+			if str(candidate.get("mission", "")) == "barrage" \
+					and str(candidate.get("targetKind", "")) == "air-base":
+				saw_airbase = true
+				expect.call(not ids.has("test:tankbuster"),
+					"08 空军反坦克侧栏不把它列入机场炮击")
+			if str(candidate.get("mission", "")) == "trainbusting":
+				saw_trainbusting = true
+				expect.call(not ids.has("test:tankbuster"),
+					"08 空军反坦克侧栏不把它列入破路")
+			if str(candidate.get("mission", "")) == "hip-shoot" and ids.has("test:tankbuster"):
+				saw_tankbuster_hip = true
+	expect.call(saw_airbase, "08 空军反坦克目标有敌方机场时仍保留普通机场炮击")
+	expect.call(saw_trainbusting, "08 空军反坦克目标有敌方机场时仍保留普通破路")
+	expect.call(saw_tankbuster_hip, "08 空军反坦克目标有黄/红单位时保留反坦克贴地射击")
+	var action := {"type": "launch-air-mission", "mission": "barrage", "targetKind": "units",
+		"target": {"kind": "hex", "hex": target},
+		"unitIds": ["test:tankbuster", "test:bomber"]}
+	var launched: Dictionary = AirOperations.apply(state, "axis", action, probe_data)
+	expect.call(launched.ok, "08 空军反坦克从 launch-air-mission 走一般空军规则 · "
+		+ str(launched.get("errorMessage", "")))
+	if not launched.ok:
+		return
+	var next: Dictionary = launched.value
+	expect.call(next.get("airMission") is Dictionary,
+		"08 空军反坦克起飞后进入一般空军任务状态")
+	if next.get("airMission") is Dictionary:
+		var step: Dictionary = next.get("airMission", {}).get("step", {})
+		expect.call(str(step.get("kind", "")) in ["barrage", "flak-loss"],
+			"08 空军反坦克落点只进入炮击或 Flak 损失，不绕过一般任务流程")
+	# 同一动作在非本方行动阶段必须被一般空军门禁拒绝，而不是靠特殊规则放行。
+	var wrong: Dictionary = state.duplicate(true)
+	wrong.cursor.phasing = "soviet"
+	var rejected: Dictionary = AirOperations.apply(wrong, "axis", action, probe_data)
+	expect.call(not rejected.ok and str(rejected.get("errorCode", "")) == "air_mission_phase",
+		"08 空军反坦克同样受一般空军阶段门禁约束")
 
 
 static func _replay(case: Dictionary, data: Dictionary, steps: int) -> Dictionary:
