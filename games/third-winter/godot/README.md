@@ -347,3 +347,23 @@ node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain
 六参数 Godot 无头回归 **4514/4514**（较上一切片 +33），全仓 `npm run check` 通过，第三冬 TS **689/689**。浮桥/进格应答、编队/HQ 批量油、移动后补给阶段、炮击与战斗仍未接。
 
 
+## 2026-11-29 剧本 01 HQ 投送与燃油取油
+
+按 12.3a/12.3b-C/12.5c 把 HQ 的拖取与投送接到 01：
+
+- `dnieper_supply.gd` 的 `facts()` 不再复用初设缓存的 `headquarters.throwRange`（那只是战斗面值）：按单位当前 `mode` 从 `view.catalog.definitions` 的 `combatStats.dropRange` / `moveStats.dropRange` 重算——`Sov HQ 44th Army` 战斗面 10、移动面 7。战略模式的 HQ 直接不进投送清单（12.3b-C）；Kessel HQ 标 `selfContained`，仍走自己的自足源。
+- `dnieper_fuel.gd` 的单枚取油从“只能直拖”改为 12.6f 的直拖或 HQ 投递：单位可在任何本方 HQ 的当前面投送范围内经该 HQ 取具象补给站的 T；来源仍限定 `dump:`，抽象边缘源继续拒收。5 MP 距离按单位自身机动类型取，不再固定 `truck`。
+- `tests/cases/dnieper_hq_cases.gd`：`campaign-setup:661`（`D50.11`）战斗面 10 / 移动面 7 / 战略不投送；`D51.21` 单位在战斗面经 HQ 可用 `D51.15`、移动面不可；真实会话切面后投送同步收窄；`campaign-setup:8` 直拖够不到 `D51.15`，但经 HQ 可付油并从堆扣 1T，侧栏同名出行。
+
+## 2026-11-29 剧本 01 移动阶段收口
+
+按 `playerPhases` 与 `campaign-match` 把移动阶段的关闭接上：
+
+- `dnieper_movement.gd` 新增 `complete-campaign-movement-phase`：只能在 `movementSegment == "barrage"` 时关闭（普通移动段先结束）；关闭时清 `movementSegment / khersonFerryPhase / supplyPhase / breakdownAbsorb` 与炮击、攻击账本，再按 `advancePlayerTurn` 推进到 `supply`。
+- `dnieper_view.gd` 在 barrage 段给出“结束移动阶段（进入补给）”一行；普通移动段仍只有“结束移动段”。
+- `dnieper_campaign.gd` 对 `supply` 阶段动作显式返回 `campaign_supply_unavailable`：01 的 `supplyPhase` 盘面在 TS 侧未配置（`dnieper-ground-movement.ts` 只有 `reAfterLoss: () => undefined`），补给阶段需要先补 `currentRe` / `printedSteps` 与 13.5a 折算表，不能凭空造事实。
+- `tests/cases/dnieper_phase_cases.gd`：未结束普通移动段时关闭被拒；barrage 后关闭进入 `supply` 并保持行动方；补给动作显式拒绝；侧栏入口按段位切换；非行动方关闭被拒。
+
+六参数 Godot 无头回归 **4553/4553**（较上一切片 +39），全仓 `npm run check` 通过，第三冬 TS **689/689**。
+
+
