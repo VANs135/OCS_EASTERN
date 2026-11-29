@@ -216,7 +216,8 @@ static func _stack_action(state: Dictionary, side: String, selection: Dictionary
 		var unit: Dictionary = units[id]
 		if str(unit.get("side", "")) != side or str(unit.get("hex", "")) != hex \
 				or unit.get("combat") != true or str(unit.get("kind", "")) not in ["land", "hq"] \
-				or moved.has(id) or float(unit.get("allowance", 0)) <= 0.0:
+				or moved.has(id) or float(unit.get("allowance", 0)) <= 0.0 \
+				or (str(unit.get("mobility", "leg")) != "leg" and unit.get("fueled") != true):
 			continue
 		ids.append(id)
 	if ids.size() < 2:
