@@ -193,7 +193,10 @@ func _board_left(request: Dictionary) -> Dictionary:
 			return _pick_unit(str(hit.ownIds[0]))
 		if unit_id != "" and hit.unitId != "" and hit.ownIds.has(hit.unitId):
 			return _pick_unit(str(hit.unitId))
-		if unit_id != "" and not (str(_record.state.cursor.get("phase", "")) in ["movement", "reaction"]):
+		var phase := str(_record.state.cursor.get("phase", ""))
+		var can_move := phase in ["movement", "reaction"] \
+			or (phase == "exploitation" and str(_record.state.get("lateTurnSegment", "")) == "movement")
+		if unit_id != "" and not can_move:
 			_shown = _render()
 			return Result.success(_shown)
 		var stack_ids: Array = _selection.get("stackUnitIds", [])

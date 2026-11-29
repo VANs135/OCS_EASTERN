@@ -21,6 +21,8 @@ static func build(state: Dictionary, selection: Dictionary, data: Dictionary,
 		rows = _setup_rows(state, data, viewer, hex, unit_id, revision)
 	elif phase == "reaction" and str(state.get("lateTurnSegment", "")) == "movement":
 		rows = _release_rows(state, viewer, hex, unit_id, revision)
+	elif phase == "exploitation" and str(state.get("lateTurnSegment", "")) == "movement":
+		rows = _release_rows(state, viewer, hex, unit_id, revision)
 	elif phase in ["combat", "exploitation"]:
 		if str(state.get("lateTurnSegment", "")) == "shooting":
 			rows = _barrage_rows(state, selection, data, viewer, hex, unit_id, revision)

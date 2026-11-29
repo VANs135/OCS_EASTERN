@@ -27,6 +27,8 @@ const TYPE_RESOLVE := "resolve-campaign-combat"
 const TYPE_ADVANCE := "advance-campaign-combat"
 const TYPE_EXPLOIT_END := "complete-campaign-exploitation"
 const TYPE_CLEANUP_END := "complete-campaign-cleanup"
+const TYPE_MOVE := "move-campaign-ground"
+const TYPE_RELEASE := "release-campaign-reserve"
 
 const SEGMENTS := {
 	"reaction": ["movement", "shooting"],
@@ -59,8 +61,30 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 			return _complete_exploitation(state, actor)
 		TYPE_CLEANUP_END:
 			return _complete_cleanup(state, actor)
+		TYPE_MOVE:
+			return DnieperMovement.apply(state, actor, action, data, false)
+		TYPE_RELEASE:
+			return _release_exploit_reserve(state, actor, action)
 		_:
 			return Result.failure("campaign_action_unavailable", "这项战斗阶段操作尚未迁移")
+
+
+## OCS 5.7b：进击阶段也可释放本方预备，本阶段按全 MA 移动。
+static func _release_exploit_reserve(state: Dictionary, actor: String, action: Dictionary) -> Dictionary:
+	var cursor: Dictionary = state.get("cursor", {})
+	if str(cursor.get("phase", "")) != "exploitation" \
+			or str(state.get("lateTurnSegment", "")) != "movement":
+		return Result.failure("campaign_release_phase", "当前不是进击移动段")
+	if str(cursor.get("phasing", "")) != actor:
+		return Result.failure("campaign_release_wrong_side", "只有行动方可以释放本方预备")
+	var unit_id := str(action.get("unitId", ""))
+	var unit: Dictionary = state.get("opening", {}).get("units", {}).get(unit_id, {})
+	if unit.is_empty() or str(unit.get("side", "")) != actor or not unit.has("reserve"):
+		return Result.failure("campaign_release_reserve", "请选择本方的预备算子")
+	var next: Dictionary = state.duplicate(true)
+	next.opening.units[unit_id].erase("reserve")
+	next.opening.units[unit_id]["released"] = true
+	return Result.success(next)
 
 
 ## 图表 p1：射击段结束进入地面战斗段；战斗阶段收口推进到进击。
@@ -131,24 +155,31 @@ static func _complete_cleanup(state: Dictionary, actor: String) -> Dictionary:
 		return Result.failure("campaign_cleanup_closed", "当前不是清整阶段")
 	if str(cursor.get("phasing", "")) != actor:
 		return Result.failure("campaign_cleanup_wrong_side", "只有行动方可以结束清整阶段")
+	var first := str(cursor.get("first", "soviet"))
+	var phasing := str(cursor.get("phasing", first))
 	var next: Dictionary = state.duplicate(true)
+	# OCS 13.8/12.5b：只清理本方 DG、油料与进击标记；对方的标记留到其本方清理。
 	for id: String in next.get("opening", {}).get("units", {}):
 		var unit: Dictionary = next.opening.units[id]
+		if str(unit.get("side", "")) != phasing:
+			continue
 		unit.erase("disorganized")
 		unit.erase("fueled")
+		unit.erase("exploit")
+		unit.erase("exploitRating")
 	next.erase("combatTargets")
 	next.erase("combatAttackers")
 	next.erase("barrageHistory")
 	next.erase("groundMovement")
 	next.erase("lateTurnSegment")
-	next["movementSegment"] = "movement"
-	var first := str(cursor.get("first", "soviet"))
-	var phasing := str(cursor.get("phasing", first))
+	next.erase("movementSegment")
 	if phasing == first:
-		next.cursor = {"first": first, "phasing": _opponent(first), "phase": "movement"}
+		# 第一玩家清理后交给第二玩家：从飞机整备开始，不跳增援与补给。
+		next.cursor = {"first": first, "phasing": _opponent(first), "phase": "aircraft-refit"}
 	else:
+		# 第二玩家清理后进回合末，下一回合重新从天气判定开始。
 		next["turn"] = int(next.get("turn", 1)) + 1
-		next.cursor = {"first": first, "phasing": first, "phase": "movement"}
+		next.cursor = {"first": first, "phasing": first, "phase": "pre-turn", "segment": "weather"}
 	return Result.success(next)
 
 
@@ -519,6 +550,11 @@ static func _resolve_combat(state: Dictionary, actor: String, action: Dictionary
 		for id: String in current.get("defenders", []):
 			if next.opening.units.has(id) and str(next.opening.units[id].get("hex", "")) == str(current.get("target", "")):
 				next.opening.units[id]["disorganized"] = true
+	# OCS 9.13a：战斗阶段取得的进击结果给幸存攻方进击标记（进击阶段不再产生）。
+	if str(next.get("cursor", {}).get("phase", "")) == "combat" and roll.get("exploit") != null:
+		for id: String in survivors:
+			next.opening.units[id]["exploit"] = true
+			next.opening.units[id]["exploitRating"] = roll.exploit
 	if empty and not survivors.is_empty():
 		var pending: Dictionary = (current as Dictionary).duplicate(true)
 		pending["step"] = "advance"

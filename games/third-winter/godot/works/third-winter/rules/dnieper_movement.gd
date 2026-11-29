@@ -116,12 +116,19 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 		if str(state.get("lateTurnSegment", "")) != "movement":
 			return _refuse("movement_breakout", "反应阶段的移动段已经结束")
 	else:
-		if str(cursor.get("phase", "")) != "movement":
+		var phase := str(cursor.get("phase", ""))
+		if phase == "movement":
+			if str(cursor.get("phasing", "")) != actor:
+				return _refuse("movement_wrong_side", "只有当前行动方可以移动")
+			if str(state.get("movementSegment", "")) != "movement":
+				return _refuse("movement_breakout", "突破段尚未结束")
+		elif phase == "exploitation":
+			if str(cursor.get("phasing", "")) != actor:
+				return _refuse("movement_wrong_side", "只有当前行动方可以进击移动")
+			if str(state.get("lateTurnSegment", "")) != "movement":
+				return _refuse("movement_breakout", "进击移动段已经结束")
+		else:
 			return _refuse("movement_phase", "当前不是移动阶段")
-		if str(cursor.get("phasing", "")) != actor:
-			return _refuse("movement_wrong_side", "只有当前行动方可以移动")
-		if str(state.get("movementSegment", "")) != "movement":
-			return _refuse("movement_breakout", "突破段尚未结束")
 	var units: Dictionary = state.get("opening", {}).get("units", {})
 	var unit: Dictionary = units.get(unit_id, {})
 	if unit.is_empty() or str(unit.get("side", "")) != actor:
@@ -131,12 +138,20 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 	# OCS 7.0a：反应阶段只有已释放的预备可以移动。
 	if reaction and unit.get("released", false) != true:
 		return _refuse("movement_reserve_release", "反应阶段只有已释放的预备可以移动")
+	# OCS 11.0a：进击移动只限带进击标记的单位或本阶段释放的预备。
+	if not reaction and str(cursor.get("phase", "")) == "exploitation" \
+			and unit.get("exploit", false) != true and unit.get("released", false) != true:
+		return _refuse("movement_exploit", "进击阶段只有带进击标记或已释放的预备可以移动")
 	var progress_value: Variant = state.get("groundMovement")
 	var progress: Dictionary = progress_value if progress_value is Dictionary else {}
 	if (progress.get("moved", []) as Array).has(unit_id):
 		return _refuse("movement_spent", "该算子本阶段已经移动")
 	var profile := movement_profile(unit, data, reaction)
 	var allowance := float(profile.get("allowance", 0))
+	# OCS 11.0a：进击模式半 MA；本阶段释放的预备全 MA。
+	if not reaction and str(cursor.get("phase", "")) == "exploitation" \
+			and unit.get("released", false) != true:
+		allowance *= 0.5
 	var mobility := str(profile.get("mobility", "leg"))
 	var mode := str(profile.get("mode", "combat"))
 	if allowance <= 0:
