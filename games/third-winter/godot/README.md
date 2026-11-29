@@ -163,7 +163,7 @@ godot --headless --path games/third-winter/godot --script res://tests/runner.gd 
 node --experimental-strip-types games/third-winter/scripts/godot-logistics.mjs 'D:/war game/OCS各作数据库/OCS第三个冬天'
 ```
 
-`tests/cases/logistics_cases.gd` 自动加载 `dist/godot/08-logistics.json`，检查同指纹、逐步盘面/货载/MP/库存/RNG/阶段义务、拒绝原子性、同 ID 重试、过期修订和真实菜单提交。当前完整 Godot 无头回归 **4065/4065**，全仓 `npm run check` 通过，第三冬 TS **689/689**。
+`tests/cases/logistics_cases.gd` 自动加载 `dist/godot/08-logistics.json`，检查同指纹、逐步盘面/货载/MP/库存/RNG/阶段义务、拒绝原子性、同 ID 重试、过期修订和真实菜单提交。当前完整 Godot 无头回归 **4066/4066**，全仓 `npm run check` 通过，第三冬 TS **689/689**。
 
 本轮发现实库与旧缓存指纹不同，已按当前资料重生成整套 08 对照，未改外部数据库。后续若数据指纹改变，应重生成初设与全部对应 oracle，保留指纹门禁。
 
@@ -191,6 +191,6 @@ node --experimental-strip-types games/third-winter/scripts/godot-air.mjs 'D:/war
 
 空军 Flak、空战与设施表骰已接入 `Reroll.apply`：`08-reroll.json` 新增 `air-flak` 与 `air-combat` 场景：前者先暂停在 `flak` 站点，确认持有方保留后继续走机场设施骰与返航；后者覆盖空战两骰与损失单骰。空军菜单对照提交使用无 `rerollHolder` 的直通状态，重掷路径由独立夹具覆盖。
 
-空运补给由 `air_transport.gd` 按 `scorpion-airlift.ts` 的补给分支结算：装载扣减 `supplySource` 库存并校验三档运力模式航程，卸载按目标机场 `2 × max(1, level)` 容量、留场运输机与同阶段已用容量结算，补给落地带 `unloaded` 戳。地面单位空运另由 `ground_airlift.gd` 按移动面运输当量装载，抵达后落格、撤 `moved`、记入 `airlifted`；`08-air.json` 的 `airliftGround` 用两架 Li.2 从 `s18.07` 运 2T 步行单位到 `s18.11`，菜单从选中格真实提交并逐步比对。幸存运力不足时 `choose-airlift-cargo` 由 `air_transport.gd` 按 TS maximal 条件枚举地面单位子集与补给点数的全部合法组合，侧栏逐条提交；`air_cases.gd` 的合成探针覆盖保留一个单位并损失另一个的 `GroundAirlift.unload` 损失分支。空投由 `airdrop.gd` 按 `scorpion-air-drop.ts` 的 Active/Aborted 运力与跳伞表结算，`drop_plan.gd` 接计划/延后/取消；`08-air.json` 用合成 `4301` 单位验证地面空投、补给空投与处置窗口。反坦克 Flak 损失栈按 TTW 2.2f(D) 只筛 `tankBuster` 面，`air_cases.gd` 用合成 `Ge Hs.129` 与 `Ge Ju.87D` 的探针验证普通机不被损失；反坦克空中炮击同表接 `prepare` 的目标/强度/观察员门禁、`execute` 的非 `other` 守军检查、+1 与结果覆盖、`lossCandidates` 及分配拒绝。专规坦克杀手仅 `Hs.129` 与 `Ju.87G`，08 初设未编入这两型，故不生成实库用例。破路标记现由 `scripts/rules/series/trainbusting.gd` 消费：敌方标记使地面进格 +1 MP、多枚同格不叠加，`Overrun.check` 把该加值计入 3 MP 进格门槛；清理阶段按 14.8d 移除对方标记。`move_menu_cases.gd` 与 `overrun_cases.gd` 分别覆盖移动取费、清理和 `s15.14 → s16.13` Rough 边的突袭门槛。
+空运补给由 `air_transport.gd` 按 `scorpion-airlift.ts` 的补给分支结算：装载扣减 `supplySource` 库存并校验三档运力模式航程，卸载按目标机场 `2 × max(1, level)` 容量、留场运输机与同阶段已用容量结算，补给落地带 `unloaded` 戳。地面单位空运另由 `ground_airlift.gd` 按移动面运输当量装载，抵达后落格、撤 `moved`、记入 `airlifted`；`08-air.json` 的 `airliftGround` 用两架 Li.2 从 `s18.07` 运 2T 步行单位到 `s18.11`，菜单从选中格真实提交并逐步比对。幸存运力不足时 `choose-airlift-cargo` 由 `air_transport.gd` 按 TS maximal 条件枚举地面单位子集与补给点数的全部合法组合，侧栏逐条提交；`air_cases.gd` 的合成探针覆盖保留一个单位并损失另一个的 `GroundAirlift.unload` 损失分支。空投由 `airdrop.gd` 按 `scorpion-air-drop.ts` 的 Active/Aborted 运力与跳伞表结算，`drop_plan.gd` 接计划/延后/取消；`08-air.json` 用合成 `4301` 单位验证地面空投、补给空投与处置窗口。反坦克 Flak 损失栈按 TTW 2.2f(D) 只筛 `tankBuster` 面，`air_cases.gd` 用合成 `Ge Hs.129` 与 `Ge Ju.87D` 的探针验证普通机不被损失；反坦克空中炮击同表接 `prepare` 的目标/强度/观察员门禁、`execute` 的非 `other` 守军检查、+1 与结果覆盖、`lossCandidates` 及分配拒绝。专规坦克杀手仅 `Hs.129` 与 `Ju.87G`，08 初设未编入这两型，故不生成实库用例。破路标记现由 `scripts/rules/series/trainbusting.gd` 消费：敌方标记使地面进格 +1 MP、多枚同格不叠加，`Overrun.check` 把该加值计入 3 MP 进格门槛；清理阶段按 14.8d 移除对方标记。`scorpion_view.map_stacks` 按 `scorpion-map-counters.ts` 读取 `state.trainbusting`，把轴心/苏军标记画在对应格；`08-opening-data` 补两张标记面。`move_menu_cases.gd` 与 `overrun_cases.gd` 分别覆盖移动取费、地图标记、清理和 `s15.14 → s16.13` Rough 边的突袭门槛。
 
-当前六参数 Godot 无头回归 **4065/4065**，全仓 `npm run check` 通过，第三冬 TS **689/689**。未迁移：正式存档续档与延补队；详见[空军任务切片](../docs/2026-11-29-08原生空军任务.md)。
+当前六参数 Godot 无头回归 **4066/4066**，全仓 `npm run check` 通过，第三冬 TS **689/689**。未迁移：正式存档续档与延补队；详见[空军任务切片](../docs/2026-11-29-08原生空军任务.md)。

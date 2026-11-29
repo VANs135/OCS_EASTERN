@@ -109,6 +109,14 @@ static func _trainbusting_movement(ctx: Dictionary, bundle: Dictionary, state: D
 	var own := GroundMove.check(marked, "axis", unit_id, [target], bundle)
 	expect.call(own.ok and float(own.spent) == float(base.spent),
 		"己方破路标记不妨碍己方移动")
+	# OCS 14.8b — 标记是盘面计数器，地图叠层要能画出来。
+	marked["trainbusting"] = [{"hex": target, "side": "soviet"}]
+	var shown := false
+	for stack: Dictionary in ScorpionView.map_stacks(marked, bundle):
+		for counter: Dictionary in (stack.get("pages", []) as Array)[0]:
+			if str(counter.get("id", "")) == "trainbusting:soviet:" + target:
+				shown = true
+	expect.call(shown, "敌方破路标记出现在地图 %s 的叠层" % target)
 
 
 ## OCS 14.8d — 清理阶段移除对方放的破路标记，保留己方放的标记。

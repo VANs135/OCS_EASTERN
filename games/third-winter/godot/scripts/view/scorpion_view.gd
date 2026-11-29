@@ -743,6 +743,22 @@ static func map_stacks(state: Dictionary, data: Dictionary) -> Array:
 			stacks[hex] = []
 			order.append(hex)
 		stacks[hex].append(counter)
+	# OCS 14.8b — Trainbusting markers are map counters, drawn before the units in the hex.
+	if state.kind == "playing":
+		for marker: Variant in state.get("trainbusting", []):
+			if not marker is Dictionary:
+				continue
+			var side := str((marker as Dictionary).get("side", ""))
+			var hex := str((marker as Dictionary).get("hex", ""))
+			if side != "axis" and side != "soviet":
+				continue
+			if hex.is_empty():
+				continue
+			var asset := _marker_asset(data, "Trainbusting - Axis" if side == "axis" else "Trainbusting - Allied")
+			if asset.is_empty():
+				continue
+			push.call({"id": "trainbusting:%s:%s" % [side, hex], "hex": hex, "asset": asset,
+				"label": "%s运输破坏" % ("轴心" if side == "axis" else "苏军")})
 	var marked_reserves: Dictionary = {}
 	for id: String in opening.units:
 		var unit: Dictionary = opening.units[id]

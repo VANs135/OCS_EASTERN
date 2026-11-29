@@ -153,6 +153,7 @@ const markerRefs = [...['Airbase Strength 1', 'Airbase Strength 2', 'Airbase Str
   'Turn', 'Ground', 'Flight', 'Soviet VPs Tracker', '1st Ukr Arty Ready', '2nd Ukr Arty Ready',
   'Year', 'Month', 'Player Turn', 'Axis Reserves Tracker', 'Soviet Reserves Tracker',
   'German Pax Tracker', 'Soviet Pax Tracker',
+  'Trainbusting - Axis', 'Trainbusting - Allied',
   ...[1, 2, 3, 4, 5, 6].map((slot) => `Air Strip ${slot}`)]
 const markers = Object.fromEntries(markerRefs.flatMap((ref) => {
   const matches = catalog.aliases.get(ref)
@@ -162,7 +163,8 @@ const markers = Object.fromEntries(markerRefs.flatMap((ref) => {
   if (!faces.combat?.asset && !faces.move?.asset) return []
   return [[ref, { combat: faces.combat?.asset ?? null, move: faces.move?.asset ?? null }]]
 }))
-for (const ref of ['Airbase Strength 1', 'Airbase Strength 2', 'Airbase Strength 3']) {
+for (const ref of ['Airbase Strength 1', 'Airbase Strength 2', 'Airbase Strength 3',
+  'Trainbusting - Axis', 'Trainbusting - Allied']) {
   if (!markers[ref]?.combat) throw new Error(`Missing marker artwork ${ref}`)
 }
 const basename = (path) => path.split(/[\\/]/).at(-1)
