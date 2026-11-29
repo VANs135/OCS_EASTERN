@@ -61,7 +61,7 @@ const SCENARIOS := [
 	{
 		"id": "01-dnepr-battles", "no": "01", "zh": "第聂伯河战役", "en": "The Dnepr Battles",
 		"date": "1943-09-26", "turns": "63", "maps": "A–D 全图", "kind": "战役",
-		"bridge": "fixture", "note": "8680 格初设包与 230877 条逐边取费已原生验收；会话、地图桥接与回合流程待接。",
+		"bridge": "view", "note": "初设盘面可在原生地图上查看（只读）；回合规则仍在迁移。",
 	},
 	{
 		"id": "02-gotterdammerung", "no": "02", "zh": "诸神黄昏", "en": "Die Götterdämmerung",
@@ -389,21 +389,22 @@ func _render_scenario_detail() -> void:
 	var enter_text := "进入检查  →"
 	if not bool(mode.available):
 		enter_text = "该模式入口待接入"
-	elif str(scenario.bridge) != "interactive":
+	elif str(scenario.bridge) != "interactive" and str(scenario.bridge) != "view":
 		enter_text = "地图桥接待接"
 	var enter := _button(enter_text, can_enter)
 	enter.custom_minimum_size = Vector2(0, 48)
 	enter.disabled = not can_enter
 	enter.pressed.connect(_enter_scenario)
 	_scenario_detail.add_child(enter)
-	var hint := _label("08 是当前唯一接通 Godot 地图的剧本；01/09 已有本机夹具。", 12, DIM, true)
+	var hint := _label("08 已接通原生对局；01 可进入只读初设盘面；其余剧本仍为本机夹具。", 12, DIM, true)
 	_scenario_detail.add_child(hint)
 
 
 func _can_enter() -> bool:
 	var mode: Dictionary = MODES[_selected_mode]
 	var scenario: Dictionary = SCENARIOS[_selected_scenario]
-	return bool(mode.available) and str(scenario.bridge) == "interactive"
+	var bridge := str(scenario.bridge)
+	return bool(mode.available) and (bridge == "interactive" or bridge == "view")
 
 
 func _enter_scenario() -> void:
@@ -417,9 +418,25 @@ func _enter_scenario() -> void:
 		state.mode_label = str(mode.title)
 		state.scenario_id = str(scenario.id)
 		state.scenario_label = "%s · %s" % [str(scenario.no), str(scenario.zh)]
-	# 08 开局已由原生 GDScript 结算；配置关闭时才回落到 Node 桥。
-	var native := _native_enabled() and str(scenario.id) == "08-korsun-pocket"
+	# 08 开局与 01 初设盘面都由原生 GDScript 结算；配置关闭时才回落到 Node 桥。
+	var scenario_id := str(scenario.id)
+	var native := _native_enabled() and (scenario_id == "08-korsun-pocket" or scenario_id == "01-dnepr-battles")
+	if native:
+		OS.set_environment("OCS_NATIVE_DATA", _native_data(scenario_id))
+		OS.set_environment("OCS_NATIVE_SAVE", _native_save(scenario_id))
 	get_tree().change_scene_to_file("res://main-native.tscn" if native else "res://main.tscn")
+
+
+func _native_data(scenario_id: String) -> String:
+	if scenario_id == "01-dnepr-battles":
+		return "../../../dist/godot/01-opening-data.json"
+	return "../../../dist/godot/08-opening-data.json"
+
+
+func _native_save(scenario_id: String) -> String:
+	if scenario_id == "01-dnepr-battles":
+		return "user://dnieper-01.json"
+	return "user://scorpion-08.json"
 
 
 func _native_enabled() -> bool:
@@ -521,7 +538,8 @@ func _add_scenario_card(parent: VBoxContainer, index: int) -> void:
 	text.add_child(_label(str(scenario.zh), 15, TEXT, true))
 	text.add_child(_label("%s  ·  %s 回合  ·  %s" % [str(scenario.date), str(scenario.turns), str(scenario.maps)], 11, MUTED))
 	var badge := _label(_bridge_short(str(scenario.bridge)), 11,
-		GOOD if str(scenario.bridge) == "interactive" else (WARN if str(scenario.bridge) == "fixture" else DIM))
+		GOOD if str(scenario.bridge) == "interactive" else (WARN if str(scenario.bridge) == "fixture"
+			or str(scenario.bridge) == "view" else DIM))
 	badge.custom_minimum_size = Vector2(92, 0)
 	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -541,6 +559,8 @@ func _add_scenario_card(parent: VBoxContainer, index: int) -> void:
 func _bridge_short(bridge: String) -> String:
 	if bridge == "interactive":
 		return "可进入"
+	if bridge == "view":
+		return "只读盘面"
 	if bridge == "fixture":
 		return "夹具就绪"
 	return "桥接待接"
@@ -549,10 +569,12 @@ func _bridge_short(bridge: String) -> String:
 func _bridge_line(bridge: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	var dot := _label("●", 14, GOOD if bridge == "interactive" else (WARN if bridge == "fixture" else DIM))
+	var dot := _label("●", 14, GOOD if bridge == "interactive" else (WARN if bridge == "fixture"
+		or bridge == "view" else DIM))
 	row.add_child(dot)
 	var text := "引擎桥接：可进入地图" if bridge == "interactive" else (
-		"引擎桥接：本机夹具已就绪，Godot 地图待接" if bridge == "fixture" else "引擎桥接：资料已载入，入口待接")
+		"引擎桥接：可进入初设盘面（只读）" if bridge == "view" else (
+			"引擎桥接：本机夹具已就绪，Godot 地图待接" if bridge == "fixture" else "引擎桥接：资料已载入，入口待接"))
 	var label := _label(text, 12, MUTED, true)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(label)

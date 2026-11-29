@@ -13,6 +13,7 @@ const SESSION_SCRIPT := preload("res://scripts/session/local_session.gd")
 const NativeStore := preload("res://scripts/session/native_store.gd")
 const DEFAULT_DATA := "../../../dist/godot/08-opening-data.json"
 const DEFAULT_SAVE := "user://scorpion-08.json"
+const DNEPER_SAVE := "user://dnieper-01.json"
 
 var config: Dictionary = {}
 var session: RefCounted
@@ -31,8 +32,8 @@ func _ready() -> void:
 	config = parsed if parsed is Dictionary else {}
 	var data_path := OS.get_environment("OCS_NATIVE_DATA")
 	if data_path.is_empty() or data_path == "1":
-		data_path = _resolve_path(str(config.get("native_data", DEFAULT_DATA)))
-	call_deferred("_boot", data_path)
+		data_path = str(config.get("native_data", DEFAULT_DATA))
+	call_deferred("_boot", _resolve_path(data_path))
 
 
 func request(command: Dictionary) -> int:
@@ -55,8 +56,9 @@ func _boot(data_path: String) -> void:
 		return
 	var seed_value := float(config.get("seed", 20261127))
 	var fingerprint := str(parsed.get("fingerprint", ""))
+	var scenario_id := str(parsed.get("scenarioId", ""))
 	_fingerprint = fingerprint
-	save_path = _resolve_path(_save_setting())
+	save_path = _resolve_path(_save_setting(scenario_id))
 	var opened: Dictionary = {}
 	if _resume_enabled():
 		var saved := NativeStore.read(save_path)
@@ -74,7 +76,7 @@ func _boot(data_path: String) -> void:
 	session = opened.value
 	_saved_revision = session.revision()
 	model = _native_model(parsed.view.model)
-	print("[Native] 08 开局已载入：%dx%d · %d 个盒区 · 修订 %d" % [
+	print("[Native] %s 开局已载入：%dx%d · %d 个盒区 · 修订 %d" % [scenario_id,
 		int(model.get("width", 0)), int(model.get("height", 0)),
 		model.get("boxes", []).size(), int(session.revision())])
 	bootstrap_ready.emit(model, session.view())
@@ -96,7 +98,7 @@ func _pump() -> void:
 			continue
 		var view: Dictionary = outcome.value
 		if view.is_empty():
-			_fail("原生会话已超出 08 开局阶段，请改用 Node 桥或等待该阶段迁移")
+			_fail("原生会话没有返回投影：该剧本或阶段尚未迁移")
 			continue
 		if session.revision() != _saved_revision:
 			var saved: Dictionary = session.save_to(save_path, _fingerprint)
@@ -107,11 +109,16 @@ func _pump() -> void:
 		view_ready.emit(view)
 
 
-func _save_setting() -> String:
+func _save_setting(scenario_id: String) -> String:
 	var override := OS.get_environment("OCS_NATIVE_SAVE")
 	if not override.is_empty():
 		return override
-	return str(config.get("native_save", DEFAULT_SAVE))
+	# 01 是只读初设盘面，不沿用 08 的存档名。
+	if scenario_id == "01-dnepr-battles":
+		return DNEPER_SAVE
+	if config.has("native_save"):
+		return str(config.native_save)
+	return DEFAULT_SAVE
 
 
 func _resume_enabled() -> bool:
