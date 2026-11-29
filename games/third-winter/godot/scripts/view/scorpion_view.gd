@@ -2520,6 +2520,20 @@ static func _append_air_launch_menu(state: Dictionary, side: String, selection: 
 				menu.append({"label": "转场 %s → %s" % [_aircraft_name(state, str(piece.get("id", "")), data), target_hex],
 					"group": "空军任务", "actions": [{"type": "launch-air-mission", "mission": "base-transfer",
 						"unitIds": [str(piece.get("id", ""))], "target": target}]})
+			# 盒外空军盒也可作为转场目的地；从地图机场出发时由选中本方机场触发。
+			for piece: Dictionary in planes:
+				var off_map := {"kind": "off-map-air"}
+				var off_range := int(AirBases.profile_of(data, piece).get("range", 0)) \
+					* AirBases.BASE_TRANSFER_RANGE_MULTIPLIER
+				if AirBases.at_base(base, off_map) \
+						or not AirBases.in_range(base, off_map, off_range):
+					continue
+				if rows >= 12:
+					return
+				rows += 1
+				menu.append({"label": "转场 %s → 地图外空军盒" % _aircraft_name(state, str(piece.get("id", "")), data),
+					"group": "空军任务", "actions": [{"type": "launch-air-mission", "mission": "base-transfer",
+						"unitIds": [str(piece.get("id", ""))], "target": off_map}]})
 
 
 static func _air_acting_side(state: Dictionary) -> String:

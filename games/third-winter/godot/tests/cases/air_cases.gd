@@ -91,6 +91,12 @@ static func _check_menus(ctx: Dictionary, fixture: Dictionary, data: Dictionary)
 		"air-setup:aircraft:id:2543:1")
 	expect.call(offmap_transfer != null and str(offmap_transfer.get("mission", "")) == "base-transfer",
 		"08 空军菜单 盒外飞机可起飞转场")
+	var box_state: Dictionary = transfer_case.state.duplicate(true)
+	box_state.airBases.append({"side": "soviet", "hex": "s18.11", "level": 1})
+	var box_menu: Array = ScorpionView.menu_entries(box_state, "soviet", {"hex": "s18.11"}, data)
+	var box_transfer: Variant = _action_with_unit_target(box_menu, "launch-air-mission",
+		"base-transfer", "air-setup:aircraft:id:2545:1", "off-map-air")
+	expect.call(box_transfer != null, "08 空军菜单 可转场到地图外空军盒")
 	var after_return: Dictionary = _replay(transfer_case, data, 1)
 	var capacity_menu: Array = ScorpionView.menu_entries(after_return, "soviet", {}, data)
 	var capacity: Variant = _find_action(capacity_menu, "settle-airfield-capacity", null)
@@ -174,6 +180,19 @@ static func _action_with_unit_mission(menu: Array, action_type: String, mission:
 					or str(action.get("mission", "")) != mission:
 				continue
 			if (action.get("unitIds", []) as Array).has(unit_id):
+				return action
+	return null
+
+
+static func _action_with_unit_target(menu: Array, action_type: String, mission: String,
+		unit_id: String, target_kind: String) -> Variant:
+	for entry: Dictionary in menu:
+		for action: Dictionary in entry.get("actions", []):
+			if str(action.get("type", "")) != action_type \
+					or str(action.get("mission", "")) != mission:
+				continue
+			if (action.get("unitIds", []) as Array).has(unit_id) \
+					and str(action.get("target", {}).get("kind", "")) == target_kind:
 				return action
 	return null
 
