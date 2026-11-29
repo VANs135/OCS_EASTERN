@@ -54,6 +54,7 @@ static func facts(data: Dictionary, side: String, units_override: Variant = null
 		if not friendly_combat.has(hex):
 			unnegated[hex] = true
 
+	var definitions: Dictionary = data.get("view", {}).get("catalog", {}).get("definitions", {})
 	var headquarters := []
 	for id: String in units:
 		var unit: Dictionary = units[id]
@@ -66,9 +67,22 @@ static func facts(data: Dictionary, side: String, units_override: Variant = null
 		# 2.3a Kessel HQ 只作轴心的 selfContained 源；苏军不并入普通投送。
 		if head.get("kessel") == true and side != "axis":
 			continue
+		var mode := str(unit.get("mode", "combat"))
+		# 12.3b-C：战略模式的 HQ 不投送补给（TS campaignThrowHeadquarters 直接跳过）。
+		if mode == "strat":
+			continue
 		var copy := head.duplicate()
 		copy["id"] = id
 		copy["hex"] = str(unit.get("hex", ""))
+		# 投送范围是印刷值且随面变化（combatStats/moveStats.dropRange），
+		# 初设缓存的 throwRange 只是 combat 面值，换面后必须重算。
+		var definition: Dictionary = definitions.get(str(unit.get("definition", "")), {})
+		var stats: Dictionary = definition.get("moveStats" if mode == "move" else "combatStats", {})
+		var printed: Variant = stats.get("dropRange")
+		if printed is float or printed is int:
+			copy["throwRange"] = float(printed)
+		if head.get("kessel") == true:
+			copy["selfContained"] = true
 		headquarters.append(copy)
 
 	var sources := []
