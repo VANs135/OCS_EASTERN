@@ -11,6 +11,7 @@ const CampaignWeather := preload("res://works/third-winter/rules/campaign_weathe
 const DnieperReinforcement := preload("res://works/third-winter/rules/dnieper_reinforcement.gd")
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
 const DnieperFuel := preload("res://works/third-winter/rules/dnieper_fuel.gd")
+const DnieperSupplyStage := preload("res://works/third-winter/rules/dnieper_supply_stage.gd")
 
 const DNEPER := "01-dnepr-battles"
 const SEAT := "soviet"
@@ -89,7 +90,7 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 			return DnieperFuel.apply(state, actor, action, data)
 		return DnieperMovement.apply(state, actor, action, data)
 	if str(cursor.get("phase", "")) == "supply":
-		return Result.failure("campaign_supply_unavailable", "01 的补给阶段规则尚未接通")
+		return DnieperSupplyStage.apply(state, actor, action, data)
 	if str(cursor.get("phase", "")) != "pre-turn":
 		return Result.failure("campaign_preturn_closed", "预回合已经结束")
 	match kind:

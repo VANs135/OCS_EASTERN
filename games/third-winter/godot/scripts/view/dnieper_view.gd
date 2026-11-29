@@ -10,6 +10,7 @@ const DnieperReinforcement := preload("res://works/third-winter/rules/dnieper_re
 const DnieperSupplyPhase := preload("res://works/third-winter/rules/dnieper_supply_phase.gd")
 const DnieperFuel := preload("res://works/third-winter/rules/dnieper_fuel.gd")
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
+const DnieperSupplyStage := preload("res://works/third-winter/rules/dnieper_supply_stage.gd")
 
 
 static func project(record: Dictionary, selection: Dictionary, data: Dictionary, viewer: String) -> Dictionary:
@@ -187,6 +188,13 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 	if phase == "reinforcement" and str(state.get("reinforcement", {}).get("stage", "")) == "closing":
 		return [{"key": "action:%d:reinforcement-finish" % revision, "label": "结束增援阶段",
 			"actions": [{"type": "complete-campaign-reinforcement"}]}]
+	if phase == "supply":
+		var stage := DnieperSupplyStage.view(state, data, str(cursor.get("phasing", "")))
+		if str(stage.get("segment", "")) == "stock-recovery":
+			return [{"key": "action:%d:supply-recovery-close" % revision,
+				"label": "完成内部补给恢复（12.6）",
+				"actions": [{"type": "complete-campaign-stock-recovery"}]}]
+		return []
 	if phase == "movement":
 		var rows := _mode_actions(state, data, str(cursor.get("phasing", "")), selection, revision)
 		rows.append_array(_fuel_actions(state, data, str(cursor.get("phasing", "")), selection, revision))

@@ -378,3 +378,15 @@ node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain
 - 口径边界：TTW 两本玩家手册里的 Rebuild Chart（`TTW_Soviet_Booklet.pdf` p3、`TTW_Axis_Booklet.pdf` p3）给的是 **Pax/Eq 重建成本（per step）**，例如步兵师 2x Pax per step、坦克营 1x Eq；它管 13.5 重建，不能拿来当 RE 折算。RE 折算唯一依据是通规 4.6 / 9.11。
 
 六参数 Godot 无头回归 **4570/4570**（较上一切片 +6），全仓 `npm run check` 通过（TS 689/689、Godot 向量一致）。
+
+## 2026-11-30 剧本 01 补给阶段：恢复与喂食窗口
+
+`playerPhases` 的 supply 段按 `campaign-supply-phase.ts` 分四步（恢复 → 喂食 → 损耗 → 收口），本轮落地前两步的入口：
+
+- 新模块 `dnieper_supply_stage.gd`（与管增援补给表的 `dnieper_supply_phase.gd` 分开）：`position()` 只纳入本方战斗面且仍保有 RE 的地面单位，源由具象堆（`dump:<hex>`，带 T）与地图边缘源（`edge:<hex>`，无限）组成，可用性统一走 `SupplyNetwork.can_use_dump`。
+- 内部补给恢复（12.6）：成本 `max(1, RE) × 2`，多步单位按当前 RE。01 数据包没有 `internalStocks`，义务为空，所以 `complete-campaign-stock-recovery` 直接结算并打开喂食窗口。
+- 喂食窗口（12.6f）：为每个单位存 `trace(hex, mobility)` 选项，编队只有在「全成员共享同一锚点」时才算自带 trace，否则列出待选锚点；`has_trace()` 区分直取 `direct:<源>` 与经 HQ `hq:<总部>`。
+- `dnieper_campaign.gd` 的 supply 分支改走本模块；`dnieper_view.gd` 在恢复段给出「完成内部补给恢复（12.6）」。喂食付款、损耗掷骰与 assign 仍返回 `campaign_supply_feeding_unmigrated`。
+- `tests/cases/dnieper_supply_stage_cases.gd`：恢复前收口被拒、非行动方被拒、恢复后打开喂食窗口且 trace 覆盖每个单位、重放被拒、分段视图与侧栏入口切换。
+
+六参数 Godot 无头回归 **4586/4586**（较上一切片 +16），全仓 `npm run check` 通过。

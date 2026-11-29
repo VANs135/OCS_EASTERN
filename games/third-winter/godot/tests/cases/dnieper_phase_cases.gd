@@ -48,8 +48,8 @@ static func run(ctx: Dictionary) -> void:
 	var supply: Dictionary = DnieperCampaign.submit(record, "soviet",
 		{"id": "supply-open", "expectedRevision": record.revision,
 			"action": {"type": "complete-campaign-supply"}}, data)
-	expect.call(not supply.ok and supply.errorCode == "campaign_supply_unavailable",
-		"补给阶段未接通时显式拒绝")
+	expect.call(not supply.ok and supply.errorCode == "campaign_supply_recovery_open",
+		"补给阶段先要求结算内部补给恢复")
 
 	var barrage_view := DnieperView.project(_record_at(data, "barrage"), {}, data, "soviet")
 	var movement_view := DnieperView.project(_record(data), {}, data, "soviet")
