@@ -189,6 +189,15 @@ func _board_left(request: Dictionary) -> Dictionary:
 			return _pick_unit(str(hit.ownIds[0]))
 		if unit_id != "" and hit.unitId != "" and hit.ownIds.has(hit.unitId):
 			return _pick_unit(str(hit.unitId))
+		var stack_ids: Array = _selection.get("stackUnitIds", [])
+		if unit_id != "" and not stack_ids.is_empty() and str(hit.get("hex", "")) != "":
+			var from := ""
+			for entry: Dictionary in _shown.get("roster", []):
+				if str(entry.get("id", "")) == unit_id:
+					from = str(entry.get("hex", ""))
+					break
+			if str(hit.hex) != from:
+				return _move_dnieper_stack(stack_ids, str(hit.hex))
 		if unit_id != "" and str(hit.get("hex", "")) != "":
 			for entry: Dictionary in _shown.get("roster", []):
 				if str(entry.get("id", "")) != unit_id:
@@ -254,6 +263,9 @@ func _available(actions: Array) -> bool:
 ## seat_override 仅用于集成用例把待决窗口的应答方（守方/被炮击方）显式送入规则层；
 ## 缺省仍按视图席位 _actor() 解析。规则层自身的席位门禁不变。
 func _run(actions: Array, seat_override: String = "") -> Dictionary:
+	if _is_dnieper_session() and actions.size() == 1 and actions[0] is Dictionary \
+			and str(actions[0].get("type", "")) == "select-campaign-stack":
+		return _begin_stack(actions[0].get("unitIds", []))
 	if _is_dnieper_session() and actions.size() == 1 and actions[0] is Dictionary \
 			and str(actions[0].get("type", "")) == "begin-reinforcement-placement":
 		return _begin_reinforcement(str(actions[0].get("orderId", "")))
@@ -345,6 +357,40 @@ func _move_dnieper_unit(unit_id: String, hex: String) -> Dictionary:
 		return outcome
 	# _run 清空选择；移动后保留该算子，方便连续走下一格。
 	_selection = {"unitId": unit_id, "unitIds": [unit_id], "hex": hex}
+	_shown = _render()
+	return Result.success(_shown)
+
+
+## 整堆开关只改选择态，不推进修订；下一次点目标格才整堆提交。
+func _begin_stack(ids_value: Variant) -> Dictionary:
+	if not ids_value is Array or (ids_value as Array).size() < 2:
+		return Result.failure("movement_stack", "整堆移动至少需要两枚单位")
+	var ids := []
+	for id: Variant in ids_value:
+		ids.append(str(id))
+	var units: Dictionary = _record.state.get("opening", {}).get("units", {})
+	var first: Dictionary = units.get(str(ids[0]), {})
+	if first.is_empty():
+		return Result.failure("movement_unit", "整堆移动的单位不在盘面")
+	var hex := str(first.get("hex", ""))
+	for id: String in ids:
+		var unit: Dictionary = units.get(id, {})
+		if unit.is_empty() or str(unit.get("hex", "")) != hex \
+				or str(unit.get("side", "")) != str(first.get("side", "")):
+			return Result.failure("movement_stack_mixed", "整堆移动的单位必须在同一格")
+	_selection = {"unitId": ids[0], "unitIds": ids, "stackUnitIds": ids, "hex": hex}
+	_shown = _render()
+	return Result.success(_shown)
+
+
+func _move_dnieper_stack(ids: Array, hex: String) -> Dictionary:
+	var movers := []
+	for id: String in ids:
+		movers.append({"id": id})
+	var outcome := _run([{"type": "move-campaign-ground", "movers": movers, "path": [hex]}])
+	if not outcome.ok:
+		return outcome
+	_selection = {"unitId": str(ids[0]), "unitIds": ids, "stackUnitIds": ids, "hex": hex}
 	_shown = _render()
 	return Result.success(_shown)
 

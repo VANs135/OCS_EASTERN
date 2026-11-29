@@ -53,10 +53,6 @@ static func run(ctx: Dictionary) -> void:
 	expect.call((record.state.groundMovement.moved as Array).has(UNIT), "移动记录本阶段已走")
 	var again := DnieperMovement.check(record.state, "soviet", UNIT, ["D59.29"], data)
 	expect.call(not again.ok and again.errorCode == "movement_spent", "同一阶段不能二次移动")
-	var stack_reject := DnieperMovement.apply(record.state, "soviet",
-		{"type": "move-campaign-ground", "movers": [{"id": UNIT}, {"id": TRACK}], "path": ["D59.30"]}, data)
-	expect.call(not stack_reject.ok and stack_reject.errorCode == "movement_stack_unsupported",
-		"堆叠行军未迁移时整笔拒绝")
 
 	var fuel := DnieperMovement.check(record.state, "soviet", TRACK, ["D55.26"], data)
 	expect.call(not fuel.ok and fuel.errorCode == "movement_fuel", "未加油的履带单位被拒")

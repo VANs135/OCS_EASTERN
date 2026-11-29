@@ -186,6 +186,10 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 			"actions": [{"type": "complete-campaign-reinforcement"}]}]
 	if phase == "movement":
 		var rows := _fuel_actions(state, data, str(cursor.get("phasing", "")), selection, revision)
+		if str(state.get("movementSegment", "")) == "movement":
+			var stack := _stack_action(state, str(cursor.get("phasing", "")), selection, revision)
+			if not stack.is_empty():
+				rows.append(stack)
 		if str(state.get("movementSegment", "")) == "breakout":
 			rows.append({"key": "action:%d:breakout-close" % revision, "label": "结束突破段（6.0）",
 				"actions": [{"type": "complete-campaign-breakout"}]})
@@ -194,6 +198,31 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 				"actions": [{"type": "complete-campaign-ground-movement"}]})
 		return rows
 	return []
+
+
+## 选中单位所在格还有同方可动单位时，给一个整堆移动开关；下一格点击整堆一起走。
+static func _stack_action(state: Dictionary, side: String, selection: Dictionary, revision: int) -> Dictionary:
+	var unit_id := str(selection.get("unitId", ""))
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	var selected: Dictionary = units.get(unit_id, {})
+	if selected.is_empty() or str(selected.get("side", "")) != side \
+			or selected.get("combat") != true or str(selected.get("kind", "")) not in ["land", "hq"]:
+		return {}
+	var hex := str(selected.get("hex", ""))
+	var progress: Variant = state.get("groundMovement")
+	var moved: Array = (progress as Dictionary).get("moved", []) if progress is Dictionary else []
+	var ids := []
+	for id: String in units:
+		var unit: Dictionary = units[id]
+		if str(unit.get("side", "")) != side or str(unit.get("hex", "")) != hex \
+				or unit.get("combat") != true or str(unit.get("kind", "")) not in ["land", "hq"] \
+				or moved.has(id) or float(unit.get("allowance", 0)) <= 0.0:
+			continue
+		ids.append(id)
+	if ids.size() < 2:
+		return {}
+	return {"key": "action:%d:stack-move" % revision, "label": "整堆移动（%d 枚）" % ids.size(),
+		"actions": [{"type": "select-campaign-stack", "unitIds": ids}]}
 
 
 ## 选中未加油的机械化单位时，列出本方所有可付油的具象堆与边缘源。

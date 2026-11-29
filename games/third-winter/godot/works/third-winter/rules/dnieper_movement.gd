@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## 剧本 01 突破段收口与普通地面移动：TTW 6.0 / 6.1。
-## 本切片只开放步行单位；机械化/轮式/履带单位必须先有燃油，燃油命令尚未迁移。
+## 支持单枚或同格堆叠一起行军；每枚各自付 MP，任一失败整次移动不改盘。
 ## 路线一次校验完再改盘，失败不留下半格移动。
 
 const Result := preload("res://scripts/core/result.gd")
@@ -21,24 +21,30 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 		return _complete_movement(state, actor)
 	if kind != TYPE_MOVE:
 		return Result.failure("campaign_action_unavailable", "这项移动操作尚未迁移")
-	var unit_id := str(action.get("unitId", ""))
-	var path := []
+	var unit_ids := []
 	var movers: Variant = action.get("movers")
-	if movers is Array and not (movers as Array).is_empty() and (movers as Array)[0] is Dictionary:
-		if (movers as Array).size() != 1:
-			return Result.failure("movement_stack_unsupported", "本版只接单枚移动，堆叠行军尚未迁移")
-		unit_id = str((movers as Array)[0].get("id", ""))
+	if movers is Array and not (movers as Array).is_empty():
+		for mover: Variant in movers:
+			if not mover is Dictionary or str((mover as Dictionary).get("id", "")) == "":
+				return Result.failure("movement_mover", "无法识别的移动单位")
+			unit_ids.append(str((mover as Dictionary).get("id", "")))
+	else:
+		unit_ids.append(str(action.get("unitId", "")))
+	if unit_ids.is_empty() or str(unit_ids[0]).is_empty():
+		return Result.failure("movement_unit", "请选择移动单位")
+	if _has_duplicate(unit_ids):
+		return Result.failure("movement_stack_duplicate", "同一枚单位不能重复出现在堆叠里")
 	var raw_path: Variant = action.get("path")
 	if not raw_path is Array:
 		return Result.failure("movement_path", "请选择移动路线")
+	var path := []
 	for hex: Variant in raw_path:
 		path.append(str(hex))
-	var checked := check(state, actor, unit_id, path, data)
+	var checked := check_stack(state, actor, unit_ids, path, data)
 	if not checked.ok:
 		return Result.failure(str(checked.errorCode), str(checked.message))
 	var next: Dictionary = state.duplicate(true)
 	var to := str(checked.to)
-	next.opening.units[unit_id].hex = to
 	var controls: Dictionary = next.opening.get("hexControl", {})
 	for hex: String in path:
 		if controls.has(hex) and not checked.enemyCombat.has(hex):
@@ -47,11 +53,35 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	var progress_value: Variant = next.get("groundMovement")
 	var progress: Dictionary = progress_value if progress_value is Dictionary else {"moved": [], "zocLocks": []}
 	var moved: Array = (progress.get("moved", []) as Array).duplicate()
-	if not moved.has(unit_id):
-		moved.append(unit_id)
+	for unit_id: String in unit_ids:
+		next.opening.units[unit_id].hex = to
+		if not moved.has(unit_id):
+			moved.append(unit_id)
 	progress["moved"] = moved
 	next["groundMovement"] = progress
 	return Result.success(next)
+
+
+## 同格堆叠校验：每枚都走同一路线，各付各的 MP；任何一枚不合格整次拒绝。
+static func check_stack(state: Dictionary, actor: String, unit_ids: Array, path: Array, data: Dictionary) -> Dictionary:
+	var first_hex := ""
+	var enemy_combat := {}
+	var to := ""
+	for unit_id: String in unit_ids:
+		var unit: Dictionary = state.get("opening", {}).get("units", {}).get(unit_id, {})
+		var hex := str(unit.get("hex", ""))
+		if first_hex == "":
+			first_hex = hex
+		elif hex != first_hex:
+			return _refuse("movement_stack_mixed", "整堆移动的单位必须在同一格")
+		var checked := check(state, actor, unit_id, path, data)
+		if not checked.ok:
+			return checked
+		enemy_combat = checked.enemyCombat
+		to = str(checked.to)
+	if first_hex == "":
+		return _refuse("movement_unit", "请选择移动单位")
+	return {"ok": true, "to": to, "enemyCombat": enemy_combat}
 
 
 ## 纯校验：视图的“移动到 X”与规则落地共用。
@@ -160,3 +190,12 @@ static func _complete_movement(state: Dictionary, actor: String) -> Dictionary:
 
 static func _refuse(code: String, message: String) -> Dictionary:
 	return {"ok": false, "errorCode": code, "message": message}
+
+
+static func _has_duplicate(ids: Array) -> bool:
+	var seen := {}
+	for id: String in ids:
+		if seen.has(id):
+			return true
+		seen[id] = true
+	return false

@@ -312,3 +312,15 @@ node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain
 
 六参数 Godot 无头回归 **4454/4454**（较上一切片 +23），全仓 `npm run check` 通过，第三冬 TS **689/689**。堆叠/战略模式/浮桥/进格应答、编队/HQ 批量油、炮击与战斗仍未接。
 
+## 2026-11-29 剧本 01 同格堆叠行军
+
+同格多枚单位现在可以一次走同一路线：
+
+- `dnieper_movement.gd` 的 `move-campaign-ground` 接受 `movers` 多枚，新增 `check_stack`：先验同格，再逐枚复用单枚 `check`，每枚各付 MP；任一未加油、超 MP 或不同格，整次移动拒绝且不改盘。
+- 成功后所有成员落到目的格，`groundMovement.moved` 同时记入全部成员；进格控制只改一次。
+- `dnieper_view.gd` 在选中单位所在格有至少两枚可动同方地面单位时给“整堆移动（N 枚）”开关；`local_session.gd` 的 `_begin_stack` 只改选择态，下一次点目标格才整堆提交。
+- `tests/cases/dnieper_stack_cases.gd`：真实 `campaign-setup:336/337` 从 `B15.14` 整堆走到 `B16.14`，覆盖未加油整堆拒绝、一枚未加油整堆拒绝且不改盘、重复成员、不同格拒绝、侧栏整堆开关和真实会话点格整堆走子。
+
+六参数 Godot 无头回归 **4478/4478**（较上一切片 +24），全仓 `npm run check` 通过，第三冬 TS **689/689**。战略模式、浮桥/进格应答、编队/HQ 批量油、炮击与战斗仍未接。
+
+
