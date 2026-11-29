@@ -256,3 +256,13 @@ node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain
 - `tests/cases/dnieper_rail_conversion_cases.gd`：真实 `Sov 4.Ukr Rail Repair`（`campaign-setup:5`）与同格普通苏军 `campaign-setup:4` 的资格对照；拒绝原因矩阵；`D54.5` 从 `D55.5` 进入时同时改 `D53.5|D54.5` 与 `D54.5|D55.5`；轴心反向改回标准轨；无铁路格/坏连接/重复换轨拒绝。
 
 六参数 Godot 无头回归 **4195/4195**（较上一切片 +22），全仓 `npm run check` 通过，第三冬 TS **689/689**。换轨目前只是规则层，尚未接移动命令、回合计数与端头标记刷新。
+
+## 2026-11-29 剧本 01 铁路运力与路线检查
+
+换轨之后，把 13.3a/e/f 的运力与路线合法性做成纯规则：
+
+- 新增 `works/third-winter/rules/rail_transport.gd`。`transport_equivalent()` 按 4.7a-c 算 RE 当量（步行 MA 1–6 折半，SP/运输点按点数）；`capacity_factor()` 把破路区 ×2 与全程复线 ×0.5 相乘；`capacity_cost()` 汇总整笔货载。`inspect_route()` 复刻 `inspectRailRoute`，逐格按“铁路边→敌战斗格→控制阻断→敌 ZOC”顺序拒绝，并同时返回 `entirePathMultiTrack` 与 `hasTrainbustingZone`。
+- 新增 `works/third-winter/rules/dnieper_rail_transport.gd`。`capacity()` 硬编码 TTW_Soviet_OOA：轴心全程 10，苏军第 1–5 回合 7、6–23 回合 7.5、24–57 回合 8、58–63 回合 8.5，越界返回 -1。`route_board()` 用 `DnieperRail.edge` 的当前 ledger 轨距与复线标记生成路线板，四个阻断集合由调用方给。
+- `tests/cases/dnieper_rail_transport_cases.gd`：运力逐档、RE 当量与复线/破路倍率；真实宽轨 `D55.5→…→D55.9` 全程单线可通；标准轨 `D54.5→D53.5` 轴心可通、苏军拒；`D55.5→D54.5` 双向错轨；无铁路边、单格路线、敌 ZOC/战斗格/控制阻断、破路区只记倍率；`A10.26→A10.25→A11.25` 全程复线。
+
+六参数 Godot 无头回归 **4231/4231**（较上一切片 +36），全仓 `npm run check` 通过，第三冬 TS **689/689**。铁路运输只完成运力表与路线检查；登车/卸货、货载占用、城内出城限制与 2.3b/c HQ 特例仍未迁移。
