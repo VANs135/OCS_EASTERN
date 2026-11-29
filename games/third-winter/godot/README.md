@@ -163,11 +163,11 @@ godot --headless --path games/third-winter/godot --script res://tests/runner.gd 
 node --experimental-strip-types games/third-winter/scripts/godot-logistics.mjs 'D:/war game/OCS各作数据库/OCS第三个冬天'
 ```
 
-`tests/cases/logistics_cases.gd` 自动加载 `dist/godot/08-logistics.json`，检查同指纹、逐步盘面/货载/MP/库存/RNG/阶段义务、拒绝原子性、同 ID 重试、过期修订和真实菜单提交。当前完整 Godot 无头回归 **3950/3950**，全仓 `npm run check` 通过，第三冬 TS **689/689**。
+`tests/cases/logistics_cases.gd` 自动加载 `dist/godot/08-logistics.json`，检查同指纹、逐步盘面/货载/MP/库存/RNG/阶段义务、拒绝原子性、同 ID 重试、过期修订和真实菜单提交。当前完整 Godot 无头回归 **3960/3960**，全仓 `npm run check` 通过，第三冬 TS **689/689**。
 
 本轮发现实库与旧缓存指纹不同，已按当前资料重生成整套 08 对照，未改外部数据库。后续若数据指纹改变，应重生成初设与全部对应 oracle，保留指纹门禁。
 
-尚未迁移：空运/空投、反坦克损失筛选、正式存档续档、延补队成形/翻回及其 08 数据。01/09 原生入口、独立导出、Linux 实机及 Android 仍按架构计划后续验收。此批验证在 Windows Godot 4.7.2 无头环境完成。
+尚未迁移：地面单位空运/空投、反坦克损失筛选、正式存档续档、延补队成形/翻回及其 08 数据。01/09 原生入口、独立导出、Linux 实机及 Android 仍按架构计划后续验收。此批验证在 Windows Godot 4.7.2 无头环境完成。
 
 ## 2026-11-28：战斗重掷窗口
 
@@ -183,7 +183,7 @@ node --experimental-strip-types games/third-winter/scripts/godot-logistics.mjs '
 
 新增 `scripts/rules/series/hex_grid.gd`（格号规范化与轴向距离）、`scripts/rules/series/air.gd`（空战结果表与 Flak 损失候选）、`works/third-winter/rules/air_bases.gd`（基地归属、航程、巡逻、苏军分区）、`air_barrage.gd`（空袭目标校验与强度）、`air_operations.gd`（宣告与应答状态机）。`ScorpionMatch` 直通空军命令，三支炮击统一在 `Barrage.apply` 之后交还 `AirOperations.finish_air_barrage`；`barrage.gd` 公开表列入口并为空中炮击的 shortRange 加列位移。
 
-侧栏新增扫荡/轰炸/机场炮击/破路/贴地射击/转场宣告行，以及拦截与放弃、弃机、选攻/选守、Flak 损失、返航基地、机场超容停放行。数据包 `08-opening-data.json` 的 aircraft 定义补 `air:{normal,reduced}`（由 TS `aircraftProfile` 导出）；对照夹具 `08-air.json` 覆盖 6 接受/8 拒绝并带侧栏探针，生成命令：
+侧栏新增扫荡/轰炸/机场炮击/破路/贴地射击/转场/空运补给宣告行，以及拦截与放弃、弃机、选攻/选守、Flak 损失、返航基地、机场超容停放、空运留场行。数据包 `08-opening-data.json` 的 aircraft 定义补 `air:{normal,reduced}`（由 TS `aircraftProfile` 导出）；对照夹具 `08-air.json` 覆盖 8 接受/8 拒绝并带侧栏探针，生成命令：
 
 ```powershell
 node --experimental-strip-types games/third-winter/scripts/godot-air.mjs 'D:/war game/OCS各作数据库/OCS第三个冬天'
@@ -191,4 +191,6 @@ node --experimental-strip-types games/third-winter/scripts/godot-air.mjs 'D:/war
 
 空军 Flak、空战与设施表骰已接入 `Reroll.apply`：`08-reroll.json` 新增 `air-flak` 与 `air-combat` 场景：前者先暂停在 `flak` 站点，确认持有方保留后继续走机场设施骰与返航；后者覆盖空战两骰与损失单骰。空军菜单对照提交使用无 `rerollHolder` 的直通状态，重掷路径由独立夹具覆盖。
 
-当前六参数 Godot 无头回归 **3950/3950**，全仓 `npm run check` 通过，第三冬 TS **689/689**。未迁移：空运/空投、反坦克损失筛选；详见[空军任务切片](../docs/2026-11-29-08原生空军任务.md)。
+空运补给由 `air_transport.gd` 按 `scorpion-airlift.ts` 的补给分支结算：装载扣减 `supplySource` 库存并校验三档运力模式航程，卸载按目标机场 `2 × max(1, level)` 容量、留场运输机与同阶段已用容量结算，补给落地带 `unloaded` 戳。`08-air.json` 的 `airliftSupply` 用 Li.2 从 `s18.07` 运 1T 至 `s18.11`，菜单从选中格真实提交并逐步比对。地面单位空运、空投与反坦克筛选仍返回显式拒绝码。
+
+当前六参数 Godot 无头回归 **3960/3960**，全仓 `npm run check` 通过，第三冬 TS **689/689**。未迁移：地面单位空运、空投、反坦克损失筛选；详见[空军任务切片](../docs/2026-11-29-08原生空军任务.md)。
