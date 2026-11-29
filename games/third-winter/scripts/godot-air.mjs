@@ -16,7 +16,7 @@ import { createRngState } from '@ocs-eastern/series/rng'
 // 对照夹具：第三冬 08 空军任务（src/match/scorpion-air-operations.ts）。
 // 覆盖：战斗机扫荡的完整空战轮转、对地空中炮击、机场炮击、破路、空运补给与地面单位空运、
 // 地面/补给空投、盒外转场与机场超容选择，以及阶段/天气/机群/航程/分区/贴地射击/目标类型的拒绝路径。
-// 不含：反坦克损失筛选（本切片未接入，夹具亦不取）。
+// 不含：反坦克损失筛选（08 实库无 tankBuster 面，由 air_cases 的合成探针覆盖）。
 const dist = fileURLToPath(new URL('../../../dist/', import.meta.url))
 const [root, output = join(dist, 'godot', '08-air.json'), tables = dist] = process.argv.slice(2)
 if (!root) throw new Error('请提供第三冬资料库目录，可另传输出路径和图表目录')

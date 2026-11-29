@@ -42,6 +42,7 @@ static func run(ctx: Dictionary) -> void:
 		else:
 			_check_accepted(ctx, state, data, actions, actors, case.get("steps", []), case_id)
 	_check_menus(ctx, fixture, data)
+	_check_tank_buster_flak(ctx, fixture, data)
 
 
 ## 侧栏探针：宣告行、待拦截行、机场超容行都要能从菜单直接点出来，
@@ -311,6 +312,72 @@ static func _check_menus(ctx: Dictionary, fixture: Dictionary, data: Dictionary)
 		if train_submit.ok:
 			_compare_slice(ctx, train_submit.value.record.state, train_case.steps[0].after,
 				"08 空军菜单 破路提交")
+
+
+static func _check_tank_buster_flak(ctx: Dictionary, fixture: Dictionary, data: Dictionary) -> void:
+	var expect: Callable = ctx.expect
+	var source_case: Dictionary = _case_of(fixture.get("cases", []), "airdropGround")
+	if source_case.is_empty():
+		expect.call(false, "08 空军反坦克 Flak 探针缺少 airdropGround 状态")
+		return
+	var state: Dictionary = source_case.get("state", {}).duplicate(true)
+	var target := "s18.09"
+	var tb_def := "test:aircraft:hs129"
+	var bomber_def := "test:aircraft:bomber"
+	data.view.catalog.definitions[tb_def] = {
+		"air": {"normal": {"range": 99, "airCombat": 3, "bombing": 2, "airArmy": null,
+			"fighter": false, "tankBuster": true, "transport": 0, "hipShoot": false},
+			"reduced": {"range": 99, "airCombat": 3, "bombing": 2, "airArmy": null,
+				"fighter": false, "tankBuster": true, "transport": 0, "hipShoot": false}}
+	}
+	data.view.catalog.definitions[bomber_def] = {
+		"air": {"normal": {"range": 99, "airCombat": 3, "bombing": 6, "airArmy": null,
+			"fighter": false, "tankBuster": false, "transport": 0, "hipShoot": false},
+			"reduced": {"range": 99, "airCombat": 3, "bombing": 6, "airArmy": null,
+				"fighter": false, "tankBuster": false, "transport": 0, "hipShoot": false}}
+	}
+	for piece: Dictionary in (state.get("pieces", []) as Array):
+		if str(piece.get("kind", "")) != "aircraft":
+			continue
+		piece["location"] = {"kind": "off-map-air"}
+		piece["active"] = false
+	state.pieces.append({"id": "test:tankbuster", "side": "axis", "kind": "aircraft",
+		"definition": tb_def, "location": {"kind": "hex", "hex": target}, "reduced": false, "active": true})
+	state.pieces.append({"id": "test:bomber", "side": "axis", "kind": "aircraft",
+		"definition": bomber_def, "location": {"kind": "hex", "hex": target}, "reduced": false, "active": true})
+	state.airBases.append({"hex": target, "side": "axis", "level": 6})
+	var target_id := "setup:land:id:2102:1"
+	state.units[target_id]["hex"] = target
+	state.units[target_id]["side"] = "soviet"
+	state.units[target_id]["combat"] = true
+	state.units["test:tank-spotter"] = {"kind": "land", "side": "axis", "hex": "s18.08",
+		"combat": true, "definition": "land:id:2102", "steps": 2}
+	state.cursor = {"turn": 1, "first": "axis", "phasing": "axis", "phase": "combat", "retention": "axis"}
+	state.airMission = null
+	state.barrage = null
+	state.barrageHistory = []
+	var mission := {
+		"kind": "barrage", "side": "axis", "target": {"kind": "hex", "hex": target},
+		"flights": [{"id": "test:tankbuster", "origin": {"kind": "hex", "hex": "s13.11"}},
+			{"id": "test:bomber", "origin": {"kind": "hex", "hex": "s13.11"}}],
+		"strike": {"targetKind": "units", "hipShoot": false, "tankBuster": true, "hedgehog": false,
+			"air": {"hipShoot": false, "shortRange": false, "tankBuster": true}},
+		"patrol": false, "returning": [], "rounds": []
+	}
+	var result: Dictionary = AirOperations._resolve_air_mission(state, mission, data)
+	expect.call(result.ok, "08 空军反坦克 Flak 探针可结算 · " + str(result.get("errorMessage", "")))
+	if not result.ok:
+		return
+	var next: Dictionary = result.value
+	var tankbuster: Dictionary = {}
+	var bomber: Dictionary = {}
+	for piece: Dictionary in (next.get("pieces", []) as Array):
+		if str(piece.get("id", "")) == "test:tankbuster":
+			tankbuster = piece
+		elif str(piece.get("id", "")) == "test:bomber":
+			bomber = piece
+	expect.call(tankbuster.get("reduced") == true, "08 空军反坦克 Flak 只损失 tank-buster")
+	expect.call(bomber.get("reduced") != true, "08 空军反坦克 Flak 不损失普通轰炸机")
 
 
 static func _replay(case: Dictionary, data: Dictionary, steps: int) -> Dictionary:

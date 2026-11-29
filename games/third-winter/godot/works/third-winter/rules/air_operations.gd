@@ -3,7 +3,7 @@ extends RefCounted
 ## 08 空军任务状态机（src/match/scorpion-air-operations.ts，OCS v4.3 §14.2f 七步）。
 ## 本切片覆盖：宣告机型（fighter-sweep / barrage / trainbusting / hip-shoot / base-transfer / transport / air-drop）、
 ## 飞向目标、拦截应答、空战（弃机 / 选攻方 / 选守方 / 空战掷骰）、Flak、对地轰炸、空运补给与地面单位卸载、
-## 空投、转场与返航、机场超容选择。**不含**反坦克损失筛选。
+## 空投、转场与返航、机场超容选择。Flak 损失栈按 TTW 2.2f(D) 支持反坦克筛选。
 ## 回合顺序：空战 → 拦截 → Flak → 任务结算 → 返航；每一步都把 `step` 写回 `airMission`，
 ## 由会话层按 `step.actor` 决定由谁应答。
 
@@ -538,7 +538,11 @@ static func _resolve_air_mission(state: Dictionary, mission: Dictionary, data: D
 	var strike_plan: Variant = pending.get("strike")
 	var tank_buster: bool = strike_plan is Dictionary and strike_plan.get("tankBuster") == true
 	if tank_buster:
-		return Result.failure("air_flak_unsupported", "反坦克 Flak 筛选尚未接入本切片")
+		# TTW 2.2f(D): the mission loss table only samples surviving tank-buster aircraft.
+		stack = []
+		for piece: Dictionary in planes:
+			if AirBases.profile_of(data, piece).get("tankBuster") == true:
+				stack.append(piece)
 	if stack.is_empty():
 		return _return_survivors(rolled, pending)
 	if stack.size() == 1:
