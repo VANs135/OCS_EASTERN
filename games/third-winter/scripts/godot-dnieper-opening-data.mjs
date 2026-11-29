@@ -13,6 +13,7 @@ import { loadThirdWinterV2Units } from '../src/import/unit-v2.ts'
 import { campaignMapInPlayArea, ttwCampaignPlayArea } from '../src/ttw/campaign/play-area.ts'
 import { dnieperInitialRailGauge } from '../src/match/dnieper-initial-gauge.ts'
 import { prepareDnieperBoard } from '../src/match/dnieper-opening.ts'
+import { dnieperGroundMovementBoard } from '../src/match/dnieper-ground-movement.ts'
 
 // 剧本 01 是覆盖全部专规的验收底座：774 条初设、A-D 四图 8680 格、63 回合。
 // 本导出器只产出原生引擎需要的最小只读切片（初设算子 + 地图图 + 印刷目录），
@@ -237,6 +238,22 @@ for (const [side, list] of Object.entries(board.edgeSupplySources ?? {})) {
   }
 }
 
+// 开局补给 trace 对照：逐枚地面单位是否可追溯；原生 DnieperSupply 必须给出同一布尔。
+const movement = dnieperGroundMovementBoard(playable, terrain, catalog.definitions, undefined, undefined, undefined,
+  () => board.edgeSupplySources, board.initialRailheadMarkers ?? [])
+const traceState = { ...board, turn: 1, weather: { ground: 'dry', flight: 'normal' }, weatherHistory: { ice: false } }
+const supply = { axis: {}, soviet: {} }
+for (const side of ['axis', 'soviet']) {
+  const trace = movement.traceSupply?.(traceState, side)
+  if (!trace) throw new Error(`剧本 01 ${side} 开局补给 trace 不可用`)
+  for (const [id, counter] of Object.entries(board.counters)) {
+    if (counter.side !== side || counter.location?.kind !== 'map' || counter.kind === 'aircraft') continue
+    const friendly = trace.ground.friendly.get(id)
+    if (!friendly) throw new Error(`剧本 01 ${side} 单位缺少地面 profile：${id}`)
+    supply[side][id] = trace.network.hasTrace(counter.location.hex, friendly.profile.drawMobility)
+  }
+}
+
 // 地图合版：A–D 四张扫描图拼成一张，格心直接取资料库判读出的 center_px。
 // 命中判定与算子缩放都以实测格距为准，08 的 92.886 只作计数器基准比例。
 const MAP_IMAGE = '4-Map-Composite-Final.png'
@@ -275,7 +292,7 @@ const fingerprint = createHash('sha256')
 const manifest = { version: 1, workId: 'third-winter', scenarioId: SCENARIO, rulesVersion: '4.3',
   fingerprint,
   hexIds, opening, deployment,
-  view: { catalog: { definitions, markers }, mapGraph, supplySources, model, hexLayout,
+  view: { catalog: { definitions, markers }, mapGraph, supplySources, supply, model, hexLayout,
     firstTurn: { number: 1, date: '1943-09-26', ground: 'dry', flight: 'normal', vp: 0 },
     scenario: { title: setupRaw.meta?.title ?? '', turns: setupRaw.meta?.turns ?? 0,
       maps: setupRaw.meta?.maps ?? '', first: setupRaw.meta?.first_player ?? '' } } }

@@ -236,3 +236,13 @@ node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain
 - `tests/cases/dnieper_rail_cases.gd`：校验 1831 条铁路边（1478 单线/353 复线、1545 标准轨/286 宽轨）、每条铁路边都有轨距且轨距表不夹非铁路边；逐条比对 15 个端头的邻轨；验证宽轨/标准轨/轮渡/无铁路边的 trace 判定与 08 回归；再用单边换轨 ledger 验证端头会从 `B43.20` 移到 `B44.19`。
 
 六参数 Godot 无头回归 **4156/4156**（较上一切片 +39），全仓 `npm run check` 通过，第三冬 TS **689/689**。下一段才是铁路工兵 13.3f-B 整格换轨、铁路运输与 01 补给 trace facts；当前只完成只读轨距/端头判定，未接会话命令。
+
+## 2026-11-29 剧本 01 开局补给 trace
+
+铁路之后，把 01 开局补给态势接到原生 `SupplyTrace`，逐枚对照 TS：
+
+- 新增 `works/third-winter/rules/dnieper_supply.gd`。`facts()` 生成 01 的`边缘补给源 + 初设控制 + HQ 投送/Kessel + 敌战斗格 + 未抵消敌 ZOC`；`detrainable_hexes()` 只取 Minor/Major City 与书明 Railhead（`D55.5`/`D55.9` 这类 Village 上的 Railhead 仍可卸载，普通 Village 不算）；`network()` 把 01 的逐边取费、轨距判定、Kherson 铁路轮渡和可卸载格一起注入 `SupplyTrace`。
+- `terrain_cost.gd` 新增 `campaign_trace_step_cost`：只接受 dry/freeze/mud，伏尔加格边返回 null，其余复用 01 的“只结算目的格”普通取费；`SupplyTrace.network` 增加可选的 `trace_cost`、`rail_can_trace`、`rail_neighbors`、`detrainable` 四个钩子，08 不传时保持原行为。
+- `godot-dnieper-opening-data.mjs` 的 `view` 增补 `supply` oracle：从 `dnieperGroundMovementBoard.traceSupply` 逐枚计算 824 个 boolean。原生 `dnieper_supply_cases.gd` 全量比对，轴心 **323/334** 在补给、苏军 **238/490** 在补给，0 差异；同时校验 59/21 个边缘源、158/52 个初设控制格、27/27 个可投送 HQ、62 个可卸载格与轴心 Kessel 源。
+
+六参数 Godot 无头回归 **4173/4173**（较上一切片 +17），全仓 `npm run check` 通过，第三冬 TS **689/689**。当前只覆盖开局快照：补给阶段掷骰、移动后的 transient 补给重算、铁路换轨/运输与侧栏补给徽标仍未接。

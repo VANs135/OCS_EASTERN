@@ -131,6 +131,20 @@ static func campaign_ordinary_step_cost(graph: Dictionary, from: String, to: Str
 	return ordinary_terrain_cost(cell, "none" if river == null else str(river), routes, mobility, weather)
 
 
+## 01 补给 trace 的逐边取费：src/match/dnieper-ground-movement.ts 的 dnieperTraceCost。
+## 与普通移动同表，但 trace 只接受 dry/freeze/mud，且伏尔加格边由专规另行处理。
+static func campaign_trace_step_cost(graph: Dictionary, from: String, to: String, mobility: String,
+		weather: String) -> Variant:
+	if weather != "dry" and weather != "freeze" and weather != "mud":
+		return null
+	var edge: Variant = _edge(graph, from, to)
+	if edge == null:
+		return null
+	if str(edge.get("river", "")) == "volga":
+		return null
+	return campaign_ordinary_step_cost(graph, from, to, mobility, weather)
+
+
 ## Freeze weather lets a hexside keep whichever of the normal or frozen costs is lower.
 static func trace_step_cost(graph: Dictionary, from: String, to: String, mobility: String, weather: String) -> Variant:
 	var normal: Variant = step_cost(graph, from, to, mobility, "dry")

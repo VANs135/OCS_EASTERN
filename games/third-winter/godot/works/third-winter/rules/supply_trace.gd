@@ -17,7 +17,9 @@ static func detrainable(graph: Dictionary, position: Dictionary, hex: String) ->
 	return printed_unloading_site(graph, hex) or position.get("detrainableFacilities", []).has(hex)
 
 
-static func network(graph: Dictionary, position: Dictionary, side: String, weather: String) -> RefCounted:
+static func network(graph: Dictionary, position: Dictionary, side: String, weather: String,
+		trace_cost := Callable(), rail_override := Callable(), rail_neighbors := Callable(),
+		detrainable_override := Callable()) -> RefCounted:
 	var neighbors := func(hex: String) -> Array: return graph.get("neighbors", {}).get(hex, [])
 	var headquarters := []
 	for hq: Dictionary in position.get("headquarters", []):
@@ -25,16 +27,27 @@ static func network(graph: Dictionary, position: Dictionary, side: String, weath
 		# TTW §2.3 — only the Axis side treats a Kessel HQ as a self-contained source.
 		copy["selfContained"] = hq.get("kessel") == true and side == "axis"
 		headquarters.append(copy)
+	var can_trace := func(from: String, to: String) -> bool:
+		if rail_override.is_valid():
+			return rail_override.call(from, to)
+		return rail_can_trace(graph, from, to, side)
+	var cost := func(from: String, to: String, mobility: String) -> Variant:
+		if trace_cost.is_valid():
+			return trace_cost.call(from, to, mobility)
+		return TerrainCost.trace_step_cost(graph, from, to, mobility, weather)
 	var board := {
 		"hasHex": func(hex: String) -> bool: return graph.get("terrains", {}).has(hex),
 		"neighbors": neighbors,
 		"incomingNeighbors": neighbors,
-		"detrainable": func(hex: String) -> bool: return detrainable(graph, position, hex),
-		"railCanTrace": func(from: String, to: String) -> bool:
-			return rail_can_trace(graph, from, to, side),
-		"traceCost": func(from: String, to: String, mobility: String) -> Variant:
-			return TerrainCost.trace_step_cost(graph, from, to, mobility, weather),
+		"detrainable": func(hex: String) -> bool:
+			if detrainable_override.is_valid():
+				return detrainable_override.call(hex)
+			return detrainable(graph, position, hex),
+		"railCanTrace": can_trace,
+		"traceCost": cost,
 	}
+	if rail_neighbors.is_valid():
+		board["railNeighbors"] = rail_neighbors
 	var state := {
 		"sources": position.get("sources", []),
 		"controlled": position.get("controlled", []),
