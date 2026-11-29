@@ -246,3 +246,13 @@ node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain
 - `godot-dnieper-opening-data.mjs` 的 `view` 增补 `supply` oracle：从 `dnieperGroundMovementBoard.traceSupply` 逐枚计算 824 个 boolean。原生 `dnieper_supply_cases.gd` 全量比对，轴心 **323/334** 在补给、苏军 **238/490** 在补给，0 差异；同时校验 59/21 个边缘源、158/52 个初设控制格、27/27 个可投送 HQ、62 个可卸载格与轴心 Kessel 源。
 
 六参数 Godot 无头回归 **4173/4173**（较上一切片 +17），全仓 `npm run check` 通过，第三冬 TS **689/689**。当前只覆盖开局快照：补给阶段掷骰、移动后的 transient 补给重算、铁路换轨/运输与侧栏补给徽标仍未接。
+
+## 2026-11-29 剧本 01 铁路工兵整格换轨
+
+补给 trace 之后，把 13.3f-B 的换轨判定做成纯规则：
+
+- 新增 `works/third-winter/rules/dnieper_rail_conversion.gd`。`refusal()` 按 TS `railConversionRefusal` 顺序检查原始敌 ZOC、战斗面（DG 例外）、`converted + 1 > min(4, 当前 MA)` 与“新换轨当回合不可接力”；`is_repair_unit()` 只认算子 `abilities` 里的 `rail_repair`。
+- `plan()` 在进入铁路格时改该格**全部**相邻铁路边，而不是调用方选定的子集；选定连接必须真实存在，否则 `rail-edge-not-convertible`；同格已全为本方轨距时同样拒绝，防止刷计数。返回新 `ledger`、`changed` 与目标 `gauge`，不改输入状态。
+- `tests/cases/dnieper_rail_conversion_cases.gd`：真实 `Sov 4.Ukr Rail Repair`（`campaign-setup:5`）与同格普通苏军 `campaign-setup:4` 的资格对照；拒绝原因矩阵；`D54.5` 从 `D55.5` 进入时同时改 `D53.5|D54.5` 与 `D54.5|D55.5`；轴心反向改回标准轨；无铁路格/坏连接/重复换轨拒绝。
+
+六参数 Godot 无头回归 **4195/4195**（较上一切片 +22），全仓 `npm run check` 通过，第三冬 TS **689/689**。换轨目前只是规则层，尚未接移动命令、回合计数与端头标记刷新。
