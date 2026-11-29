@@ -30,6 +30,8 @@
 
 - [x] 2026-11-29 08 空军地图徽标：`scorpion_view.map_stacks` 按 `scorpion-map-counters.ts` 给任务中飞机标“飞”、待返航标“返”，非激活仍标“停”，并把执行任务/待返航的机计数器压到同格单位之上；`air_cases.gd` 从 `barragePatrol` 的起飞与炮击后状态分别验证“飞”“返”和叠层首位。Godot 六参数 **4069/4069**，全仓检查通过，第三冬 TS **689/689**。
 
+- [x] 2026-11-29 08 油料地图徽标：`scorpion_view._ground_badges` 按 `scorpion-map-counters.ts` 给批量油覆盖的算子画 `misc_fueled`/`misc_fueled-Sv.png`，给单枚已加油算子标“油”；同时把无 `definition` 的合成单位改成容错读取，避免地图投影因测试态缺字段中断。`fuel_menu_cases.gd` 用真实 `setup:land:id:2703:1` 验证两种徽标。Godot 六参数 **4073/4073**，全仓检查通过，第三冬 TS **689/689**。
+
 - [x] 2026-11-29 08 工事地图标记：`scorpion_view.map_stacks` 按 `scorpion-map-counters.ts` 遍历 `state.hedgehogs`，用 `Hedgehog 1–4` 印刷面画 `hedgehog:<hex>` 标记，标签保留归属与等级；`08-opening-data` 补四张工事面，`move_menu_cases.gd` 验证 `s15.14` 的轴心 2 级工事可见且带贴图。Godot 六参数 **4071/4071**，全仓检查通过，第三冬 TS **689/689**。
 
 - [x] 2026-11-29 08 空军掷骰重掷窗口：`Reroll.apply`（`reroll.gd`）把 `launch-air-mission`、`respond-interception`、`choose-air-aborts`、`choose-air-combat-unit` 纳入 `OFFER_ACTIONS`，Flak、空战与机场/破路设施表骰统一走 `resolve-reroll`；新增 `08-reroll.json` 的 `air-flak` 与 `air-combat` 场景，验证首窗站点 `flak`/`air-combat`、持有方归属、保留后继续设施骰或损失骰与返航，比较扩展 `pieces / airMission / airHistory / trainbusting / airfieldCapacityChoice`。Godot 六参数 **3950/3950**，全仓检查通过，第三冬 TS **689/689**。

@@ -31,9 +31,18 @@ static func run(ctx: Dictionary) -> void:
 			"行的载荷指向坦克与暂停运输队")
 		expect.call(str(rows[0].get("label", "")).contains("暂驻运输队"), "行文案点明暂驻运输队")
 	var fueled := _state()
+	fueled.units.tank = (bundle.opening.units["setup:land:id:2703:1"] as Dictionary).duplicate(true)
 	fueled.units.tank.fueled = true
 	var fed_menu: Array = ScorpionView.menu_entries(fueled, "soviet", {"unitId": "tank"}, bundle)
 	expect.call(not _has_fuel_row(fed_menu), "已加油的算子不再出行")
+	var fed_counter: Dictionary = _map_counter(fueled, bundle, "tank")
+	expect.call(_badge_texts(fed_counter).has("油"), "单枚加油后地图标“油” · %s" % str(_badge_texts(fed_counter)))
+	var bulk_state := _state()
+	bulk_state.units.tank = (bundle.opening.units["setup:land:id:2703:1"] as Dictionary).duplicate(true)
+	bulk_state["formationFuel"] = [{"recipients": ["tank"]}]
+	var bulk_counter: Dictionary = _map_counter(bulk_state, bundle, "tank")
+	expect.call(_badge_labels(bulk_counter).has("已获燃料，有效至己方清理阶段"),
+		"批量油覆盖的算子地图标批量油 · %s" % str(_badge_labels(bulk_counter)))
 	var shifted := _state()
 	shifted.groundActivity.transport.unitId = "truck-other"
 	var shifted_menu: Array = ScorpionView.menu_entries(shifted, "soviet", {"unitId": "tank"}, bundle)
@@ -195,6 +204,29 @@ static func _state() -> Dictionary:
 		"moved": [],
 		"dumps": {"soviet:hex:s1.14": {"side": "soviet", "location": "on-map", "tokens": 6}},
 	}
+
+
+static func _badge_texts(counter: Dictionary) -> Array:
+	var texts: Array = []
+	for badge: Dictionary in counter.get("badges", []):
+		texts.append(str(badge.get("text", "")))
+	return texts
+
+
+static func _badge_labels(counter: Dictionary) -> Array:
+	var labels: Array = []
+	for badge: Dictionary in counter.get("badges", []):
+		labels.append(str(badge.get("label", "")))
+	return labels
+
+
+static func _map_counter(state: Dictionary, bundle: Dictionary, id: String) -> Dictionary:
+	for stack: Dictionary in ScorpionView.map_stacks(state, bundle):
+		for page: Array in stack.get("pages", []):
+			for counter: Dictionary in page:
+				if str(counter.get("id", "")) == id:
+					return counter
+	return {}
 
 
 static func _read_json(relative: String) -> Dictionary:

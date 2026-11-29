@@ -781,14 +781,16 @@ static func map_stacks(state: Dictionary, data: Dictionary) -> Array:
 	var marked_reserves: Dictionary = {}
 	for id: String in opening.units:
 		var unit: Dictionary = opening.units[id]
-		var definition := _definition(data, unit.definition)
+		var definition := _definition(data, str(unit.get("definition", "")))
 		var asset: Variant = definition.get("faces", {}).get("combat")
 		var label: String = definition.get("name", id)
-		var show_reserve: bool = unit.get("reserve") != null and not marked_reserves.has("%s:%s" % [unit.side, unit.hex])
+		var show_reserve: bool = unit.get("reserve") != null \
+			and not marked_reserves.has("%s:%s" % [unit.side, unit.hex])
 		if show_reserve:
 			marked_reserves["%s:%s" % [unit.side, unit.hex]] = true
 		var counter := {"id": id, "hex": unit.hex, "asset": asset, "label": label,
-			"badges": _ground_badges(unit, data, show_reserve)}
+			"badges": _ground_badges(unit, data, show_reserve,
+				state.kind == "playing" and Fuel.has_bulk_fuel(state, id))}
 		push.call(counter)
 	var mission: Variant = state.get("airMission")
 	var flight_hex := ""
@@ -1148,7 +1150,8 @@ static func breakdown_stock(units: Dictionary, pieces: Array, data: Dictionary) 
 	return rows
 
 
-static func _ground_badges(unit: Dictionary, data: Dictionary, show_reserve: bool) -> Array:
+static func _ground_badges(unit: Dictionary, data: Dictionary, show_reserve: bool,
+		bulk_fuel: bool = false) -> Array:
 	var badges: Array = []
 	if unit.get("disorganized"):
 		badges.append(_badge(data, "DG (Disorganized)", "混乱", "DG"))
@@ -1168,6 +1171,12 @@ static func _ground_badges(unit: Dictionary, data: Dictionary, show_reserve: boo
 	if int(unit.get("stepsLost", 0)) > 0:
 		var steps: int = int(unit.stepsLost)
 		badges.append(_badge(data, "Step Loss %d" % steps, "已损失 %d 步" % steps, str(steps)))
+	# OCS 12.5c — 批量油覆盖到己方清理阶段；单枚油只标记本阶段。
+	if bulk_fuel:
+		var fuel_asset := "misc_fueled-Sv.png" if str(unit.get("side", "")) == "soviet" else "misc_fueled.png"
+		badges.append({"label": "已获燃料，有效至己方清理阶段", "asset": fuel_asset})
+	elif unit.get("fueled") == true:
+		badges.append({"label": "本阶段已加油", "text": "油"})
 	if unit.has("transportCargoTokens") or unit.get("organicTruck"):
 		var tokens: int = int(unit.get("transportCargoTokens", 4 if unit.get("organicTruck") == "full" else 0))
 		var label: String = "装载 %dT" % tokens if tokens else "空载"
