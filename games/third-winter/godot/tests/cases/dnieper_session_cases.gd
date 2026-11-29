@@ -29,9 +29,9 @@ static func run(ctx: Dictionary) -> void:
 		return
 	var session: RefCounted = opened.value
 	var view: Dictionary = session.view()
-	expect.call(str(view.get("phaseId", "")) == "opening", "01 会话停在初设盘面")
-	expect.call((view.get("roster", []) as Array).is_empty(), "01 初设盘面不提供可操作算子")
-	expect.call((view.get("actions", []) as Array).is_empty(), "01 初设盘面不提供操作")
+	expect.call(str(view.get("phaseId", "")) == "pre-turn/weather", "01 会话进入首回合天气步骤")
+	expect.call((view.get("roster", []) as Array).is_empty(), "01 预回合不提供可操作算子")
+	expect.call((view.get("actions", []) as Array).size() == 1, "01 预回合提供天气判定入口")
 	_check_stacks(ctx, data, view)
 	_check_click(ctx, data, session)
 	_check_refusal(ctx, session)
@@ -156,6 +156,6 @@ static func _check_refusal(ctx: Dictionary, session: RefCounted) -> void:
 	var revision := int(session.revision())
 	var rejected: Dictionary = session.dispatch({"kind": "command", "seat": "soviet",
 		"action": {"type": "ground-move", "unitId": "setup:land:id:2070:1", "path": []}})
-	expect.call(not rejected.ok and str(rejected.get("errorCode", "")) == "dnieper_rules_pending",
+	expect.call(not rejected.ok and str(rejected.get("errorCode", "")) == "campaign_action_unavailable",
 		"01 未迁移的回合命令被明确拒绝")
 	expect.call(session.revision() == revision, "01 拒绝不推进修订")

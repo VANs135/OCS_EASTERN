@@ -266,3 +266,15 @@ node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain
 - `tests/cases/dnieper_rail_transport_cases.gd`：运力逐档、RE 当量与复线/破路倍率；真实宽轨 `D55.5→…→D55.9` 全程单线可通；标准轨 `D54.5→D53.5` 轴心可通、苏军拒；`D55.5→D54.5` 双向错轨；无铁路边、单格路线、敌 ZOC/战斗格/控制阻断、破路区只记倍率；`A10.26→A10.25→A11.25` 全程复线。
 
 六参数 Godot 无头回归 **4231/4231**（较上一切片 +36），全仓 `npm run check` 通过，第三冬 TS **689/689**。铁路运输只完成运力表与路线检查；登车/卸货、货载占用、城内出城限制与 2.3b/c HQ 特例仍未迁移。
+
+## 2026-11-29 剧本 01 首回合预回合（天气 / 事件）
+
+在只读盘面上接出第一组真实回合命令：
+
+- 新增 `works/third-winter/rules/campaign_weather.gd`，逐行对照 TTW 1.4b/1.8：九段地面天气表、按地面状态三分的飞行表、连续 freeze/thaw/april-mud 计数、冰面与融雪时机。`resolve()` 接受掷骰回调，剧本首回合的 `dry/normal` 走 prescribed 分支，不消耗骰。
+- 新增 `works/third-winter/rules/dnieper_campaign.gd`。`create_record()` 把 01 初设包升为带 `turn/when/cursor/rng/weather/weatherHistory/preTurnRolls` 的战役记录，首光标为 `{phase:"pre-turn",segment:"weather"}`；`submit()` 走 `CommandLog` 的修订与回执。`determine-campaign-weather` 用初设 `dry/normal` 推进到 `random-event`；`roll-campaign-event` 按 1.9 掷分类骰，6 无事件并进入 `aircraft-refit`，其余再掷两位代码骰并保留 `{table,code}` 待结算。
+- 掷骰记录对齐 TS `preTurnDice`：连续同 check 合并成一条 `preTurnRolls`，保留 `before/after` 与 faces/total；weather 不写记录，事件分类与代码分别成条。
+- `dnieper_view.gd` 把 `phaseId` 改为 `pre-turn/weather`、`pre-turn/random-event`、`aircraft-refit`，标题带回合/日期；侧栏只在天气与无事件时给“确定天气”“掷随机事件”两个按钮，按钮内联动作直接进 `LocalSession._run`。`local_session.gd` 的 01 分支改走 `DnieperCampaign.submit`，不再一律返回 `dnieper_rules_pending`。`opening.gd` 把 seed 透传给战役记录。
+- `dnieper_campaign_cases.gd`：prescribed 天气不掷骰；10/15、11/15、融雪、四月第三次泥泞、融雪时机；seed 2 分类骰 6 无事件、光标到苏军 `aircraft-refit`、只耗一骰；seed 3 抽 rare-43、三骰与合并记录；过期修订、预回合关闭、事件重复掷的拒绝。`dnieper_session_cases.gd` 的旧“只读初设”断言改成预回合入口。
+
+六参数 Godot 无头回归 **4265/4265**（较上一切片 +34），全仓 `npm run check` 通过，第三冬 TS **689/689**。事件效果、飞机整备、增援开局/日程、补给掷骰/放置、补员/重建、突破与移动仍未迁移；抽到事件时只停在待结算。

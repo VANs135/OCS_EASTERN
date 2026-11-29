@@ -1,8 +1,8 @@
 extends RefCounted
 
-## 剧本 01「第聂伯河战役」的初设盘面投影：只画印刷初设，不提供操作。
+## 剧本 01「第聂伯河战役」的原生盘面投影：初设盘面 + 首回合预回合的天气/事件入口。
 ## 战役图用 A–D 合版扫描图与资料库实测格心，与 S08 的印刷网格分开。
-## 规则迁移前，这一层只证明初设盘面能在原生地图上完整落位。
+## 飞机整备及之后的增援/补给/移动仍未迁移，因此那些阶段只投影、不给操作。
 
 const ScorpionView := preload("res://scripts/view/scorpion_view.gd")
 const CampaignLayout := preload("res://scripts/view/campaign_layout.gd")
@@ -25,14 +25,52 @@ static func project(record: Dictionary, selection: Dictionary, data: Dictionary,
 			marked["hex"] = str(selected)
 			frame.selectedHex = marked
 	var scenario: Dictionary = data.view.get("scenario", {})
+	var cursor: Dictionary = state.get("cursor", {})
+	var turn := int(state.get("turn", 1))
+	var date := str(state.get("when", {}).get("date", ""))
+	var label := _phase_label(cursor)
 	return {
 		"protocolVersion": 1, "revision": int(record.revision), "actor": viewer,
-		"headline": "%s · 初设盘面" % str(scenario.get("title", "第聂伯河战役")),
-		"phase": "初设", "phaseId": "opening",
+		"headline": "%s · 第 %d 回合 · %s · %s" % [str(scenario.get("title", "第聂伯河战役")), turn, date, label],
+		"phase": label, "phaseId": _phase_id(cursor),
 		"roster": [], "stack": [], "stacking": [], "unitId": null, "unitIds": [], "hex": null, "route": [],
-		"actions": [], "menu": [], "ended": false,
+		"actions": _actions(record, cursor), "menu": [], "ended": false,
 		"transportStock": [], "breakdownStock": [], "frame": frame,
 	}
+
+
+static func _phase_id(cursor: Dictionary) -> String:
+	var phase := str(cursor.get("phase", ""))
+	if phase == "pre-turn":
+		return "%s/%s" % [phase, str(cursor.get("segment", ""))]
+	return phase
+
+
+static func _phase_label(cursor: Dictionary) -> String:
+	var phase := str(cursor.get("phase", "opening"))
+	if phase == "pre-turn":
+		if str(cursor.get("segment", "")) == "weather":
+			return "预回合 · 天气"
+		if cursor.has("event"):
+			return "预回合 · 事件待结算"
+		return "预回合 · 随机事件"
+	if phase == "aircraft-refit":
+		return "飞机整备"
+	if phase == "ended":
+		return "对局结束"
+	return phase
+
+
+static func _actions(record: Dictionary, cursor: Dictionary) -> Array:
+	var revision := int(record.get("revision", 0))
+	var phase := str(cursor.get("phase", ""))
+	if phase == "pre-turn" and str(cursor.get("segment", "")) == "weather":
+		return [{"key": "action:%d:weather" % revision, "label": "确定天气（1.4b）",
+			"actions": [{"type": "determine-campaign-weather"}]}]
+	if phase == "pre-turn" and str(cursor.get("segment", "")) == "random-event" and not cursor.has("event"):
+		return [{"key": "action:%d:event" % revision, "label": "掷随机事件（1.9）",
+			"actions": [{"type": "roll-campaign-event"}]}]
+	return []
 
 
 ## 点击命中：战役图只按实测格心，S08 的印刷网格公式不适用。

@@ -1,0 +1,152 @@
+extends RefCounted
+
+## 剧本 01 战役回合的原生状态机起点：首回合预回合的天气与随机事件。
+## 对照 src/match/campaign-pre-turn.ts、src/ttw/campaign/random-events.ts 与 campaign-weather.ts。
+## 本切片只推进到 1.9 事件抽取；飞机整备及之后的增援/补给/移动仍未迁移。
+
+const CommandLog := preload("res://scripts/core/command_log.gd")
+const Result := preload("res://scripts/core/result.gd")
+const Rng := preload("res://scripts/core/rng.gd")
+const CampaignWeather := preload("res://works/third-winter/rules/campaign_weather.gd")
+
+const DNEPER := "01-dnepr-battles"
+const SEAT := "soviet"
+const DATE := "1943-09-26"
+
+
+static func create_record(facts: Dictionary, seed: float) -> Dictionary:
+	var opening := {
+		"seat": SEAT,
+		"rng": {},
+		"units": facts.units,
+		"pieces": facts.pieces,
+		"lossChoices": facts.get("lossChoices", []),
+		"drawnAlerts": [],
+		"availableAlerts": [],
+		"dumps": facts.dumps,
+		"airBases": facts.get("airBases", []),
+		"hedgehogs": facts.get("hedgehogs", []),
+		"fortresses": facts.get("fortresses", []),
+		"rvgkMarkers": facts.get("rvgkMarkers", []),
+		"railheads": facts.get("railheads", []),
+		"hexControl": facts.get("hexControl", {}),
+		"weather": facts.get("weather", {"ground": "dry", "flight": "normal"}),
+		"first": facts.get("first", SEAT),
+	}
+	var state := {
+		"kind": "campaign",
+		"turn": 1,
+		"when": {"date": DATE, "scenarioId": DNEPER},
+		"opening": opening,
+		"cursor": {"phase": "pre-turn", "segment": "weather"},
+		"rng": Rng.create_rng_state(seed),
+		"weather": null,
+		"weatherHistory": CampaignWeather.initial_history(),
+		"preTurnRolls": [],
+		"ferries": [],
+		"supplyDumps": {"axis": {}, "soviet": {}},
+	}
+	return Result.success(CommandLog.create_record(state))
+
+
+static func submit(record: Dictionary, seat: String, command: Dictionary) -> Dictionary:
+	return CommandLog.accept_command(record, seat, command,
+		func(state: Dictionary, actor: String, action: Dictionary) -> Dictionary:
+			return apply(state, actor, action))
+
+
+## 只接预回合的两个命令；其它 01 回合命令一律拒绝且不改状态。
+static func apply(state: Dictionary, _actor: String, action: Dictionary) -> Dictionary:
+	var kind := str(action.get("type", ""))
+	var cursor: Dictionary = state.get("cursor", {})
+	if str(cursor.get("phase", "")) != "pre-turn":
+		return Result.failure("campaign_preturn_closed", "预回合已经结束")
+	match kind:
+		"determine-campaign-weather":
+			return _weather(state)
+		"roll-campaign-event":
+			return _event(state)
+		_:
+			return Result.failure("campaign_action_unavailable", "这项战役操作尚未迁移")
+
+
+static func _weather(state: Dictionary) -> Dictionary:
+	var cursor: Dictionary = state.cursor
+	if str(cursor.get("segment", "")) != "weather":
+		return Result.failure("campaign_weather_not_due", "当前不是天气判定步骤")
+	var date_parts: PackedStringArray = str(state.when.date).split("-")
+	var date := {"month": int(date_parts[1]), "day": int(date_parts[2])}
+	var opening: Dictionary = state.get("opening", {})
+	var prescribed: Dictionary = opening.get("weather", {})
+	var resolved := CampaignWeather.resolve(date, state.get("weatherHistory", {}),
+		func(_check: String) -> int: return 1, prescribed, "")
+	if not resolved.get("ok", false):
+		return Result.failure(str(resolved.get("reason", "weather-unavailable")), "天气判定失败")
+	var next: Dictionary = state.duplicate(true)
+	next.weather = resolved.weather
+	next.weatherHistory = resolved.state
+	if resolved.removeFerries:
+		next.ferries = []
+	next.cursor = {"phase": "ended", "reason": "april-mud"} if resolved.endGame \
+		else {"phase": "pre-turn", "segment": "random-event"}
+	return Result.success(next)
+
+
+static func _event(state: Dictionary) -> Dictionary:
+	var cursor: Dictionary = state.cursor
+	if str(cursor.get("segment", "")) != "random-event" or cursor.has("event"):
+		return Result.failure("campaign_event_not_due", "当前不是随机事件判定步骤")
+	var next: Dictionary = state.duplicate(true)
+	var rng: Dictionary = next.rng
+	var rolls: Array = next.preTurnRolls
+	var category := _roll_check(rng, rolls, int(next.turn), "event-category")
+	if not category.ok:
+		return category
+	rng = category.value.rng
+
+	if int(category.value.value) == 6:
+		next.rng = rng
+		next.preTurnRolls = rolls
+		var first := str(next.opening.get("first", SEAT))
+		next.cursor = {"first": first, "phasing": first, "phase": "aircraft-refit"}
+		return Result.success(next)
+
+	var first_code := _roll_check(rng, rolls, int(next.turn), "event-code")
+	if not first_code.ok:
+		return first_code
+	rng = first_code.value.rng
+	var second_code := _roll_check(rng, rolls, int(next.turn), "event-code")
+	if not second_code.ok:
+		return second_code
+	rng = second_code.value.rng
+	next.rng = rng
+	next.preTurnRolls = rolls
+	next.cursor = {
+		"phase": "pre-turn", "segment": "random-event",
+		"event": {"table": "rare" if int(category.value.value) == 5 else "common",
+			"code": 10 * int(first_code.value.value) + int(second_code.value.value)},
+	}
+	return Result.success(next)
+
+
+## 连续同 check 的掷骰合并成一条 preTurnRolls，格式对齐 TS preTurnDice。
+static func _roll_check(rng: Dictionary, rolls: Array, turn: int, check: String) -> Dictionary:
+	var before := int(rng.drawCount)
+	var draw := Rng.roll_die(rng)
+	if not draw.ok:
+		return draw
+	var next_rng: Dictionary = draw.value.rng
+	var face := int(draw.value.value)
+	if not rolls.is_empty() and str(rolls.back().check) == check:
+		var previous: Dictionary = rolls.back()
+		previous.dice.faces.append(face)
+		previous.dice.count += 1
+		previous.dice.total += face
+		previous.after = int(next_rng.drawCount)
+	else:
+		rolls.append({
+			"turn": turn, "phase": "pre-turn", "segment": "random-event",
+			"check": check, "before": before, "after": int(next_rng.drawCount),
+			"dice": {"faces": [face], "count": 1, "total": face},
+		})
+	return Result.success({"rng": next_rng, "value": face})

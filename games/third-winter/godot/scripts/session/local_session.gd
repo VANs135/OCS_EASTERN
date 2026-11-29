@@ -11,6 +11,7 @@ const ScorpionMatch := preload("res://works/third-winter/scenarios/08-korsun-poc
 const ScorpionOpening := preload("res://works/third-winter/scenarios/08-korsun-pocket/opening.gd")
 const DnieperView := preload("res://scripts/view/dnieper_view.gd")
 const DnieperOpening := preload("res://works/third-winter/scenarios/01-dnepr-battles/opening.gd")
+const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaign.gd")
 const Result := preload("res://scripts/core/result.gd")
 const NativeStore := preload("res://scripts/session/native_store.gd")
 
@@ -30,7 +31,7 @@ var _command_count: int = 0
 static func open(data: Dictionary, seed: float) -> Dictionary:
 	var opening: Dictionary
 	if _is_dnieper(data):
-		opening = DnieperOpening.create_record(data.opening)
+		opening = DnieperOpening.create_record(data.opening, seed)
 	else:
 		opening = ScorpionOpening.create_record(data.opening, seed)
 	if not opening.ok:
@@ -240,12 +241,17 @@ func _available(actions: Array) -> bool:
 ## seat_override 仅用于集成用例把待决窗口的应答方（守方/被炮击方）显式送入规则层；
 ## 缺省仍按视图席位 _actor() 解析。规则层自身的席位门禁不变。
 func _run(actions: Array, seat_override: String = "") -> Dictionary:
-	if _is_dnieper_session():
-		return Result.failure("dnieper_rules_pending", "剧本 01 的回合规则尚未迁移，本版只投影初设盘面")
 	var next := _record.duplicate(true)
 	for action: Dictionary in actions:
 		_command_count += 1
 		var seat := _actor() if seat_override == "" else seat_override
+		if _is_dnieper_session():
+			var dnieper := DnieperCampaign.submit(next, seat,
+				{"id": "native:%d" % _command_count, "expectedRevision": next.revision, "action": action})
+			if not dnieper.ok:
+				return dnieper
+			next = dnieper.value.record
+			continue
 		var outcome := ScorpionMatch.submit(next, seat,
 			{"id": "native:%d" % _command_count, "expectedRevision": next.revision, "action": action}, _data)
 		if not outcome.ok:
