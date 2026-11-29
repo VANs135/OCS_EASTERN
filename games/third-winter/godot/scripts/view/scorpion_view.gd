@@ -737,12 +737,15 @@ static func map_stacks(state: Dictionary, data: Dictionary) -> Array:
 	var opening := _source(state)
 	var stacks: Dictionary = {}
 	var order: Array = []
-	var push := func(counter: Dictionary) -> void:
+	var push := func(counter: Dictionary, priority: bool = false) -> void:
 		var hex: String = counter.hex
 		if not stacks.has(hex):
 			stacks[hex] = []
 			order.append(hex)
-		stacks[hex].append(counter)
+		if priority:
+			stacks[hex].push_front(counter)
+		else:
+			stacks[hex].append(counter)
 	# OCS 14.8b — Trainbusting markers are map counters, drawn before the units in the hex.
 	if state.kind == "playing":
 		for marker: Variant in state.get("trainbusting", []):
@@ -771,16 +774,41 @@ static func map_stacks(state: Dictionary, data: Dictionary) -> Array:
 		var counter := {"id": id, "hex": unit.hex, "asset": asset, "label": label,
 			"badges": _ground_badges(unit, data, show_reserve)}
 		push.call(counter)
+	var mission: Variant = state.get("airMission")
+	var flight_hex := ""
+	var flying: Dictionary = {}
+	var returning: Dictionary = {}
+	if mission is Dictionary:
+		var step: Dictionary = (mission as Dictionary).get("step", {})
+		if str(step.get("kind", "")) != "return":
+			var target: Variant = (mission as Dictionary).get("target", {})
+			if target is Dictionary and str((target as Dictionary).get("kind", "")) == "hex":
+				flight_hex = str((target as Dictionary).get("hex", ""))
+		for flight: Variant in (mission as Dictionary).get("flights", []):
+			if flight is Dictionary:
+				flying[str((flight as Dictionary).get("id", ""))] = true
+		var interceptor: Variant = (mission as Dictionary).get("interceptor")
+		if interceptor is Dictionary:
+			flying[str((interceptor as Dictionary).get("id", ""))] = true
+		for id: Variant in (mission as Dictionary).get("returning", []):
+			returning[str(id)] = true
 	for piece: Dictionary in opening.pieces:
 		if piece.kind != "aircraft" or piece.location.kind != "hex":
 			continue
 		var definition := _definition(data, piece.definition)
 		var face: Variant = definition.get("faces", {}).get("move" if piece.get("reduced") else "combat")
 		var badges: Array = []
-		if piece.get("active") == false:
+		var is_returning: bool = returning.has(str(piece.id))
+		var is_flying: bool = not flight_hex.is_empty() and str(piece.location.hex) == flight_hex \
+			and flying.has(str(piece.id))
+		if is_returning:
+			badges.append({"text": "返", "label": "待返航"})
+		elif piece.get("active") == false:
 			badges.append({"text": "停", "label": "非激活"})
+		elif is_flying:
+			badges.append({"text": "飞", "label": "执行空军任务"})
 		push.call({"id": piece.id, "hex": piece.location.hex, "asset": face,
-			"label": definition.get("name", piece.id), "badges": badges})
+			"label": definition.get("name", piece.id), "badges": badges}, is_flying or is_returning)
 	for airbase: Dictionary in opening.get("airBases", data.deployment.get("airBases", [])):
 		var marker := _marker_asset(data, "Airbase Strength %d" % airbase.level)
 		if marker.is_empty():

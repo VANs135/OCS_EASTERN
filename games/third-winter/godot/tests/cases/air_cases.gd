@@ -49,6 +49,63 @@ static func run(ctx: Dictionary) -> void:
 	_check_tank_buster_terrain_rules(ctx, fixture, data, "s18.09")
 	_check_tank_buster_launch_general_rules(ctx, fixture, data, "s18.09")
 	_check_airlift_cargo_options(ctx, fixture, data)
+	_check_map_badges(ctx, fixture, data)
+
+
+## OCS 14.4 — 在任务中的飞机要在地图上标“飞”，待返航标“返”，且优先压在同格单位之上。
+static func _check_map_badges(ctx: Dictionary, fixture: Dictionary, data: Dictionary) -> void:
+	var expect: Callable = ctx.expect
+	var source_case: Dictionary = _case_of(fixture.get("cases", []), "barragePatrol")
+	var map_data := _opening_data(ctx, data)
+	var aircraft_id := "air-setup:aircraft:id:2557:1"
+	var target := "s13.05"
+	var flying: Dictionary = _replay(source_case, data, 1)
+	var flying_counter := _map_counter(flying, map_data, aircraft_id)
+	expect.call(_badge_texts(flying_counter) == ["飞"], "08 空军地图 任务中飞机标“飞” · %s" % str(_badge_texts(flying_counter)))
+	if not flying.is_empty():
+		var crowded: Dictionary = flying.duplicate(true)
+		crowded.units["setup:land:id:2073:1"].hex = target
+		var stack: Dictionary = _map_stack(crowded, map_data, target)
+		var pages: Array = stack.get("pages", [])
+		var leading := ""
+		if not pages.is_empty() and not (pages[0] as Array).is_empty():
+			leading = str(((pages[0] as Array)[0] as Dictionary).get("id", ""))
+		expect.call(leading == aircraft_id, "08 空军地图 任务飞机压在同格单位之上 · %s" % leading)
+	var returning: Dictionary = _replay(source_case, data, 3)
+	var returning_counter := _map_counter(returning, map_data, aircraft_id)
+	expect.call(_badge_texts(returning_counter) == ["返"], "08 空军地图 待返航飞机标“返” · %s" % str(_badge_texts(returning_counter)))
+
+
+static func _opening_data(ctx: Dictionary, fallback: Dictionary = {}) -> Dictionary:
+	var args: Array = ctx.get("args", [])
+	if not args.is_empty():
+		var read: Dictionary = JsonFile.read(str(args[0]))
+		if read.get("ok", false):
+			return read.value.document
+	return fallback
+
+
+static func _map_stack(state: Dictionary, data: Dictionary, hex: String) -> Dictionary:
+	for stack: Dictionary in ScorpionView.map_stacks(state, data):
+		if str(stack.get("hex", "")) == hex:
+			return stack
+	return {}
+
+
+static func _map_counter(state: Dictionary, data: Dictionary, id: String) -> Dictionary:
+	for stack: Dictionary in ScorpionView.map_stacks(state, data):
+		for page: Array in stack.get("pages", []):
+			for counter: Dictionary in page:
+				if str(counter.get("id", "")) == id:
+					return counter
+	return {}
+
+
+static func _badge_texts(counter: Dictionary) -> Array:
+	var texts: Array = []
+	for badge: Dictionary in counter.get("badges", []):
+		texts.append(str(badge.get("text", "")))
+	return texts
 
 
 ## 侧栏探针：宣告行、待拦截行、机场超容行都要能从菜单直接点出来，
