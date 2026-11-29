@@ -88,6 +88,8 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 		if kind == "fuel-campaign-unit":
 			return DnieperFuel.apply(state, actor, action, data)
 		return DnieperMovement.apply(state, actor, action, data)
+	if str(cursor.get("phase", "")) == "supply":
+		return Result.failure("campaign_supply_unavailable", "01 的补给阶段规则尚未接通")
 	if str(cursor.get("phase", "")) != "pre-turn":
 		return Result.failure("campaign_preturn_closed", "预回合已经结束")
 	match kind:

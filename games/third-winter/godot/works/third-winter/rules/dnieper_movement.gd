@@ -12,6 +12,7 @@ const TYPE_MOVE := "move-campaign-ground"
 const TYPE_MODE := "set-campaign-mode"
 const TYPE_END_BREAKOUT := "complete-campaign-breakout"
 const TYPE_END_MOVEMENT := "complete-campaign-ground-movement"
+const TYPE_END_PHASE := "complete-campaign-movement-phase"
 const MODES := ["combat", "move", "strat"]
 
 
@@ -21,6 +22,8 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 		return _complete_breakout(state, actor)
 	if kind == TYPE_END_MOVEMENT:
 		return _complete_movement(state, actor)
+	if kind == TYPE_END_PHASE:
+		return _complete_phase(state, actor)
 	if kind == TYPE_MODE:
 		return _set_mode(state, actor, action, data)
 	if kind != TYPE_MOVE:
@@ -299,9 +302,30 @@ static func _complete_movement(state: Dictionary, actor: String) -> Dictionary:
 	return Result.success(next)
 
 
+## TS campaign-match：移动阶段只能在 barrage 子段结束（炮击义务先清），
+## 结束后按 playerPhases 推进到补给阶段；01 未迁移炮击，barrage 无待办。
+static func _complete_phase(state: Dictionary, actor: String) -> Dictionary:
+	var cursor: Dictionary = state.get("cursor", {})
+	if str(cursor.get("phase", "")) != "movement" or str(cursor.get("phasing", "")) != actor:
+		return Result.failure("movement_wrong_side", "只有当前行动方可以结束移动阶段")
+	if str(state.get("movementSegment", "")) != "barrage":
+		return Result.failure("movement_barrage_open", "先结束普通移动段再关闭移动阶段")
+	var next: Dictionary = state.duplicate(true)
+	next.erase("movementSegment")
+	next.erase("khersonFerryPhase")
+	next.erase("supplyPhase")
+	next.erase("breakdownAbsorb")
+	# resetCampaignCombatLedgers：炮击/攻击账本随阶段关闭。
+	next.erase("combatTargets")
+	next.erase("combatAttackers")
+	next.erase("overrunMarch")
+	next.erase("volgaAdvance")
+	next.cursor = {"first": str(cursor.get("first", actor)), "phasing": actor, "phase": "supply"}
+	return Result.success(next)
+
+
 static func _refuse(code: String, message: String) -> Dictionary:
 	return {"ok": false, "errorCode": code, "message": message}
-
 
 static func _has_duplicate(ids: Array) -> bool:
 	var seen := {}

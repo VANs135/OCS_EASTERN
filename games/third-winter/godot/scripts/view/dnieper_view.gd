@@ -200,6 +200,9 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 		elif str(state.get("movementSegment", "")) == "movement":
 			rows.append({"key": "action:%d:movement-close" % revision, "label": "结束移动段（6.0）",
 				"actions": [{"type": "complete-campaign-ground-movement"}]})
+		elif str(state.get("movementSegment", "")) == "barrage":
+			rows.append({"key": "action:%d:phase-close" % revision, "label": "结束移动阶段（进入补给）",
+				"actions": [{"type": "complete-campaign-movement-phase"}]})
 		return rows
 	return []
 
