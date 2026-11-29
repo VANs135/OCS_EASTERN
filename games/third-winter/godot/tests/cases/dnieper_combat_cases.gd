@@ -32,6 +32,15 @@ static func run(ctx: Dictionary) -> void:
 	var barrage := _find_barrage(record.state, data)
 	expect.call(not barrage.is_empty(), "开局盘面存在可付费用的炮击组合")
 	if not barrage.is_empty():
+		record.state.opening.units[str(barrage.unitId)]["reserve"] = true
+		var reserve_fire := _submit(record, data, "soviet", {"type": "declare-campaign-barrage",
+			"target": str(barrage.target), "batteries": [{"unitId": str(barrage.unitId), "re": 1}],
+			"supply": {"kind": "direct", "source": {"kind": "dump", "hex": str(barrage.dump)},
+				"payments": [{"source": {"kind": "dump", "hex": str(barrage.dump)},
+					"tokens": int(barrage.cost)}]}})
+		expect.call(not reserve_fire.ok and reserve_fire.errorCode == "barrage_reserve",
+			"预备炮兵不能炮击（5.7）")
+		record.state.opening.units[str(barrage.unitId)].erase("reserve")
 		var declared := _submit(record, data, "soviet", {"type": "declare-campaign-barrage",
 			"target": str(barrage.target), "batteries": [{"unitId": str(barrage.unitId), "re": 1}],
 			"supply": {"kind": "direct", "source": {"kind": "dump", "hex": str(barrage.dump)},
@@ -73,6 +82,12 @@ static func run(ctx: Dictionary) -> void:
 	var encounter := _find_combat(record.state, data)
 	expect.call(not encounter.is_empty(), "开局盘面存在相邻可攻击组合")
 	if not encounter.is_empty():
+		record.state.opening.units[str(encounter.attackers[0])]["reserve"] = true
+		var reserve_denied := _submit(record, data, "soviet", {"type": "declare-campaign-combat",
+			"target": str(encounter.target), "attackers": encounter.attackers})
+		expect.call(not reserve_denied.ok and reserve_denied.errorCode == "combat_reserve",
+			"预备单位不能攻击（5.7）")
+		record.state.opening.units[str(encounter.attackers[0])].erase("reserve")
 		var declared := _submit(record, data, "soviet", {"type": "declare-campaign-combat",
 			"target": str(encounter.target), "attackers": encounter.attackers})
 		expect.call(declared.ok, declared.get("errorMessage", "地面战斗可宣告"))
@@ -87,6 +102,20 @@ static func run(ctx: Dictionary) -> void:
 				+ int(record.state.combat.roll.attacker.option),
 				_total_steps(record.state, record.state.combat.attackers))
 			var allocation := _attacker_allocation(record.state, required)
+			if required > 0:
+				var leader := str(record.state.combat.get("attackerLeader", ""))
+				var wrong_allocation := []
+				for id: String in record.state.combat.attackers:
+					if id == leader:
+						continue
+					if DnieperCombatLosses.remaining(record.state.opening.units[id]) >= required:
+						wrong_allocation = [{"unitId": id, "steps": required}]
+						break
+				if not wrong_allocation.is_empty():
+					var leader_denied := _submit(record, data, "soviet",
+						{"type": "resolve-campaign-combat", "allocation": wrong_allocation})
+					expect.call(not leader_denied.ok and leader_denied.errorCode == "combat_loss_leader",
+						"9.11c：AR 单位必须先吃第一步")
 			var resolved := _submit(record, data, "soviet", {"type": "resolve-campaign-combat",
 				"allocation": allocation})
 			expect.call(resolved.ok, resolved.get("errorMessage", "战斗结果可结算"))
@@ -242,11 +271,15 @@ static func _attacker_allocation(state: Dictionary, required: int) -> Array:
 	var remaining := {}
 	for id: String in combat.attackers:
 		remaining[id] = DnieperCombatLosses.remaining(state.opening.units[id])
+	var order: Array = combat.attackers.duplicate()
+	if combat.get("attackerLeader", "") != "" and order.has(combat.attackerLeader):
+		order.erase(combat.attackerLeader)
+		order.push_front(combat.attackerLeader)
 	var allocation := []
 	var left := required
 	while left > 0:
 		var placed := false
-		for id: String in combat.attackers:
+		for id: String in order:
 			var take := int(remaining.get(id, 0))
 			if take <= 0:
 				continue

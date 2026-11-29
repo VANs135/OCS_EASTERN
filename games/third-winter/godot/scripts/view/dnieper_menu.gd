@@ -182,15 +182,32 @@ static func _auto_allocation(combat: Dictionary, state: Dictionary) -> Dictionar
 	var required := mini(int(roll.get("attacker", {}).get("loss", 0)) \
 		+ int(roll.get("attacker", {}).get("option", 0)), available)
 	var remaining := required
-	var allocation := []
+	var left := {}
 	for id: String in combat.get("attackers", []):
-		if remaining <= 0:
+		left[id] = Losses.remaining(units.get(id, {}))
+	var order: Array = combat.get("attackers", []).duplicate()
+	var leader := str(combat.get("attackerLeader", ""))
+	if leader != "" and order.has(leader):
+		order.erase(leader)
+		order.push_front(leader)
+	var allocation := {}
+	while remaining > 0:
+		var placed := false
+		for id: String in order:
+			if remaining <= 0:
+				break
+			if int(left.get(id, 0)) <= 0:
+				continue
+			allocation[id] = int(allocation.get(id, 0)) + 1
+			left[id] = int(left[id]) - 1
+			remaining -= 1
+			placed = true
+		if not placed:
 			break
-		var steps := mini(remaining, Losses.remaining(units.get(id, {})))
-		if steps > 0:
-			allocation.append({"unitId": id, "steps": steps})
-			remaining -= steps
-	return {"ok": remaining == 0, "value": allocation}
+	var rows := []
+	for id: String in allocation:
+		rows.append({"unitId": id, "steps": int(allocation[id])})
+	return {"ok": remaining == 0, "value": rows}
 
 
 static func _batteries(state: Dictionary, selection: Dictionary, data: Dictionary,

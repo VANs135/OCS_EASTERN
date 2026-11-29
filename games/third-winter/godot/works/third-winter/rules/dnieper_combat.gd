@@ -227,6 +227,9 @@ static func _declare_barrage(state: Dictionary, actor: String, action: Dictionar
 		var unit: Dictionary = units.get(unit_id, {})
 		if unit.is_empty() or str(unit.get("side", "")) != actor or unit.get("combat") != true:
 			return Result.failure("barrage_battery", "火炮必须是本方地面单位：%s" % unit_id)
+		# OCS 5.7：预备单位未释放前不能炮击。
+		if unit.has("reserve"):
+			return Result.failure("barrage_reserve", "预备单位不能炮击：%s" % unit_id)
 		var face := _face_stats(unit, definitions)
 		var raw_strength: Variant = face.get("barrage")
 		if not (raw_strength is int or raw_strength is float):
@@ -436,6 +439,9 @@ static func _declare_combat(state: Dictionary, actor: String, action: Dictionary
 		var unit: Dictionary = units.get(unit_id, {})
 		if unit.is_empty() or str(unit.get("side", "")) != actor or unit.get("attackCapable") != true:
 			return Result.failure("combat_attacker", "攻方单位资格不符：%s" % unit_id)
+		# OCS 5.7：预备单位未释放前不能攻击。
+		if unit.has("reserve"):
+			return Result.failure("combat_reserve", "预备单位不能攻击：%s" % unit_id)
 		if (state.get("combatAttackers", []) as Array).has(unit_id):
 			return Result.failure("combat_attacker", "该单位本阶段已经参战：%s" % unit_id)
 		var hex := str(unit.get("hex", ""))
@@ -462,7 +468,11 @@ static func _declare_combat(state: Dictionary, actor: String, action: Dictionary
 	var defend := 0.0
 	for id: String in defenders:
 		var unit: Dictionary = units[id]
-		defend += CombatTerrain.combat_strength(_facts(unit, definitions, false, terrain, frozen, true))
+		var strength := CombatTerrain.combat_strength(_facts(unit, definitions, false, terrain, frozen, true))
+		# OCS 5.7：预备单位受攻击时以半战斗强度防御。
+		if unit.has("reserve"):
+			strength *= 0.5
+		defend += strength
 	var attacker_leader := _leader(attackers, units)
 	var defender_leader := _leader(defenders, units)
 	var modifier := CombatTerrain.combat_rating(units[attacker_leader]) \
@@ -524,7 +534,23 @@ static func _resolve_combat(state: Dictionary, actor: String, action: Dictionary
 			return Result.failure("combat_loss", "只能分配攻方参战单位：%s" % id)
 		if int(allocation[id]) < 1 or int(allocation[id]) > Losses.remaining(units.get(id, {})):
 			return Result.failure("combat_loss", "攻方损失步数不合法：%s" % id)
-	var defender_losses := _spread(required_defender, current.get("defenders", []), units)
+	# OCS 9.11c：AR 单位先吃第一步；未人人一步前任何单位不能吃第二步。
+	var attacker_leader := str(current.get("attackerLeader", ""))
+	if required_attacker > 0 and attacker_leader != "" and Losses.remaining(units.get(attacker_leader, {})) > 0 \
+			and int(allocation.get(attacker_leader, 0)) < 1:
+		return Result.failure("combat_loss_leader", "AR 单位必须承受第一步损失")
+	var doubled := false
+	for id: String in allocation:
+		if int(allocation[id]) >= 2:
+			doubled = true
+	if doubled:
+		for id: String in current.get("attackers", []):
+			if Losses.remaining(units.get(id, {})) <= 0:
+				continue
+			if int(allocation.get(id, 0)) < 1:
+				return Result.failure("combat_loss_even", "未人人一步前任何单位不能吃第二步")
+	var defender_losses := _spread(required_defender, current.get("defenders", []), units,
+		str(current.get("defenderLeader", "")))
 	if defender_losses.ok:
 		pass
 	elif required_defender > 0:
@@ -537,6 +563,10 @@ static func _resolve_combat(state: Dictionary, actor: String, action: Dictionary
 	if not settled.ok:
 		return settled
 	var next: Dictionary = settled.value
+	# OCS 5.7d：守方只要吃到战斗结果（含被忽略的 Do1），即移除预备标记。
+	for id: String in current.get("defenders", []):
+		if next.opening.units.has(id):
+			next.opening.units[id].erase("reserve")
 	var survivors := []
 	for id: String in current.get("attackers", []):
 		if next.opening.units.has(id) and str(next.opening.units[id].get("hex", "")) != "":
@@ -623,15 +653,19 @@ static func _leader(ids: Array, units: Dictionary) -> String:
 	return best
 
 
-static func _spread(total: int, ids: Array, units: Dictionary) -> Dictionary:
+static func _spread(total: int, ids: Array, units: Dictionary, leader: String = "") -> Dictionary:
 	var remaining := {}
 	for id: String in ids:
 		remaining[id] = Losses.remaining(units.get(id, {}))
+	var order: Array = ids.duplicate()
+	if leader != "" and order.has(leader):
+		order.erase(leader)
+		order.push_front(leader)
 	var allocation := {}
 	var left := total
 	while left > 0:
 		var placed := false
-		for id: String in ids:
+		for id: String in order:
 			if int(allocation.get(id, 0)) >= int(remaining[id]):
 				continue
 			allocation[id] = int(allocation.get(id, 0)) + 1
