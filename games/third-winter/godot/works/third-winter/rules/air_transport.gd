@@ -127,6 +127,47 @@ static func load(state: Dictionary, side: String, target: Dictionary, action: Di
 
 ## 卸载：按目标机场卸载容量、留场运输机与当前任务已用容量计算。
 ## decision.stay 为选择留在地面（inactive）的运输机；未给出时默认全部返航。
+## OCS 14.4g/14.9f — enumerate every maximal cargo selection for the choose-cargo step.
+## `settle` rejects any selection that leaves behind a unit or token that would still fit.
+static func cargo_options(ground: Array, tokens: int, capacity: float) -> Array:
+	var options: Array = []
+	var count := ground.size()
+	if count > 12 or capacity <= 0.0 or tokens < 0:
+		return options
+	for mask in range(1 << count):
+		var kept: Array = []
+		var cost := 0
+		for index in count:
+			if (mask & (1 << index)) == 0:
+				continue
+			var item: Dictionary = ground[index]
+			kept.append(str(item.get("id", "")))
+			cost += int(item.get("tokens", 0))
+		if float(cost) > capacity:
+			continue
+		var max_tokens := mini(tokens, int(floor(capacity - float(cost))))
+		for kept_tokens in range(max_tokens + 1):
+			var kept_cost := cost + kept_tokens
+			var valid := true
+			for index in count:
+				if (mask & (1 << index)) != 0:
+					continue
+				if float(kept_cost + int(ground[index].get("tokens", 0))) <= capacity:
+					valid = false
+					break
+			if valid and kept_tokens < tokens and float(kept_cost + 1) <= capacity:
+				valid = false
+			if valid:
+				options.append({"unitIds": kept, "tokens": kept_tokens, "cost": kept_cost})
+	options.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a.unitIds.size() != b.unitIds.size():
+			return a.unitIds.size() > b.unitIds.size()
+		if a.tokens != b.tokens:
+			return a.tokens > b.tokens
+		return str(a.unitIds) < str(b.unitIds))
+	return options
+
+
 static func settle(state: Dictionary, side: String, target: Dictionary,
 		airlift: Dictionary, data: Dictionary, decision: Dictionary = {}) -> Dictionary:
 	if str(target.get("kind", "")) != "hex":

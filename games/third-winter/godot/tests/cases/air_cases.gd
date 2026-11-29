@@ -9,6 +9,7 @@ extends RefCounted
 
 const JsonFile := preload("res://scripts/data/json_file.gd")
 const AirOperations := preload("res://works/third-winter/rules/air_operations.gd")
+const AirTransport := preload("res://works/third-winter/rules/air_transport.gd")
 const Airdrop := preload("res://works/third-winter/rules/airdrop.gd")
 const Barrage := preload("res://works/third-winter/rules/barrage.gd")
 const ScorpionMatch := preload("res://works/third-winter/scenarios/08-korsun-pocket/scorpion_match.gd")
@@ -43,6 +44,7 @@ static func run(ctx: Dictionary) -> void:
 			_check_accepted(ctx, state, data, actions, actors, case.get("steps", []), case_id)
 	_check_menus(ctx, fixture, data)
 	_check_tank_buster_flak(ctx, fixture, data)
+	_check_airlift_cargo_options(ctx, fixture, data)
 
 
 ## 侧栏探针：宣告行、待拦截行、机场超容行都要能从菜单直接点出来，
@@ -312,6 +314,47 @@ static func _check_menus(ctx: Dictionary, fixture: Dictionary, data: Dictionary)
 		if train_submit.ok:
 			_compare_slice(ctx, train_submit.value.record.state, train_case.steps[0].after,
 				"08 空军菜单 破路提交")
+
+
+static func _check_airlift_cargo_options(ctx: Dictionary, fixture: Dictionary, data: Dictionary) -> void:
+	var expect: Callable = ctx.expect
+	var ground := [{"id": "test:cargo:a", "tokens": 2}, {"id": "test:cargo:b", "tokens": 2}]
+	var options: Array = AirTransport.cargo_options(ground, 2, 2.0)
+	expect.call(options.size() == 3, "08 空军空运保留选项枚举 3 个 maximal 组合（实际 %d）" % options.size())
+	var source_case: Dictionary = _case_of(fixture.get("cases", []), "airliftGround")
+	if source_case.is_empty():
+		expect.call(false, "08 空军空运保留选项缺少 airliftGround 状态")
+		return
+	var state: Dictionary = _replay(source_case, data, 1)
+	var airlift: Dictionary = state.airMission.airlift
+	var template: Dictionary = state.units.get("setup:land:id:2102:1", {}).duplicate(true)
+	for id: String in ["test:cargo:a", "test:cargo:b"]:
+		var unit := template.duplicate(true)
+		unit["hex"] = "s18.07"
+		state.units[id] = unit
+	airlift["tokens"] = 2
+	airlift["ground"] = [{"id": "test:cargo:a", "tokens": 2}, {"id": "test:cargo:b", "tokens": 2}]
+	airlift["flightModes"] = [{"id": "air-setup:aircraft:id:2547:1", "mode": "double-capacity"}]
+	state.airMission["step"] = {"kind": "airlift-cargo", "actor": "soviet", "capacity": 2,
+		"unitIds": ["test:cargo:a", "test:cargo:b"], "tokens": 2}
+	var menu: Array = ScorpionView.menu_entries(state, "soviet", {}, data)
+	var cargo_rows: Array = []
+	for entry: Dictionary in menu:
+		for action: Dictionary in entry.get("actions", []):
+			if str(action.get("type", "")) == "choose-airlift-cargo":
+				cargo_rows.append(action)
+	expect.call(cargo_rows.size() == 3, "08 空军侧栏空运保留货载 3 行（实际 %d）" % cargo_rows.size())
+	var keep_a: Variant = null
+	for action: Dictionary in cargo_rows:
+		var cargo: Dictionary = action.get("cargo", {})
+		if cargo.get("unitIds", []) == ["test:cargo:a"] and int(cargo.get("tokens", -1)) == 0:
+			keep_a = cargo
+	expect.call(keep_a != null, "08 空军侧栏空运保留 a / 0T 选项")
+	if keep_a == null:
+		return
+	var result: Dictionary = _submit_state(state, {"type": "choose-airlift-cargo", "cargo": keep_a},
+		"soviet", data)
+	expect.call(result.ok, "08 空军空运保留货载可提交 · %s" % str(result.get("errorMessage", "")))
 
 
 static func _check_tank_buster_flak(ctx: Dictionary, fixture: Dictionary, data: Dictionary) -> void:

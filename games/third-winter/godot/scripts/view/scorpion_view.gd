@@ -29,6 +29,7 @@ const Extender := preload("res://works/third-winter/rules/extender.gd")
 const AirBases := preload("res://works/third-winter/rules/air_bases.gd")
 const AirOperations := preload("res://works/third-winter/rules/air_operations.gd")
 const DropPlan := preload("res://works/third-winter/rules/drop_plan.gd")
+const AirTransport := preload("res://works/third-winter/rules/air_transport.gd")
 const GroundModeActions := preload("res://works/third-winter/rules/ground_mode_actions.gd")
 const GroundActivity := preload("res://works/third-winter/rules/ground_activity.gd")
 
@@ -2455,17 +2456,13 @@ static func _append_air_pending_menu(state: Dictionary, side: String, data: Dict
 	if kind == "airlift-cargo":
 		var capacity := float(step.get("capacity", 0))
 		var ground: Array = (mission.get("airlift", {}) as Dictionary).get("ground", [])
-		var kept: Array = []
-		var cost := 0
-		for item: Dictionary in ground:
-			var item_tokens := int(item.get("tokens", 0))
-			if cost + item_tokens <= int(floor(capacity)):
-				kept.append(str(item.get("id", "")))
-				cost += item_tokens
-		var kept_tokens := mini(int(step.get("tokens", 0)), int(floor(capacity - cost)))
-		menu.append({"label": "空运卸载 · 保留 %d 个单位 / %dT" % [kept.size(), kept_tokens],
-			"group": "空运", "actions": [{"type": "choose-airlift-cargo",
-				"cargo": {"unitIds": kept, "tokens": kept_tokens}}]})
+		var options: Array = AirTransport.cargo_options(ground, int(step.get("tokens", 0)), capacity)
+		for option: Dictionary in options:
+			var kept: Array = option.get("unitIds", [])
+			menu.append({"label": "空运卸载 · 保留 %d 个单位 / %dT（占用 %dT）" % [
+				kept.size(), int(option.get("tokens", 0)), int(option.get("cost", 0))],
+				"group": "空运", "actions": [{"type": "choose-airlift-cargo",
+					"cargo": {"unitIds": kept, "tokens": int(option.get("tokens", 0))}}]})
 		return
 	if kind == "airdrop-cargo":
 		var unit_name := _unit_name(state, str(step.get("unitId", "")), data)
