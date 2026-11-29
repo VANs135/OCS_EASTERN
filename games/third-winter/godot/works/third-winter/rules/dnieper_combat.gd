@@ -218,9 +218,8 @@ static func _declare_barrage(state: Dictionary, actor: String, action: Dictionar
 	if not raw_batteries is Array or (raw_batteries as Array).is_empty():
 		return Result.failure("barrage_battery", "至少选择一门火炮")
 	var neighbors: Dictionary = data.get("view", {}).get("mapGraph", {}).get("neighbors", {})
+	# OCS 10.0b：无合格观察员不是禁止，而是炮击表 -3 列。
 	var spotter := _has_spotter(state, actor, target, neighbors)
-	if not spotter:
-		return Result.failure("barrage_spotter", "目标格相邻需要友方战斗单位观察")
 	var definitions: Dictionary = data.get("view", {}).get("catalog", {}).get("definitions", {})
 	var batteries := []
 	var seen := {}

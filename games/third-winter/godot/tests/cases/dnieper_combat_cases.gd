@@ -23,6 +23,9 @@ static func run(ctx: Dictionary) -> void:
 	var data: Dictionary = bundle.value
 	_check_losses(expect, data)
 	_check_retreat(ctx, data)
+	expect.call(DnieperCombat._barrage_shifts(1.0, "open", 0, false) \
+		== DnieperCombat._barrage_shifts(1.0, "open", 0, true) - 3,
+		"无观察员炮击按 -3 列（10.0b）")
 
 	var record := _record(data)
 	var wrong := _submit(record, data, "axis", {"type": "complete-campaign-late-segment",
