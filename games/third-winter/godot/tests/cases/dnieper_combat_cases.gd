@@ -22,6 +22,7 @@ static func run(ctx: Dictionary) -> void:
 		return
 	var data: Dictionary = bundle.value
 	_check_losses(expect, data)
+	_check_retreat(ctx, data)
 
 	var record := _record(data)
 	var wrong := _submit(record, data, "axis", {"type": "complete-campaign-late-segment",
@@ -129,6 +130,13 @@ static func run(ctx: Dictionary) -> void:
 			expect.call(resolved.ok, resolved.get("errorMessage", "战斗结果可结算"))
 			if resolved.ok:
 				record = resolved.value.record
+				if record.state.get("combat") != null and str(record.state.combat.step) == "defender-option":
+					var option := int(record.state.combat.get("defenderOption", 0))
+					var settled := _submit(record, data, "axis",
+						{"type": "settle-campaign-combat-defender", "losses": option, "retreat": 0})
+					expect.call(settled.ok, settled.get("errorMessage", "守方选项可结算"))
+					if settled.ok:
+						record = settled.value.record
 				if record.state.get("combat") != null and str(record.state.combat.step) == "advance":
 					var advanced := _submit(record, data, "soviet", {"type": "advance-campaign-combat"})
 					expect.call(advanced.ok, advanced.get("errorMessage", "进击可落地"))
@@ -147,6 +155,63 @@ static func run(ctx: Dictionary) -> void:
 		expect.call(str(record.state.cursor.phase) == "exploitation", "战斗收口进入进击阶段")
 		expect.call(str(record.state.lateTurnSegment) == "movement", "进击从移动段开始")
 		expect.call(not record.state.has("combatTargets"), "战斗收口清空攻击记录")
+
+
+## OCS 9.12：守方把 o 选项换成撤退，而不是额外步损。
+static func _check_retreat(ctx: Dictionary, data: Dictionary) -> void:
+	var expect: Callable = ctx.expect
+	var record := _record(data)
+	record.state.lateTurnSegment = "ground-combat"
+	var pair := _find_pair(record.state, data)
+	expect.call(not pair.is_empty(), "9.12 找得到守方与相邻攻方")
+	if pair.is_empty():
+		return
+	var defenders: Array = pair.defenders
+	var target := str(pair.target)
+	var before := str(record.state.opening.units[str(defenders[0])].hex)
+	record.state.combat = {"target": target, "attacker": "soviet", "defender": "axis",
+		"attackers": pair.attackers, "defenders": defenders, "step": "attacker-result",
+		"attackerLeader": str(pair.attackers[0]),
+		"defenderLeader": str(defenders[0]), "terrain": "",
+		"roll": {"attacker": {"loss": 0, "option": 0}, "defender": {"loss": 0, "option": 2},
+			"disorganize": false, "exploit": null}}
+	var resolved := _submit(record, data, "soviet", {"type": "resolve-campaign-combat", "allocation": []})
+	expect.call(resolved.ok, resolved.get("errorMessage", "守方选项进入待选"))
+	if not resolved.ok:
+		return
+	record = resolved.value.record
+	expect.call(record.state.get("combat") != null
+		and str(record.state.combat.step) == "defender-option", "基础损失后停在守方选项")
+	var retreated := _submit(record, data, "axis",
+		{"type": "settle-campaign-combat-defender", "losses": 0, "retreat": 2})
+	expect.call(retreated.ok, retreated.get("errorMessage", "守方可选择撤退"))
+	if retreated.ok:
+		record = retreated.value.record
+		expect.call(str(record.state.opening.units[str(defenders[0])].hex) != before,
+			"守方按选项撤出目标格")
+		expect.call(record.state.get("combat") != null
+			and str(record.state.combat.step) == "advance", "撤退后进入进击窗口")
+
+
+static func _find_pair(state: Dictionary, data: Dictionary) -> Dictionary:
+	var units: Dictionary = state.opening.units
+	var neighbors: Dictionary = data.view.mapGraph.neighbors
+	var by_hex := _units_by_hex(units)
+	for target: String in by_hex:
+		var defenders := []
+		for id: String in by_hex[target]:
+			if str(units[id].get("side", "")) == "axis" and units[id].get("combat") == true:
+				defenders.append(id)
+		if defenders.is_empty():
+			continue
+		var attackers := []
+		for near: String in neighbors.get(target, []):
+			for id: String in by_hex.get(near, []):
+				if str(units[id].get("side", "")) == "soviet" and units[id].get("attackCapable") == true:
+					attackers.append(id)
+		if not attackers.is_empty():
+			return {"target": target, "attackers": attackers, "defenders": defenders}
+	return {}
 
 
 ## 4.6 折算与 HQ 歼灭 VP：直接验损失模块。

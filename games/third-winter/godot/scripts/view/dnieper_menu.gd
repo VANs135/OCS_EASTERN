@@ -185,6 +185,13 @@ static func _pending_rows(state: Dictionary, data: Dictionary, viewer: String, h
 			if allocation.ok:
 				rows.append(_row(revision, 200, "结算战斗",
 					[{"type": "resolve-campaign-combat", "allocation": allocation.value}]))
+		elif str(current.get("step", "")) == "defender-option" \
+				and str(current.get("defender", "")) == viewer and str(current.get("target", "")) == hex:
+			var option := int(current.get("defenderOption", 0))
+			rows.append(_row(revision, 202, "选项：损失 %d 步" % option,
+				[{"type": "settle-campaign-combat-defender", "losses": option, "retreat": 0}]))
+			rows.append(_row(revision, 203, "选项：撤退 %d 格" % option,
+				[{"type": "settle-campaign-combat-defender", "losses": 0, "retreat": option}]))
 		elif str(current.get("step", "")) == "advance" and str(current.get("attacker", "")) == viewer \
 				and str(current.get("target", "")) == hex:
 			rows.append(_row(revision, 201, "推进战斗", [{"type": "advance-campaign-combat"}]))

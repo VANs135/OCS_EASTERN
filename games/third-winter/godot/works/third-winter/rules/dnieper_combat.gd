@@ -29,6 +29,7 @@ const TYPE_EXPLOIT_END := "complete-campaign-exploitation"
 const TYPE_CLEANUP_END := "complete-campaign-cleanup"
 const TYPE_MOVE := "move-campaign-ground"
 const TYPE_RELEASE := "release-campaign-reserve"
+const TYPE_DEFENDER_OPTION := "settle-campaign-combat-defender"
 
 const SEGMENTS := {
 	"reaction": ["movement", "shooting"],
@@ -65,6 +66,8 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 			return DnieperMovement.apply(state, actor, action, data, false)
 		TYPE_RELEASE:
 			return _release_exploit_reserve(state, actor, action)
+		TYPE_DEFENDER_OPTION:
+			return _settle_defender_option(state, actor, action, data)
 		_:
 			return Result.failure("campaign_action_unavailable", "这项战斗阶段操作尚未迁移")
 
@@ -583,8 +586,9 @@ static func _resolve_combat(state: Dictionary, actor: String, action: Dictionary
 	# OCS 9.11：结果要求的步损以在场步数为上限，多出的部分不再追加。
 	var required_attacker := mini(int(roll.get("attacker", {}).get("loss", 0)) \
 		+ int(roll.get("attacker", {}).get("option", 0)), attacker_available)
-	var required_defender := mini(int(roll.get("defender", {}).get("loss", 0)) \
-		+ int(roll.get("defender", {}).get("option", 0)), defender_available)
+	# OCS 9.12：基础损失立即落账；o 选项留给守方在下一步选择损失或撤退。
+	var required_defender := mini(int(roll.get("defender", {}).get("loss", 0)), defender_available)
+	var defender_option := int(roll.get("defender", {}).get("option", 0))
 	var allocation := {}
 	var raw: Variant = action.get("allocation")
 	if raw is Array:
@@ -650,13 +654,116 @@ static func _resolve_combat(state: Dictionary, actor: String, action: Dictionary
 		for id: String in survivors:
 			next.opening.units[id]["exploit"] = true
 			next.opening.units[id]["exploitRating"] = roll.exploit
+	var defender_alive := not empty
 	if empty and not survivors.is_empty():
+		var pending: Dictionary = (current as Dictionary).duplicate(true)
+		pending["step"] = "advance"
+		next["combat"] = pending
+	elif defender_alive and defender_option > 0:
+		var pending: Dictionary = (current as Dictionary).duplicate(true)
+		pending["step"] = "defender-option"
+		pending["defenderOption"] = defender_option
+		pending["defenderBaseLoss"] = required_defender
+		next["combat"] = pending
+	else:
+		next.erase("combat")
+	return Result.success(next)
+
+
+## OCS 9.12/9.12e：守方把 o 选项拆成额外步损与撤退格数；撤退经过敌方 ZOC 则 DG。
+static func _settle_defender_option(state: Dictionary, actor: String, action: Dictionary,
+		data: Dictionary) -> Dictionary:
+	var combat: Variant = state.get("combat")
+	if not combat is Dictionary:
+		return Result.failure("combat_missing", "当前没有进行中的战斗")
+	var current: Dictionary = combat
+	if str(current.get("step", "")) != "defender-option" or str(current.get("defender", "")) != actor:
+		return Result.failure("combat_option_order", "只有守方可以结算本轮选项")
+	var option := int(current.get("defenderOption", 0))
+	var losses := int(action.get("losses", 0))
+	var retreat := int(action.get("retreat", 0))
+	if losses < 0 or retreat < 0 or losses + retreat != option:
+		return Result.failure("combat_option", "选项必须拆成 %d 步损失或撤退格" % option)
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	var target := str(current.get("target", ""))
+	var defenders := []
+	for id: String in current.get("defenders", []):
+		if units.has(id) and str(units[id].get("hex", "")) == target:
+			defenders.append(id)
+	if retreat > 0 and defenders.is_empty():
+		return Result.failure("combat_option", "守方已不在目标格，无法撤退")
+	var destination := ""
+	if retreat > 0:
+		var path_res := _retreat_destination(units, defenders, target, retreat, actor, data)
+		if not path_res.ok:
+			return path_res
+		destination = str(path_res.value.get("hex", ""))
+	var spread := _spread(losses, defenders, units, str(current.get("defenderLeader", "")))
+	if losses > 0 and not spread.get("ok", false):
+		return spread if spread.has("ok") else Result.failure("combat_option", "守方步数不足")
+	var settled := Losses.apply(state, spread.value if losses > 0 else {})
+	if not settled.ok:
+		return settled
+	var next: Dictionary = settled.value
+	if destination != "":
+		for id: String in defenders:
+			if next.opening.units.has(id) and str(next.opening.units[id].get("hex", "")) == target:
+				next.opening.units[id]["hex"] = destination
+		if _enemy_adjacent(next.opening.units, destination, actor, data):
+			for id: String in defenders:
+				if next.opening.units.has(id) and str(next.opening.units[id].get("hex", "")) == destination:
+					next.opening.units[id]["disorganized"] = true
+	var alive := false
+	for id: String in current.get("defenders", []):
+		if next.opening.units.has(id) and str(next.opening.units[id].get("hex", "")) != "":
+			alive = true
+	if alive and not (current.get("attackers", []) as Array).is_empty():
 		var pending: Dictionary = (current as Dictionary).duplicate(true)
 		pending["step"] = "advance"
 		next["combat"] = pending
 	else:
 		next.erase("combat")
 	return Result.success(next)
+
+
+static func _retreat_destination(units: Dictionary, defenders: Array, target: String, steps: int,
+		side: String, data: Dictionary) -> Dictionary:
+	var neighbors: Dictionary = data.get("view", {}).get("mapGraph", {}).get("neighbors", {})
+	var frontier := [target]
+	var seen := {target: true}
+	for _step in range(steps):
+		var next_frontier := []
+		for hex: String in frontier:
+			for raw: Variant in neighbors.get(hex, []):
+				var to := str(raw)
+				if seen.has(to) or not _retreat_hex_ok(units, to, side):
+					continue
+				seen[to] = true
+				next_frontier.append(to)
+		if next_frontier.is_empty():
+			return Result.failure("combat_retreat", "没有可撤退的格")
+		frontier = next_frontier
+	return Result.success({"hex": str(frontier[0])})
+
+
+static func _retreat_hex_ok(units: Dictionary, hex: String, side: String) -> bool:
+	for id: String in units:
+		var unit: Dictionary = units[id]
+		if str(unit.get("hex", "")) == hex and str(unit.get("side", "")) != side \
+				and unit.get("combat") == true:
+			return false
+	return true
+
+
+static func _enemy_adjacent(units: Dictionary, hex: String, side: String, data: Dictionary) -> bool:
+	var neighbors: Dictionary = data.get("view", {}).get("mapGraph", {}).get("neighbors", {})
+	for raw: Variant in neighbors.get(hex, []):
+		for id: String in units:
+			var unit: Dictionary = units[id]
+			if str(unit.get("hex", "")) == str(raw) and str(unit.get("side", "")) != side \
+					and unit.get("combat") == true:
+				return true
+	return false
 
 
 ## 进击：攻方幸存单位进入目标格，夺取控制键。
