@@ -11,9 +11,9 @@ import { scorpionHexDistance } from '../src/import/hex-id.ts'
 import { createRngState } from '@ocs-eastern/series/rng'
 
 // 对照夹具：第三冬 08 空军任务（src/match/scorpion-air-operations.ts）。
-// 覆盖：战斗机扫荡的完整空战轮转、对地空中炮击、机场炮击、破路、空运补给、盒外转场与机场超容选择，
+// 覆盖：战斗机扫荡的完整空战轮转、对地空中炮击、机场炮击、破路、空运补给与地面单位空运、盒外转场与机场超容选择，
 // 以及阶段/天气/机群/航程/分区/贴地射击/目标类型的拒绝路径。
-// 不含：地面单位空运、空投、反坦克损失筛选（本切片未接入，夹具亦不取）。
+// 不含：空投、反坦克损失筛选（本切片未接入，夹具亦不取）。
 const dist = fileURLToPath(new URL('../../../dist/', import.meta.url))
 const [root, output = join(dist, 'godot', '08-air.json'), tables = dist] = process.argv.slice(2)
 if (!root) throw new Error('请提供第三冬资料库目录，可另传输出路径和图表目录')
@@ -31,6 +31,7 @@ const BOMB_TARGET = 's13.05'
 const FIGHTER_ID = 'air-setup:aircraft:id:2553:1'   // Sov La.5 5th Air Army
 const BOMBER_ID = 'air-setup:aircraft:id:2557:1'    // Sov IL.2 5th Air Army
 const TRANSPORT_ID = 'air-setup:aircraft:id:2547:1' // Sov Li.2 transport
+const GROUND_ID = 'setup:land:id:2102:1'           // Sov 步行单位，移动面实际运输当量 2T
 const TRANSFER_ID = 'air-setup:aircraft:id:2543:1'  // Sov Yak.9
 const AXIS_FIGHTER = 'air-setup:aircraft:id:4165:1' // Ge Bf.109G
 
@@ -85,6 +86,7 @@ function snapshot(state) {
     if (piece.kind === 'aircraft') pieces[piece.id] = slicePiece(piece)
   }
   return { pieces, dumps: state.dumps ?? {}, airMission: state.airMission ?? null, airHistory: state.airHistory ?? [],
+    ground: (state.groundActivity?.airlifted ?? []).map((id) => ({ id, hex: state.units?.[id]?.hex ?? null })),
     airfieldCapacityChoice: state.airfieldCapacityChoice ?? null, barrage: state.barrage ?? null,
     barrageHistory: state.barrageHistory ?? [], trainbusting: state.trainbusting ?? [],
     airBases: state.airBases.map(({ hex, side, level }) => ({ hex, side, level })), rng: state.rng }
@@ -207,6 +209,8 @@ function rejectCode(message) {
 
 const cases = []
 const aircraftDefinitions = {}
+const cargoDefinition = base.units[GROUND_ID]?.definition
+const cargoFaces = cargoDefinition ? { [cargoDefinition]: bundle.view.catalog.faces[cargoDefinition] } : {}
 
 function rememberAircraft(state) {
   for (const piece of state.pieces) {
@@ -363,7 +367,39 @@ function rememberAircraft(state) {
     state, actions, steps, actors })
 }
 
-// 5. 拒绝：战斗阶段不能起飞空军任务。
+// 4d. 地面单位空运：两架 Li.2 从 s18.07 运 1 个 2T 步行单位到 s18.11，落地后进入 airlifted。
+{
+  const state = forge(80, 'movement', (patched) => {
+    based(patched, TRANSPORT_ID, SOVIET_BASE)
+    const extra = JSON.parse(JSON.stringify(patched.pieces.find(({ id }) => id === TRANSPORT_ID)))
+    extra.id = 'test:airlift:2'
+    extra.location = { kind: 'hex', hex: SOVIET_BASE }
+    extra.active = true
+    patched.pieces.push(extra)
+    const ground = patched.units[GROUND_ID]
+    if (!ground) throw new Error(`Missing ground cargo ${GROUND_ID}`)
+    ground.hex = SOVIET_BASE
+    if (!patched.airBases.some(({ hex, side }) => hex === SOVIET_BASE_2 && side === 'soviet')) {
+      patched.airBases.push({ hex: SOVIET_BASE_2, side: 'soviet', level: 1 })
+    }
+  })
+  const action = { type: 'launch-air-mission', mission: 'transport',
+    target: { kind: 'hex', hex: SOVIET_BASE_2 }, unitIds: [TRANSPORT_ID, 'test:airlift:2'],
+    supplyTokens: 0, supplySource: { kind: 'hex', hex: SOVIET_BASE }, cargoUnitIds: [GROUND_ID] }
+  const actions = []
+  const steps = []
+  const actors = []
+  let next = launchScorpionAirMission(state, 'soviet', action, data.assets, board)
+  actions.push(action)
+  steps.push({ after: snapshot(next) })
+  actors.push('soviet')
+  run(next, 'soviet', actions, steps, actors)
+  rememberAircraft(state)
+  cases.push({ id: 'airliftGround', description: '两架 Li.2 空运 2T 步行单位：地面算子抵达 s18.11 并记入 airlifted',
+    state, actions, steps, actors })
+}
+
+
 {
   const state = forge(81, 'combat', (patched) => based(patched, FIGHTER_ID, SOVIET_BASE))
   const action = { type: 'launch-air-mission', mission: 'fighter-sweep',
@@ -536,7 +572,7 @@ const fixture = {
   facilityBarrageTable: { columns: data.board.facilityBarrage.columns, costs: data.board.facilityBarrage.costs,
     matrix: data.board.facilityBarrage.matrix },
   data: {
-    view: { mapGraph: bundle.view.mapGraph, catalog: { definitions: aircraftDefinitions } },
+    view: { mapGraph: bundle.view.mapGraph, catalog: { definitions: aircraftDefinitions, faces: cargoFaces } },
     deployment: { airBases: bundle.deployment.airBases, controlSites: bundle.deployment.controlSites ?? {},
       frontControl: bundle.deployment.frontControl ?? {} },
   },

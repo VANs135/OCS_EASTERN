@@ -28,6 +28,8 @@ const Breakdown := preload("res://works/third-winter/rules/breakdown.gd")
 const Extender := preload("res://works/third-winter/rules/extender.gd")
 const AirBases := preload("res://works/third-winter/rules/air_bases.gd")
 const AirOperations := preload("res://works/third-winter/rules/air_operations.gd")
+const GroundModeActions := preload("res://works/third-winter/rules/ground_mode_actions.gd")
+const GroundActivity := preload("res://works/third-winter/rules/ground_activity.gd")
 
 const SIDE_NAMES := {"axis": "轴心", "soviet": "苏军"}
 const PHASE_NAMES := {
@@ -2418,6 +2420,21 @@ static func _append_air_pending_menu(state: Dictionary, side: String, data: Dict
 			menu.append({"label": "损失 %s" % _aircraft_name(state, id, data), "group": "高炮",
 				"actions": [{"type": "choose-flak-loss", "unitId": id}]})
 		return
+	if kind == "airlift-cargo":
+		var capacity := float(step.get("capacity", 0))
+		var ground: Array = (mission.get("airlift", {}) as Dictionary).get("ground", [])
+		var kept: Array = []
+		var cost := 0
+		for item: Dictionary in ground:
+			var item_tokens := int(item.get("tokens", 0))
+			if cost + item_tokens <= int(floor(capacity)):
+				kept.append(str(item.get("id", "")))
+				cost += item_tokens
+		var kept_tokens := mini(int(step.get("tokens", 0)), int(floor(capacity - cost)))
+		menu.append({"label": "空运卸载 · 保留 %d 个单位 / %dT" % [kept.size(), kept_tokens],
+			"group": "空运", "actions": [{"type": "choose-airlift-cargo",
+				"cargo": {"unitIds": kept, "tokens": kept_tokens}}]})
+		return
 	if kind == "airlift-landing":
 		var candidates: Array = step.get("candidates", [])
 		if candidates.size() <= 4:
@@ -2562,6 +2579,32 @@ static func _append_air_launch_menu(state: Dictionary, side: String, selection: 
 							"actions": [{"type": "launch-air-mission", "mission": "transport",
 								"unitIds": [str(piece.get("id", ""))], "target": target,
 								"supplyTokens": tokens, "supplySource": base}]})
+			# 地面单位空运：只列出发机场内满足移动面/当量条件的单位；运输机取本机场全部可用运输机。
+			if str(base.get("kind", "")) == "hex":
+				var ground_planes: Array = []
+				var ground_capacity := 0
+				for piece: Dictionary in planes:
+					var profile := AirBases.profile_of(data, piece)
+					if int(profile.get("transport", 0)) <= 0 \
+							or not AirBases.in_range(base, target, int(profile.get("range", 0))):
+						continue
+					ground_planes.append(str(piece.get("id", "")))
+					ground_capacity += int(profile.get("transport", 0))
+				for unit_id: String in (state.get("units", {}) as Dictionary):
+					var unit: Dictionary = state.get("units", {}).get(unit_id, {})
+					if str(unit.get("hex", "")) != origin_hex:
+						continue
+					var tokens_needed := _ground_cargo_tokens(state, side, unit_id, unit, data)
+					if tokens_needed <= 0 or tokens_needed > ground_capacity:
+						continue
+					if rows >= 12:
+						return
+					rows += 1
+					menu.append({"label": "空运单位 %s → %s · %d 架" % [_unit_name(state, unit_id, data), target_hex,
+						ground_planes.size()], "group": "空军任务",
+						"actions": [{"type": "launch-air-mission", "mission": "transport",
+							"unitIds": ground_planes.slice(0, 4), "target": target,
+							"supplyTokens": 0, "supplySource": base, "cargoUnitIds": [unit_id]}]})
 		if not landing.is_empty():
 			for piece: Dictionary in planes:
 				var profile := AirBases.profile_of(data, piece)
@@ -2623,6 +2666,34 @@ static func _aircraft_name(state: Dictionary, id: String, data: Dictionary) -> S
 	var piece := AirBases.piece_of(state, id)
 	var names: Dictionary = data.view.get("catalog", {}).get("definitions", {})
 	return str(names.get(str(piece.get("definition", "")), {}).get("name", id))
+
+
+## 侧栏用的地面货载当量；与 GroundAirlift.prepare 同口径，只读不改盘面。
+static func _ground_cargo_tokens(state: Dictionary, side: String, unit_id: String, unit: Dictionary,
+		data: Dictionary) -> int:
+	if unit.get("combat") != true or str(unit.get("side", "")) != side or unit.get("reserve") != null:
+		return 0
+	var phase := str(state.get("cursor", {}).get("phase", ""))
+	var activity := GroundActivity.activity(state)
+	var moved: Array = state.get("moved", [])
+	if unit.get("moveMode") != true and (phase != "movement" or moved.has(unit_id) \
+			or (activity.get("airlifted", []) as Array).has(unit_id)):
+		return 0
+	var loaded: Variant = GroundModeActions.project_face(unit, str(unit.get("definition", "")), "move", data)
+	if not loaded is Dictionary:
+		return 0
+	if str(loaded.get("mobility", "")) != "leg" or float(loaded.get("allowance", 0)) < 0 \
+			or float(loaded.get("allowance", 0)) > 10:
+		return 0
+	var spent := float((activity.get("spent", {}) as Dictionary).get(unit_id, 0))
+	var limit := 0.0
+	if phase == "movement" or loaded.get("released") == true:
+		limit = GroundActivity.allowance(loaded, phase) / 2.0
+	if (moved.has(unit_id) and not (activity.get("spent", {}) as Dictionary).has(unit_id)) or spent > limit:
+		return 0
+	var re := int(loaded.get("printedRe", 0)) - int(loaded.get("stepsLost", 0))
+	var allowance := float(loaded.get("allowance", 0))
+	return re * (2 if allowance >= 1.0 and allowance <= 6.0 else 4)
 
 
 static func _base_label(base: Dictionary) -> String:

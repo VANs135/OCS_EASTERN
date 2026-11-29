@@ -2,9 +2,9 @@ extends RefCounted
 
 ## 08 空军任务状态机（src/match/scorpion-air-operations.ts，OCS v4.3 §14.2f 七步）。
 ## 本切片覆盖：宣告机型（fighter-sweep / barrage / trainbusting / hip-shoot / base-transfer / transport）、
-## 飞向目标、拦截应答、空战（弃机 / 选攻方 / 选守方 / 空战掷骰）、Flak、对地轰炸、空运补给卸载、
-## 转场与返航、机场超容选择。**不含**空投（scorpion-air-drop.ts）与地面单位空运；
-## 机场炮击与破路由 AirBarrage 设施表路径结算；**不含**反坦克损失筛选。
+## 飞向目标、拦截应答、空战（弃机 / 选攻方 / 选守方 / 空战掷骰）、Flak、对地轰炸、空运补给与地面单位卸载、
+## 转场与返航、机场超容选择。**不含**空投（scorpion-air-drop.ts）；机场炮击与破路由 AirBarrage 设施表路径结算；
+## **不含**反坦克损失筛选。
 ## 回合顺序：空战 → 拦截 → Flak → 任务结算 → 返航；每一步都把 `step` 写回 `airMission`，
 ## 由会话层按 `step.actor` 决定由谁应答。
 
@@ -37,7 +37,7 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	if action_type == "launch-air-mission":
 		return _launch(state.duplicate(true), actor, action, data)
 	if action_type in ["respond-interception", "choose-air-aborts", "choose-air-combat-unit",
-			"choose-flak-loss", "return-aircraft", "choose-airlift-landing"]:
+			"choose-flak-loss", "return-aircraft", "choose-airlift-landing", "choose-airlift-cargo"]:
 		return _respond(state.duplicate(true), actor, action, data)
 	if action_type == "settle-airfield-capacity":
 		return _settle_capacity(state.duplicate(true), actor, action, data)
@@ -92,8 +92,10 @@ static func _launch(state: Dictionary, actor: String, action: Dictionary, data: 
 	var phase := str(cursor.get("phase", ""))
 	var kind := str(action.get("mission", ""))
 	var unit_ids: Array = action.get("unitIds", [])
+	if not (action.get("cargoUnitIds", []) as Array).is_empty() and kind != "transport":
+		return Result.failure("air_cargo_units", "地面单位空运只能用于空运任务")
 	if CARGO_MISSIONS.has(kind):
-		return Result.failure("air_cargo_unsupported", "空运与空投尚未接入本切片")
+		return Result.failure("air_cargo_unsupported", "空投尚未接入本切片")
 	if not LAUNCHABLE.has(kind):
 		return Result.failure("air_mission_kind", "选择合法的任务类型")
 	var barrage_segment: bool = str(MISSION_SEGMENTS.get(kind, "")) == "barrage"
@@ -198,12 +200,14 @@ static func _launch(state: Dictionary, actor: String, action: Dictionary, data: 
 
 	var airlift: Variant = null
 	var cargo_dumps: Dictionary = {}
+	var cargo_units: Dictionary = {}
 	if is_cargo:
 		var loaded := AirTransport.load(state, actor, target, action, flights, profiles, data)
 		if not loaded.ok:
 			return loaded
 		airlift = loaded.value.airlift
 		cargo_dumps = loaded.value.dumps
+		cargo_units = loaded.value.units
 	var strike: Variant = null
 	if is_strike and str(target.get("kind", "")) == "hex":
 		var strike_kind := "trainbusting" if kind == "trainbusting" else target_kind
@@ -224,6 +228,7 @@ static func _launch(state: Dictionary, actor: String, action: Dictionary, data: 
 	launched["groundCaptureMove"] = null
 	if airlift != null:
 		launched["dumps"] = cargo_dumps
+		launched["units"] = cargo_units
 	for flight: Dictionary in flights:
 		launched = _move_piece(launched, str(flight.get("id", "")), target)
 	var opposing: Array = AirBases.active_at(launched, enemy, target) if is_strike else []
@@ -286,6 +291,8 @@ static func _respond(state: Dictionary, actor: String, action: Dictionary, data:
 		return Result.failure("air_mission_actor", "当前空军决策不属于该方")
 	if action_type == "choose-airlift-landing" and step_kind == "airlift-landing":
 		return _unload_airlift(state, mission, data, {"stay": action.get("unitIds", [])})
+	if action_type == "choose-airlift-cargo" and step_kind == "airlift-cargo":
+		return _unload_airlift(state, mission, data, {"cargo": action.get("cargo", {})})
 	if action_type == "respond-interception" and step_kind == "interception":
 		var offered: Array = step.get("candidates", [])
 		if action.get("unitId") == null:
@@ -596,6 +603,14 @@ static func _unload_airlift(state: Dictionary, mission: Dictionary, data: Dictio
 	if not settled.ok:
 		return settled
 	var value: Dictionary = settled.value
+	if str(value.get("kind", "")) == "choose-cargo":
+		var waiting: Dictionary = mission.duplicate(true)
+		waiting["step"] = {"kind": "airlift-cargo", "actor": str(mission.get("side", "")),
+			"capacity": value.get("capacity", 0), "unitIds": value.get("unitIds", []),
+			"tokens": int(value.get("tokens", 0))}
+		var pending: Dictionary = state.duplicate(true)
+		pending["airMission"] = waiting
+		return Result.success(pending)
 	if str(value.get("kind", "")) == "choose-landing":
 		var waiting: Dictionary = mission.duplicate(true)
 		waiting["step"] = {"kind": "airlift-landing", "actor": str(mission.get("side", "")),

@@ -1,14 +1,15 @@
 extends RefCounted
 
-## 08 空运补给（src/match/scorpion-airlift.ts，OCS v4.3 §14.8）。
-## 本切片只接补给货载：运输机在 supplySource 装载 T，飞到本方机场后按运力卸载；
-## 地面单位装载/卸载与空投留到后续切片，遇到 `unitIds` 直接返回 `air_cargo_units_unsupported`。
+## 08 空运（src/match/scorpion-airlift.ts，OCS v4.3 §14.8）。
+## 本切片接补给货载与地面单位：运输机在 supplySource 装载 T / cargoUnitIds，飞到本方机场后按运力卸载；
+## 地面单位按移动面运输当量折算，卸载后落到目标格并保留 airlifted 标记。空投仍留到后续切片。
 ## 运力模式：normal（1×/1 倍）、double-capacity（2×/0.5 倍）、extended（1×/2 倍且留场）。
 
 const Result := preload("res://scripts/core/result.gd")
 const AirBases := preload("res://works/third-winter/rules/air_bases.gd")
 const Airbase := preload("res://scripts/rules/series/airbase.gd")
 const SupplyDumps := preload("res://works/third-winter/rules/supply_dumps.gd")
+const GroundAirlift := preload("res://works/third-winter/rules/ground_airlift.gd")
 
 const MODES := {
 	"normal": {"range": 1.0, "capacity": 1, "stay": false},
@@ -47,33 +48,38 @@ static func source_key(side: String, source: Dictionary) -> String:
 	return "%s:air-box" % side
 
 
-## 装载补给：校验 supplySource 库存、每架运输机航程/运力与货载总量。
-## 返回 Result.success({airlift, dumps})；airlift 中不含地面单位。
+## 装载补给或地面单位：校验 supplySource 库存、地面单位移动面、每架运输机航程/运力与总货载。
+## 返回 Result.success({airlift, dumps, units})；airlift.ground 仅在装载地面单位时出现。
 static func load(state: Dictionary, side: String, target: Dictionary, action: Dictionary,
 		flights: Array, profiles: Array, data: Dictionary) -> Dictionary:
-	if not (action.get("cargoUnitIds", []) as Array).is_empty():
-		return Result.failure("air_cargo_units_unsupported", "空运地面单位尚未接入本切片")
+	var unit_ids: Array = action.get("cargoUnitIds", [])
+	var ground := GroundAirlift.prepare(state, side,
+		AirBases.normalize_base(action.get("supplySource", {"kind": "off-map-air"})), unit_ids, data)
+	if not ground.ok:
+		return ground
 	var tokens := int(action.get("supplyTokens", 0))
 	if tokens < 0:
 		return Result.failure("air_cargo_tokens", "空运补给数量不能为负")
-	if tokens == 0:
-		return Result.failure("air_cargo_tokens", "请选择要空运的补给点")
+	if tokens == 0 and (ground.value.cargo as Array).is_empty():
+		return Result.failure("air_cargo_tokens", "请选择要空运的补给点或地面单位")
 	var source := AirBases.normalize_base(action.get("supplySource", {"kind": "off-map-air"}))
 	if source.is_empty():
 		return Result.failure("air_cargo_source", "空运补给来源无效")
 	if str(target.get("kind", "")) != "hex":
 		return Result.failure("air_cargo_target", "空运目的地须为本方地图机场")
 
-	var key := source_key(side, source)
 	var dumps: Dictionary = (state.get("dumps", {}) as Dictionary).duplicate(true)
-	var supply: Dictionary = dumps.get(key, {})
-	if supply.is_empty() or int(supply.get("tokens", 0)) < tokens \
-			or (str(source.get("kind", "")) == "hex" and str(supply.get("location", "")) != "on-map") \
-			or (str(source.get("kind", "")) == "off-map-air" and str(supply.get("location", "")) != "off-map"):
-		return Result.failure("air_cargo_supply", "补给来源没有足够库存")
-	var restricted := SupplyDumps.unloaded_tokens(state, key, supply)
-	if tokens > int(supply.get("tokens", 0)) - restricted:
-		return Result.failure("air_cargo_supply", "补给来源本阶段可再装货量不足")
+	var supply: Dictionary = {}
+	var key := source_key(side, source)
+	if tokens > 0:
+		supply = dumps.get(key, {})
+		if supply.is_empty() or int(supply.get("tokens", 0)) < tokens \
+				or (str(source.get("kind", "")) == "hex" and str(supply.get("location", "")) != "on-map") \
+				or (str(source.get("kind", "")) == "off-map-air" and str(supply.get("location", "")) != "off-map"):
+			return Result.failure("air_cargo_supply", "补给来源没有足够库存")
+		var restricted := SupplyDumps.unloaded_tokens(state, key, supply)
+		if tokens > int(supply.get("tokens", 0)) - restricted:
+			return Result.failure("air_cargo_supply", "补给来源本阶段可再装货量不足")
 
 	var modes := modes_from_action(action)
 	if not modes.is_empty() or not (action.get("flightModes", []) as Array).is_empty():
@@ -103,14 +109,20 @@ static func load(state: Dictionary, side: String, target: Dictionary, action: Di
 			capacity += int(floor(float(profile.get("transport", 0)) * int(limits.capacity)))
 	if capacity <= 0:
 		return Result.failure("air_cargo_capacity", "装载机场没有可用运输机")
-	if tokens > capacity:
+	var ground_tokens := 0
+	for item: Dictionary in (ground.value.cargo as Array):
+		ground_tokens += int(item.get("tokens", 0))
+	if tokens + ground_tokens > capacity:
 		return Result.failure("air_cargo_capacity", "货载超过运输机总运力")
 
-	supply["tokens"] = int(supply.get("tokens", 0)) - tokens
-	dumps[key] = supply
 	var airlift := {"tokens": tokens, "source": source, "carriers": carriers,
 		"flightModes": selected_modes}
-	return Result.success({"airlift": airlift, "dumps": dumps})
+	if not (ground.value.cargo as Array).is_empty():
+		airlift["ground"] = ground.value.cargo
+	if tokens > 0:
+		supply["tokens"] = int(supply.get("tokens", 0)) - tokens
+		dumps[key] = supply
+	return Result.success({"airlift": airlift, "dumps": dumps, "units": ground.value.units})
 
 
 ## 卸载：按目标机场卸载容量、留场运输机与当前任务已用容量计算。
@@ -149,15 +161,69 @@ static func settle(state: Dictionary, side: String, target: Dictionary,
 		if not choices.has(id):
 			return Result.failure("airlift_landing", "只能选择目标机场内可留场的运输机")
 
-	var surviving_capacity := 0
+	var surviving_capacity := 0.0
 	for id: String in capacities:
-		surviving_capacity += int(capacities[id])
+		surviving_capacity += float(capacities[id])
 	var tokens := int(airlift.get("tokens", 0))
+	var ground: Array = airlift.get("ground", [])
+	var total_cargo := tokens
+	for item: Dictionary in ground:
+		total_cargo += int(item.get("tokens", 0))
 	var capacity := surviving_capacity
-	if surviving_capacity < tokens:
-		capacity = int(ceil(float(surviving_capacity)))
-	var kept_tokens := mini(tokens, capacity)
-	var staying_capacity := 0
+	if surviving_capacity < float(total_cargo):
+		capacity = ceilf(surviving_capacity)
+	# 地面货载无法全装时先让玩家选择保留哪些单位（TS choose-cargo）；未选择时不能静默丢弃单位。
+	if not ground.is_empty() and capacity > 0.0 and float(total_cargo) > capacity and not decision.has("cargo"):
+		var all_ids: Array = []
+		for item: Dictionary in ground:
+			all_ids.append(str(item.get("id", "")))
+		return Result.success({"kind": "choose-cargo", "capacity": capacity,
+			"unitIds": all_ids, "tokens": tokens})
+
+	var kept_units: Array = []
+	var kept_tokens := 0
+	if decision.has("cargo") and decision.get("cargo") is Dictionary:
+		var chosen: Dictionary = decision.get("cargo", {})
+		kept_units = chosen.get("unitIds", [])
+		kept_tokens = int(chosen.get("tokens", 0))
+	else:
+		for item: Dictionary in ground:
+			if capacity >= float(total_cargo):
+				kept_units.append(str(item.get("id", "")))
+		kept_tokens = mini(tokens, int(floor(capacity)))
+	var retained := {}
+	for raw_id: Variant in kept_units:
+		var id := str(raw_id)
+		if retained.has(id):
+			return Result.failure("airlift_cargo", "保留的地面单位不能重复")
+		retained[id] = true
+		var found := false
+		for item: Dictionary in ground:
+			if str(item.get("id", "")) == id:
+				found = true
+				break
+		if not found:
+			return Result.failure("airlift_cargo", "保留的地面单位不在本任务货载中")
+	var lost_units: Array = []
+	for item: Dictionary in ground:
+		if not retained.has(str(item.get("id", ""))):
+			lost_units.append(str(item.get("id", "")))
+	var kept_cost := kept_tokens
+	for item: Dictionary in ground:
+		if retained.has(str(item.get("id", ""))):
+			kept_cost += int(item.get("tokens", 0))
+	if kept_tokens < 0 or kept_tokens > tokens:
+		return Result.failure("airlift_cargo", "保留的补给数量无效")
+	for item: Dictionary in ground:
+		var id := str(item.get("id", ""))
+		if not retained.has(id) and kept_cost + int(item.get("tokens", 0)) <= int(capacity):
+			return Result.failure("airlift_cargo", "能装下的地面单位必须保留")
+	if kept_tokens < tokens and kept_cost + 1 <= int(capacity):
+		return Result.failure("airlift_cargo", "能装下的补给点必须保留")
+	if float(kept_cost) > capacity:
+		return Result.failure("airlift_cargo", "保留货载超过幸存运输机运力")
+
+	var staying_capacity := 0.0
 	for id: String in capacities:
 		var piece := AirBases.piece_of(state, id)
 		var extended := false
@@ -166,21 +232,21 @@ static func settle(state: Dictionary, side: String, target: Dictionary,
 				extended = true
 				break
 		if piece.get("active") != true or extended or stay_set.has(id):
-			staying_capacity += int(capacities[id])
-	var survival_bonus := maxi(0, kept_tokens - surviving_capacity)
-	var capacity_used := maxi(0, kept_tokens - staying_capacity)
-	if staying_capacity > 0:
-		capacity_used = maxi(0, capacity_used - survival_bonus)
+			staying_capacity += float(capacities[id])
+	var survival_bonus := maxf(0.0, float(kept_cost) - surviving_capacity)
+	var capacity_used := maxf(0.0, float(kept_cost) - staying_capacity)
+	if staying_capacity > 0.0:
+		capacity_used = maxf(0.0, capacity_used - survival_bonus)
 	var already_used := _used_unload_capacity(state, side, str(target.get("hex", "")))
 	var remaining := _unload_capacity(state, side, str(target.get("hex", ""))) - already_used
-	if capacity_used > remaining:
+	if int(capacity_used) > remaining:
 		if not stay.is_empty():
 			return Result.failure("airlift_landing", "留场选择仍不足以释放目标机场的卸载容量")
 		if choices.is_empty():
 			return Result.failure("airlift_landing", "目标机场卸载容量不足，且没有可留场运输机")
 		return Result.success({"kind": "choose-landing", "candidates": choices,
-			"delivered": kept_tokens, "remaining": remaining,
-			"cargo": {"unitIds": [], "tokens": kept_tokens}})
+			"delivered": kept_cost, "remaining": remaining,
+			"cargo": {"unitIds": kept_units, "tokens": kept_tokens}})
 
 	var next: Dictionary = state.duplicate(true)
 	var pieces: Array = []
@@ -201,9 +267,16 @@ static func settle(state: Dictionary, side: String, target: Dictionary,
 	next["pieces"] = pieces
 	if kept_tokens > 0:
 		next["dumps"] = SupplyDumps.credit(next, side, str(target.get("hex", "")), kept_tokens)
+	var landed := GroundAirlift.unload(next, side, str(target.get("hex", "")), kept_units, lost_units, data)
+	if not landed.ok:
+		return landed
+	next = landed.value
 	var settled: Dictionary = airlift.duplicate(true)
 	settled["unloading"] = {"delivered": kept_tokens, "lost": tokens - kept_tokens,
 		"capacityUsed": capacity_used}
+	if not ground.is_empty():
+		settled.unloading["deliveredUnits"] = kept_units
+		settled.unloading["lostUnits"] = lost_units
 	return Result.success({"kind": "unloaded", "state": next, "airlift": settled})
 
 

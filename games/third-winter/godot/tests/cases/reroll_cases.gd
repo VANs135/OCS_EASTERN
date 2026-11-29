@@ -23,7 +23,9 @@ static func run(ctx: Dictionary) -> void:
 		if str(scenario.get("name", "")) == "air-combat":
 			var saw_air_combat := false
 			for step: Dictionary in scenario.steps:
-				if step.expected.get("reroll", {}).get("current", {}).get("site", {}).get("kind", "") == "air-combat":
+				var reroll: Variant = step.expected.get("reroll")
+				if reroll is Dictionary \
+						and str((reroll.get("current", {}) as Dictionary).get("site", {}).get("kind", "")) == "air-combat":
 					saw_air_combat = true
 			ctx.expect.call(saw_air_combat, "08 空军空战骰进入重掷窗口")
 		var record := {"state": scenario.base.duplicate(true), "revision": 0, "receipts": []}

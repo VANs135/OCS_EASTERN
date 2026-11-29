@@ -16,7 +16,7 @@ const ScorpionView := preload("res://scripts/view/scorpion_view.gd")
 const FIXTURE_REL := "../../../dist/godot/08-air.json"
 const AIR_TYPES := ["launch-air-mission", "respond-interception", "choose-air-aborts",
 	"choose-air-combat-unit", "choose-flak-loss", "return-aircraft", "settle-airfield-capacity",
-	"choose-airlift-landing"]
+	"choose-airlift-landing", "choose-airlift-cargo"]
 const BARRAGE_TYPES := ["declare-artillery-barrage", "choose-barrage-terrain", "assign-barrage-loss"]
 
 
@@ -54,9 +54,10 @@ static func _check_menus(ctx: Dictionary, fixture: Dictionary, data: Dictionary)
 	var train_case: Dictionary = _case_of(cases, "trainbusting")
 	var airlift_case: Dictionary = _case_of(cases, "airliftSupply")
 	var airlift_landing_case: Dictionary = _case_of(cases, "airliftLanding")
+	var airlift_ground_case: Dictionary = _case_of(cases, "airliftGround")
 	if barrage_case.is_empty() or patrol_case.is_empty() or transfer_case.is_empty() \
 			or airfield_case.is_empty() or train_case.is_empty() or airlift_case.is_empty() \
-			or airlift_landing_case.is_empty():
+			or airlift_landing_case.is_empty() or airlift_ground_case.is_empty():
 		expect.call(false, "08 空军菜单探针缺少对照用例")
 		return
 	var target := {"kind": "hex", "hex": "s13.05"}
@@ -130,6 +131,19 @@ static func _check_menus(ctx: Dictionary, fixture: Dictionary, data: Dictionary)
 		if landing_submit.ok:
 			_compare_slice(ctx, landing_submit.value.record.state, airlift_landing_case.steps[1].after,
 				"08 空军菜单 空运留场提交")
+	var ground_menu: Array = ScorpionView.menu_entries(airlift_ground_case.state, "soviet",
+		{"hex": "s18.11"}, data)
+	var ground_action: Variant = _find_cargo_action(ground_menu)
+	expect.call(ground_action != null and not (ground_action.get("cargoUnitIds", []) as Array).is_empty(),
+		"08 空军菜单 地面单位空运行")
+	if ground_action != null:
+		var ground_submit: Dictionary = _submit_state(_direct_state(airlift_ground_case.state),
+			ground_action, "soviet", data)
+		expect.call(ground_submit.ok, "08 空军菜单 地面单位空运可提交 · %s" % str(ground_submit.get(
+			"errorMessage", "")))
+		if ground_submit.ok:
+			_compare_slice(ctx, ground_submit.value.record.state, airlift_ground_case.steps[0].after,
+				"08 空军菜单 地面单位空运提交")
 	var after_return: Dictionary = _replay(transfer_case, data, 1)
 	var capacity_menu: Array = ScorpionView.menu_entries(after_return, "soviet", {}, data)
 	var capacity: Variant = _find_action(capacity_menu, "settle-airfield-capacity", null)
@@ -243,6 +257,16 @@ static func _find_stay_action(menu: Array) -> Variant:
 		for action: Dictionary in entry.get("actions", []):
 			if str(action.get("type", "")) == "choose-airlift-landing" \
 					and (action.get("unitIds", []) as Array).size() == 1:
+				return action
+	return null
+
+
+static func _find_cargo_action(menu: Array) -> Variant:
+	for entry: Dictionary in menu:
+		for action: Dictionary in entry.get("actions", []):
+			if str(action.get("type", "")) == "launch-air-mission" \
+					and str(action.get("mission", "")) == "transport" \
+					and not (action.get("cargoUnitIds", []) as Array).is_empty():
 				return action
 	return null
 
@@ -398,11 +422,18 @@ static func _snapshot(state: Dictionary) -> Dictionary:
 	for base: Dictionary in (state.get("airBases", []) as Array):
 		air_bases.append({"hex": str(base.get("hex", "")), "side": str(base.get("side", "")),
 			"level": int(base.get("level", 0))})
+	var ground: Array = []
+	var activity: Dictionary = state.get("groundActivity", {}) if state.get("groundActivity") is Dictionary else {}
+	for raw_id: Variant in (activity.get("airlifted", []) as Array):
+		var id := str(raw_id)
+		var unit: Dictionary = (state.get("units", {}) as Dictionary).get(id, {})
+		ground.append({"id": id, "hex": str(unit.get("hex", ""))})
 	return {
 		"pieces": pieces,
 		"dumps": state.get("dumps", {}),
 		"airMission": state.get("airMission"),
 		"airHistory": state.get("airHistory", []),
+		"ground": ground,
 		"airfieldCapacityChoice": state.get("airfieldCapacityChoice"),
 		"barrage": state.get("barrage"),
 		"barrageHistory": state.get("barrageHistory", []),
