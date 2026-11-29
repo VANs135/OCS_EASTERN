@@ -225,3 +225,14 @@ node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain
 - 地图初始倍率给到 0.32 并把镜头落在盘面算子重心（合版图几何中心是空白的西岸）；同格超过四枚算子时点击该格翻页，侧栏显示当前页。08 的适配倍率高于该下限，行为不变。
 
 当前六参数 Godot 无头回归 **4117/4117**，全仓 `npm run check` 通过，第三冬 TS **689/689**。01 仍是只读初设盘面：战役回合、补给 trace、铁路/换轨、VP、RVGK/STE/KG、伏尔加渡口与工事施工均未原生实现；RVGK/Railhead 依赖印刷图面，暂不另画算子。
+
+## 2026-11-29 剧本 01 铁路轨距与当前 Railhead
+
+在接补给 trace 之前，先把 01 的铁路状态做成可复用规则层：
+
+- 新增 `works/third-winter/rules/dnieper_rail.gd`。`edge(graph, ledger, from, to)` 复刻 `campaignRailEdge`：先确认邻接、印刷 `rail` 与 Kherson 铁路轮渡排除，再用当前 `ledger` 覆盖印刷轨距；返回 `gauge`（`standard`/`broad`）与 `multiTrack`。`can_trace` 按 `ttwRailGauge` 归一后判断阵营。
+- `railheads(graph, junctions, ledger)` 复刻 `campaignRailheads`：从 ledger 端点和初设 8 个 Railhead 标记出发遍历连通铁路，只有“同时接触两种轨距、且至少一种轨距仅一条边到达”的格才是当前端头。空 ledger 在 01 实盘推出 **15** 个端头（含 `B50.1`/`B54.0`/`B59.0` 等缝边格），与 TS 逐格逐轨一致；初设标记只作起点，不当作当前位置。
+- `supply_trace.gd` 新增公开 `rail_can_trace`，`_gauge` 把 01 的 `standard`/`broad` 归一为 `axis`/`soviet` 再与 side 比较；08 数据里的 `axis`/`soviet` 原样通过，行为不变。此前 01 的 `railCanTrace` 因轨距名与阵营名不同会恒为 false。
+- `tests/cases/dnieper_rail_cases.gd`：校验 1831 条铁路边（1478 单线/353 复线、1545 标准轨/286 宽轨）、每条铁路边都有轨距且轨距表不夹非铁路边；逐条比对 15 个端头的邻轨；验证宽轨/标准轨/轮渡/无铁路边的 trace 判定与 08 回归；再用单边换轨 ledger 验证端头会从 `B43.20` 移到 `B44.19`。
+
+六参数 Godot 无头回归 **4156/4156**（较上一切片 +39），全仓 `npm run check` 通过，第三冬 TS **689/689**。下一段才是铁路工兵 13.3f-B 整格换轨、铁路运输与 01 补给 trace facts；当前只完成只读轨距/端头判定，未接会话命令。

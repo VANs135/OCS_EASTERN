@@ -4,6 +4,7 @@ extends RefCounted
 ## printed rail gauge, printed unloading sites, TTW terrain costs and the Axis Kessel exception.
 
 const TerrainCost := preload("res://works/third-winter/rules/terrain_cost.gd")
+const DnieperRail := preload("res://works/third-winter/rules/dnieper_rail.gd")
 const SupplyNetwork := preload("res://scripts/rules/series/supply_network.gd")
 
 
@@ -30,7 +31,7 @@ static func network(graph: Dictionary, position: Dictionary, side: String, weath
 		"incomingNeighbors": neighbors,
 		"detrainable": func(hex: String) -> bool: return detrainable(graph, position, hex),
 		"railCanTrace": func(from: String, to: String) -> bool:
-			return _has_rail(graph, from, to) and _gauge(graph, from, to) == side,
+			return rail_can_trace(graph, from, to, side),
 		"traceCost": func(from: String, to: String, mobility: String) -> Variant:
 			return TerrainCost.trace_step_cost(graph, from, to, mobility, weather),
 	}
@@ -50,8 +51,14 @@ static func _has_rail(graph: Dictionary, from: String, to: String) -> bool:
 	return edge != null and edge.get("rail") != null
 
 
+## TTW 1.2 国籍轨距：01 印刷 standard/broad，08 印刷 axis/soviet；
+## 两种命名都归一到阵营后再与 side 比较。
+static func rail_can_trace(graph: Dictionary, from: String, to: String, side: String) -> bool:
+	return _has_rail(graph, from, to) and _gauge(graph, from, to) == side
+
+
 static func _gauge(graph: Dictionary, from: String, to: String) -> String:
-	return str(graph.get("railGauge", {}).get(TerrainCost.edge_key(from, to), "axis"))
+	return DnieperRail.gauge_side(str(graph.get("railGauge", {}).get(TerrainCost.edge_key(from, to), "axis")))
 
 
 ## Kind is renamed to the work vocabulary: the series 'self-contained' source is the Axis Kessel.
