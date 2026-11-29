@@ -422,6 +422,8 @@ static func _complete(state: Dictionary, window: Dictionary) -> Dictionary:
 			return Result.failure(ERROR_FEEDING_UNMIGRATED, "还有损耗未分配")
 	state.erase("supplyPhase")
 	state["lateTurnSegment"] = "movement"
+	# 反应阶段换人行动，移动记录另起一本账。
+	state["groundMovement"] = {"moved": [], "zocLocks": []}
 	var cursor: Dictionary = state.get("cursor", {})
 	cursor["phase"] = "reaction"
 	state["cursor"] = cursor

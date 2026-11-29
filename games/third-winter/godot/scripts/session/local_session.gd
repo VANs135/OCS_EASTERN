@@ -13,6 +13,7 @@ const DnieperView := preload("res://scripts/view/dnieper_view.gd")
 const DnieperOpening := preload("res://works/third-winter/scenarios/01-dnepr-battles/opening.gd")
 const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaign.gd")
 const DnieperReinforcement := preload("res://works/third-winter/rules/dnieper_reinforcement.gd")
+const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
 const Result := preload("res://scripts/core/result.gd")
 const NativeStore := preload("res://scripts/session/native_store.gd")
 
@@ -143,6 +144,10 @@ func _render() -> Dictionary:
 
 func _actor() -> String:
 	if _is_dnieper_session():
+		# 反应阶段由非行动方操作（OCS 2.2），其余阶段沿用当前行动方。
+		var cursor: Dictionary = _record.state.get("cursor", {})
+		if cursor.has("phasing"):
+			return DnieperMovement.acting_side(cursor)
 		return DnieperOpening.SEAT
 	return ScorpionView.decision_side(_record.state)
 

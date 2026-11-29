@@ -49,7 +49,7 @@ static func project(record: Dictionary, selection: Dictionary, data: Dictionary,
 		"roster": roster, "stack": stack, "stacking": [], "unitId": unit_id if unit_id != "" else null,
 		"unitIds": [unit_id] if unit_id != "" else [], "hex": selected_hex if selected_hex != "" else null,
 		"route": [],
-		"actions": _actions(record, data, selection), "menu": [], "ended": false,
+		"actions": _actions(record, data, selection, viewer), "menu": [], "ended": false,
 		"transportStock": [], "breakdownStock": [], "frame": frame,
 	}
 
@@ -57,7 +57,10 @@ static func project(record: Dictionary, selection: Dictionary, data: Dictionary,
 ## 移动段只投影本方地面战斗算子；机械化单位付油后才能离开出发格。
 static func _roster(state: Dictionary, data: Dictionary, viewer: String) -> Array:
 	var cursor: Dictionary = state.get("cursor", {})
-	if str(cursor.get("phase", "")) != "movement" or str(cursor.get("phasing", "")) != viewer:
+	var phase := str(cursor.get("phase", ""))
+	if phase != "movement" and phase != "reaction":
+		return []
+	if DnieperMovement.acting_side(cursor) != viewer:
 		return []
 	var definitions: Dictionary = data.get("view", {}).get("catalog", {}).get("definitions", {})
 	var moved := {}
@@ -113,6 +116,12 @@ static func _phase_label(cursor: Dictionary, state: Dictionary) -> String:
 		return label
 	if phase == "ended":
 		return "对局结束"
+	if phase == "reaction":
+		if str(state.get("lateTurnSegment", "")) == "shooting":
+			return "反应 · 炮击"
+		return "反应 · 移动"
+	if phase == "combat":
+		return "战斗 · 炮击" if str(state.get("lateTurnSegment", "")) == "shooting" else "战斗"
 	if phase == "movement":
 		if str(state.get("movementSegment", "")) == "breakout":
 			return "移动 · 突破"
@@ -122,7 +131,8 @@ static func _phase_label(cursor: Dictionary, state: Dictionary) -> String:
 	return phase
 
 
-static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary = {}) -> Array:
+static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary = {},
+		viewer: String = "") -> Array:
 	var revision := int(record.get("revision", 0))
 	var state: Dictionary = record.state
 	var cursor: Dictionary = state.get("cursor", {})
@@ -226,6 +236,19 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 			rows.append({"key": "action:%d:phase-close" % revision, "label": "结束移动阶段（进入补给）",
 				"actions": [{"type": "complete-campaign-movement-phase"}]})
 		return rows
+	if phase == "reaction":
+		var side := DnieperMovement.acting_side(cursor)
+		if viewer != "" and side != viewer:
+			return []
+		var reaction_rows := []
+		if str(state.get("lateTurnSegment", "")) == "movement":
+			var stack_row := _stack_action(state, data, side, selection, revision)
+			if not stack_row.is_empty():
+				reaction_rows.append(stack_row)
+			reaction_rows.append({"key": "action:%d:reaction-close" % revision,
+				"label": "结束反应阶段（进入战斗）",
+				"actions": [{"type": "complete-campaign-reaction"}]})
+		return reaction_rows
 	return []
 
 

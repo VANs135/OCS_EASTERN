@@ -16,8 +16,20 @@ const TYPE_END_PHASE := "complete-campaign-movement-phase"
 const MODES := ["combat", "move", "strat"]
 
 
-static func apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
+## OCS 2.2：反应阶段由非行动方行动，`cursor.phasing` 保持不变。
+static func acting_side(cursor: Dictionary) -> String:
+	var phasing := str(cursor.get("phasing", ""))
+	if str(cursor.get("phase", "")) != "reaction":
+		return phasing
+	return "soviet" if phasing == "axis" else "axis"
+
+
+## reaction=true 时改走反应阶段的放行口径：非行动方、lateTurnSegment 仍为 movement。
+static func apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary,
+		reaction: bool = false) -> Dictionary:
 	var kind := str(action.get("type", ""))
+	if reaction and kind != TYPE_MOVE:
+		return Result.failure("campaign_action_unavailable", "反应阶段只接地面移动与阶段收口")
 	if kind == TYPE_END_BREAKOUT:
 		return _complete_breakout(state, actor)
 	if kind == TYPE_END_MOVEMENT:
@@ -47,7 +59,7 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	var path := []
 	for hex: Variant in raw_path:
 		path.append(str(hex))
-	var checked := check_stack(state, actor, unit_ids, path, data)
+	var checked := check_stack(state, actor, unit_ids, path, data, reaction)
 	if not checked.ok:
 		return Result.failure(str(checked.errorCode), str(checked.message))
 	var next: Dictionary = state.duplicate(true)
@@ -70,7 +82,8 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 
 
 ## 同格堆叠校验：每枚都走同一路线，各付各的 MP；任何一枚不合格整次拒绝。
-static func check_stack(state: Dictionary, actor: String, unit_ids: Array, path: Array, data: Dictionary) -> Dictionary:
+static func check_stack(state: Dictionary, actor: String, unit_ids: Array, path: Array, data: Dictionary,
+		reaction: bool = false) -> Dictionary:
 	var first_hex := ""
 	var enemy_combat := {}
 	var to := ""
@@ -81,7 +94,7 @@ static func check_stack(state: Dictionary, actor: String, unit_ids: Array, path:
 			first_hex = hex
 		elif hex != first_hex:
 			return _refuse("movement_stack_mixed", "整堆移动的单位必须在同一格")
-		var checked := check(state, actor, unit_id, path, data)
+		var checked := check(state, actor, unit_id, path, data, reaction)
 		if not checked.ok:
 			return checked
 		enemy_combat = checked.enemyCombat
@@ -92,14 +105,23 @@ static func check_stack(state: Dictionary, actor: String, unit_ids: Array, path:
 
 
 ## 纯校验：视图的“移动到 X”与规则落地共用。
-static func check(state: Dictionary, actor: String, unit_id: String, path: Array, data: Dictionary) -> Dictionary:
+static func check(state: Dictionary, actor: String, unit_id: String, path: Array, data: Dictionary,
+		reaction: bool = false) -> Dictionary:
 	var cursor: Dictionary = state.get("cursor", {})
-	if str(cursor.get("phase", "")) != "movement":
-		return _refuse("movement_phase", "当前不是移动阶段")
-	if str(cursor.get("phasing", "")) != actor:
-		return _refuse("movement_wrong_side", "只有当前行动方可以移动")
-	if str(state.get("movementSegment", "")) != "movement":
-		return _refuse("movement_breakout", "突破段尚未结束")
+	if reaction:
+		if str(cursor.get("phase", "")) != "reaction":
+			return _refuse("movement_phase", "当前不是反应阶段")
+		if acting_side(cursor) != actor:
+			return _refuse("movement_wrong_side", "反应阶段只有非行动方可以移动")
+		if str(state.get("lateTurnSegment", "")) != "movement":
+			return _refuse("movement_breakout", "反应阶段的移动段已经结束")
+	else:
+		if str(cursor.get("phase", "")) != "movement":
+			return _refuse("movement_phase", "当前不是移动阶段")
+		if str(cursor.get("phasing", "")) != actor:
+			return _refuse("movement_wrong_side", "只有当前行动方可以移动")
+		if str(state.get("movementSegment", "")) != "movement":
+			return _refuse("movement_breakout", "突破段尚未结束")
 	var units: Dictionary = state.get("opening", {}).get("units", {})
 	var unit: Dictionary = units.get(unit_id, {})
 	if unit.is_empty() or str(unit.get("side", "")) != actor:

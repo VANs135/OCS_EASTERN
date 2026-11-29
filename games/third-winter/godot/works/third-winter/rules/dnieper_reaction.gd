@@ -1,0 +1,41 @@
+extends RefCounted
+
+## 剧本 01 的反应阶段（OCS 2.2 / 图表 p1 E）：非行动方按 `actingSide` 放行地面移动，
+## 复用 `dnieper_movement` 的 check/apply（reaction 口径）；收口推进到战斗。
+## 飞机/舰船轰炸尚未迁移：这里只接地面移动与阶段收口。
+
+const Result := preload("res://scripts/core/result.gd")
+const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
+
+const TYPE_MOVE := "move-campaign-ground"
+const TYPE_END := "complete-campaign-reaction"
+
+
+static func acting_side(state: Dictionary) -> String:
+	return DnieperMovement.acting_side(state.get("cursor", {}))
+
+
+static func apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary = {}) -> Dictionary:
+	var kind := str(action.get("type", ""))
+	if kind == TYPE_MOVE:
+		return DnieperMovement.apply(state, actor, action, data, true)
+	if kind == TYPE_END:
+		return _complete(state, actor)
+	return Result.failure("campaign_action_unavailable", "这项反应阶段操作尚未迁移")
+
+
+## 收口反应阶段：cursor 推进到 combat，lateTurnSegment 置 shooting（对照 campaign-late-turn.ts）。
+static func _complete(state: Dictionary, actor: String) -> Dictionary:
+	var cursor: Dictionary = state.get("cursor", {})
+	if str(cursor.get("phase", "")) != "reaction":
+		return Result.failure("campaign_reaction_closed", "当前不是反应阶段")
+	if acting_side(state) != actor:
+		return Result.failure("campaign_reaction_wrong_side", "只有非行动方可以结束反应阶段")
+	if str(state.get("lateTurnSegment", "")) != "movement":
+		return Result.failure("campaign_reaction_segment_closed", "反应阶段的移动段已经结束")
+	var next: Dictionary = state.duplicate(true)
+	next.erase("groundMovement")
+	next.lateTurnSegment = "shooting"
+	next.cursor = {"first": str(cursor.get("first", actor)), "phasing": str(cursor.get("phasing", "")),
+		"phase": "combat"}
+	return Result.success(next)
