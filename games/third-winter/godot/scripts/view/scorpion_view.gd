@@ -746,6 +746,22 @@ static func map_stacks(state: Dictionary, data: Dictionary) -> Array:
 			stacks[hex].push_front(counter)
 		else:
 			stacks[hex].append(counter)
+	# OCS 16.0 — Hedgehog levels are printed on the map over the hex.
+	if state.kind == "playing":
+		var hedgehogs: Dictionary = state.get("hedgehogs", {})
+		for hex: String in hedgehogs:
+			var entry: Variant = hedgehogs[hex]
+			if not entry is Dictionary:
+				continue
+			var hedgehog_side := str((entry as Dictionary).get("side", ""))
+			var hedgehog_level := int((entry as Dictionary).get("level", 0))
+			if hedgehog_side != "axis" and hedgehog_side != "soviet":
+				continue
+			var hedgehog_asset := _marker_asset(data, "Hedgehog %d" % hedgehog_level)
+			if hedgehog_asset.is_empty():
+				continue
+			push.call({"id": "hedgehog:%s" % hex, "hex": hex, "asset": hedgehog_asset,
+				"label": "%s %d 级工事" % ["轴心" if hedgehog_side == "axis" else "苏军", hedgehog_level]})
 	# OCS 14.8b — Trainbusting markers are map counters, drawn before the units in the hex.
 	if state.kind == "playing":
 		for marker: Variant in state.get("trainbusting", []):

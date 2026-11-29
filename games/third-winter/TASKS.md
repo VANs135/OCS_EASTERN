@@ -30,6 +30,8 @@
 
 - [x] 2026-11-29 08 空军地图徽标：`scorpion_view.map_stacks` 按 `scorpion-map-counters.ts` 给任务中飞机标“飞”、待返航标“返”，非激活仍标“停”，并把执行任务/待返航的机计数器压到同格单位之上；`air_cases.gd` 从 `barragePatrol` 的起飞与炮击后状态分别验证“飞”“返”和叠层首位。Godot 六参数 **4069/4069**，全仓检查通过，第三冬 TS **689/689**。
 
+- [x] 2026-11-29 08 工事地图标记：`scorpion_view.map_stacks` 按 `scorpion-map-counters.ts` 遍历 `state.hedgehogs`，用 `Hedgehog 1–4` 印刷面画 `hedgehog:<hex>` 标记，标签保留归属与等级；`08-opening-data` 补四张工事面，`move_menu_cases.gd` 验证 `s15.14` 的轴心 2 级工事可见且带贴图。Godot 六参数 **4071/4071**，全仓检查通过，第三冬 TS **689/689**。
+
 - [x] 2026-11-29 08 空军掷骰重掷窗口：`Reroll.apply`（`reroll.gd`）把 `launch-air-mission`、`respond-interception`、`choose-air-aborts`、`choose-air-combat-unit` 纳入 `OFFER_ACTIONS`，Flak、空战与机场/破路设施表骰统一走 `resolve-reroll`；新增 `08-reroll.json` 的 `air-flak` 与 `air-combat` 场景，验证首窗站点 `flak`/`air-combat`、持有方归属、保留后继续设施骰或损失骰与返航，比较扩展 `pieces / airMission / airHistory / trainbusting / airfieldCapacityChoice`。Godot 六参数 **3950/3950**，全仓检查通过，第三冬 TS **689/689**。
 
 - [x] 2026-11-29 08 原生机场炮击与破路：`Barrage` 新增设施表读取/单骰入口，`AirBarrage` 支持 `air-base` 与 `trainbusting`；机场损伤、驻机逐架损失骰与超容选择、破路标记去重均按 TS 同序结算。侧栏新增机场炮击与破路行；`08-air.json` 扩为 6 接受/8 拒绝，比较新增 `airBases`、`trainbusting` 与设施表结果。Godot 六参数 **3906/3906**，全仓检查通过，第三冬 TS **689/689**。空运/空投、反坦克筛选待接；空军重掷已由下一批接入。

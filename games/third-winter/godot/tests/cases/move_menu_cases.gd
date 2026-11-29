@@ -74,6 +74,26 @@ static func run(ctx: Dictionary) -> void:
 	_fuel_rows(ctx, bundle, state, blocked)
 	_trainbusting_movement(ctx, bundle, state, blocked)
 	_trainbusting_cleanup(ctx, bundle, state)
+	_hedgehog_markers(ctx, bundle, state)
+
+
+## OCS 16.0 — 盘面工事等级要画成标记，等级和归属都不能丢。
+static func _hedgehog_markers(ctx: Dictionary, bundle: Dictionary, state: Dictionary) -> void:
+	var expect: Callable = ctx.expect
+	var hex := "s15.14"
+	var marked: Dictionary = state.duplicate(true)
+	marked["hedgehogs"] = {hex: {"side": "axis", "level": 2}}
+	var shown: Dictionary = {}
+	for stack: Dictionary in ScorpionView.map_stacks(marked, bundle):
+		if str(stack.get("hex", "")) != hex:
+			continue
+		for page: Array in stack.get("pages", []):
+			for counter: Dictionary in page:
+				if str(counter.get("id", "")) == "hedgehog:" + hex:
+					shown = counter
+	expect.call(not shown.is_empty() and str(shown.get("label", "")) == "轴心 2 级工事",
+		"工事标记出现在地图 %s · %s" % [hex, str(shown.get("label", ""))])
+	expect.call(not str(shown.get("asset", "")).is_empty(), "工事标记带印刷面")
 
 
 ## OCS 14.8b-c — 破路标记只妨碍对方：地面移动进格多付 1 MP，同一格多枚标记也只加一次。
