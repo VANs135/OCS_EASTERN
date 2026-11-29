@@ -32,6 +32,8 @@
 
 - [x] 2026-11-29 08 油料地图徽标：`scorpion_view._ground_badges` 按 `scorpion-map-counters.ts` 给批量油覆盖的算子画 `misc_fueled`/`misc_fueled-Sv.png`，给单枚已加油算子标“油”；同时把无 `definition` 的合成单位改成容错读取，避免地图投影因测试态缺字段中断。`fuel_menu_cases.gd` 用真实 `setup:land:id:2703:1` 验证两种徽标。Godot 六参数 **4073/4073**，全仓检查通过，第三冬 TS **689/689**。
 
+- [x] 2026-11-29 剧本 01 原生验收底座（数据层）：新增 `godot-dnieper-opening-data.mjs`，从 TS `prepareDnieperBoard` 导出 `01-opening-data.json`（8680 格、25653 格边、824 枚地面/指挥部算子、105 架飞机、58 个 HQ、18 处初设工事、63 回合），包结构与 08 相同；`scorpion_opening_data.gd` 改为 `read_for(path, scenario_id)`，08 的 `read(path)` 保持原行为。新增 `godot-dnieper-terrain.mjs` 导出三列 × 三机动共 **230877** 条逐边取费（数值取 TS `ttwOrdinaryTerrainCost`）。`terrain_cost.gd` 新增 `campaign_ordinary_step_cost`（只结算目的格与格边，出发格不设门槛；`scorpionStepCost` 的 null 门槛只属 08），并把 `ordinary_terrain_cost` 的格边加成对齐 TS：仅 `blocked` 计 null，其余未列名格边按 0。`dnieper_cases.gd` 校验同指纹、邻接双向对称、初设/工事/机场/补给全在可玩格与三列逐条取费。Godot 六参数 **4094/4094**，全仓检查通过，第三冬 TS **689/689**。伏尔加渡口/冰面取费与 01 会话、投影、回合流程未迁移。
+
 - [x] 2026-11-29 08 工事地图标记：`scorpion_view.map_stacks` 按 `scorpion-map-counters.ts` 遍历 `state.hedgehogs`，用 `Hedgehog 1–4` 印刷面画 `hedgehog:<hex>` 标记，标签保留归属与等级；`08-opening-data` 补四张工事面，`move_menu_cases.gd` 验证 `s15.14` 的轴心 2 级工事可见且带贴图。Godot 六参数 **4071/4071**，全仓检查通过，第三冬 TS **689/689**。
 
 - [x] 2026-11-29 08 空军掷骰重掷窗口：`Reroll.apply`（`reroll.gd`）把 `launch-air-mission`、`respond-interception`、`choose-air-aborts`、`choose-air-combat-unit` 纳入 `OFFER_ACTIONS`，Flak、空战与机场/破路设施表骰统一走 `resolve-reroll`；新增 `08-reroll.json` 的 `air-flak` 与 `air-combat` 场景，验证首窗站点 `flak`/`air-combat`、持有方归属、保留后继续设施骰或损失骰与返航，比较扩展 `pieces / airMission / airHistory / trainbusting / airfieldCapacityChoice`。Godot 六参数 **3950/3950**，全仓检查通过，第三冬 TS **689/689**。

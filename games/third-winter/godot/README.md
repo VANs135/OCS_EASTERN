@@ -163,7 +163,7 @@ godot --headless --path games/third-winter/godot --script res://tests/runner.gd 
 node --experimental-strip-types games/third-winter/scripts/godot-logistics.mjs 'D:/war game/OCS各作数据库/OCS第三个冬天'
 ```
 
-`tests/cases/logistics_cases.gd` 自动加载 `dist/godot/08-logistics.json`，检查同指纹、逐步盘面/货载/MP/库存/RNG/阶段义务、拒绝原子性、同 ID 重试、过期修订和真实菜单提交。当前完整 Godot 无头回归 **4073/4073**，全仓 `npm run check` 通过，第三冬 TS **689/689**。
+`tests/cases/logistics_cases.gd` 自动加载 `dist/godot/08-logistics.json`，检查同指纹、逐步盘面/货载/MP/库存/RNG/阶段义务、拒绝原子性、同 ID 重试、过期修订和真实菜单提交。当前完整 Godot 无头回归 **4094/4094**，全仓 `npm run check` 通过，第三冬 TS **689/689**。
 
 本轮发现实库与旧缓存指纹不同，已按当前资料重生成整套 08 对照，未改外部数据库。后续若数据指纹改变，应重生成初设与全部对应 oracle，保留指纹门禁。
 
@@ -193,4 +193,22 @@ node --experimental-strip-types games/third-winter/scripts/godot-air.mjs 'D:/war
 
 空运补给由 `air_transport.gd` 按 `scorpion-airlift.ts` 的补给分支结算：装载扣减 `supplySource` 库存并校验三档运力模式航程，卸载按目标机场 `2 × max(1, level)` 容量、留场运输机与同阶段已用容量结算，补给落地带 `unloaded` 戳。地面单位空运另由 `ground_airlift.gd` 按移动面运输当量装载，抵达后落格、撤 `moved`、记入 `airlifted`；`08-air.json` 的 `airliftGround` 用两架 Li.2 从 `s18.07` 运 2T 步行单位到 `s18.11`，菜单从选中格真实提交并逐步比对。幸存运力不足时 `choose-airlift-cargo` 由 `air_transport.gd` 按 TS maximal 条件枚举地面单位子集与补给点数的全部合法组合，侧栏逐条提交；`air_cases.gd` 的合成探针覆盖保留一个单位并损失另一个的 `GroundAirlift.unload` 损失分支。空投由 `airdrop.gd` 按 `scorpion-air-drop.ts` 的 Active/Aborted 运力与跳伞表结算，`drop_plan.gd` 接计划/延后/取消；`08-air.json` 用合成 `4301` 单位验证地面空投、补给空投与处置窗口。反坦克 Flak 损失栈按 TTW 2.2f(D) 只筛 `tankBuster` 面，`air_cases.gd` 用合成 `Ge Hs.129` 与 `Ge Ju.87D` 的探针验证普通机不被损失；反坦克空中炮击同表接 `prepare` 的目标/强度/观察员门禁、`execute` 的非 `other` 守军检查、+1 与结果覆盖、`lossCandidates` 及分配拒绝。专规坦克杀手仅 `Hs.129` 与 `Ju.87G`，08 初设未编入这两型，故不生成实库用例。破路标记现由 `scripts/rules/series/trainbusting.gd` 消费：敌方标记使地面进格 +1 MP、多枚同格不叠加，`Overrun.check` 把该加值计入 3 MP 进格门槛；清理阶段按 14.8d 移除对方标记。`scorpion_view.map_stacks` 按 `scorpion-map-counters.ts` 读取 `state.trainbusting`，把轴心/苏军标记画在对应格；`08-opening-data` 补两张标记面。同一叠层给任务中飞机标“飞”、待返航标“返”，并压在同格单位之上；盘面工事按 `state.hedgehogs` 画 1–4 级标记；地面算子按 `hasScorpionBulkFuel`/`fueled` 画批量油或单枚油徽标。`move_menu_cases.gd`、`air_cases.gd`、`fuel_menu_cases.gd` 与 `overrun_cases.gd` 分别覆盖移动取费、地图标记与飞机徽标、工事标记、油料徽标、清理和 `s15.14 → s16.13` Rough 边的突袭门槛。
 
-当前六参数 Godot 无头回归 **4073/4073**，全仓 `npm run check` 通过，第三冬 TS **689/689**。未迁移：正式存档续档的跨窗口锁/版本迁移/存档列表 UI 与全剧本验收；延补队已接。详见[空军任务切片](../docs/2026-11-29-08原生空军任务.md)。
+当前六参数 Godot 无头回归 **4094/4094**，全仓 `npm run check` 通过，第三冬 TS **689/689**。未迁移：正式存档续档的跨窗口锁/版本迁移/存档列表 UI 与全剧本验收；延补队已接。详见[空军任务切片](../docs/2026-11-29-08原生空军任务.md)。
+
+## 2026-11-29 剧本 01 原生验收底座（数据层）
+
+剧本 01「第聂伯河战役」是覆盖几乎全部专规的验收底座（A–D 四图、8680 可玩格、63 回合、774 条初设、105 架飞机、58 个 HQ、18 处初设工事、RVGK/KG/STE/Wrong Gauge/Pontoon 与双 VP 轨），第一批只接数据层：
+
+- `scripts/godot-dnieper-opening-data.mjs` 从 TS `prepareDnieperBoard` 导出 `dist/godot/01-opening-data.json`，包结构与 08 一致（初设、部署、`mapGraph`、`supplySources`、`firstTurn`、`scenario`）；`scripts/data/scorpion_opening_data.gd` 的校验入口改为 `read_for(path, scenario_id)`，08 的 `read(path)` 保持原行为。
+- `scripts/godot-dnieper-terrain.mjs` 导出 `dist/godot/01-terrain.json`：dry/freeze/mud 三列 × track/truck/leg 共 230877 条逐边取费，数值直接取 TS `ttwOrdinaryTerrainCost`，并记录每格的印刷地形与格边事实。
+- `works/third-winter/rules/terrain_cost.gd` 新增 `campaign_ordinary_step_cost`：只结算目的格（Village 不另计）与格边通行事实，不设出发格门槛——`scorpionStepCost` 的出发格 null 检查只属于 08。同时把 `ordinary_terrain_cost` 的格边加成对齐 TS：只有 `blocked` 计 null，其余未列名格边按 0。
+- `tests/cases/dnieper_cases.gd` 校验包与地形对照同指纹、邻接表双向对称、初设/工事/机场/补给堆/边缘补给源全落在可玩格，再逐条比对三列取费（原生 `null`/`all`/数值与 TS 同形）。
+
+生成命令：
+
+```powershell
+node --experimental-strip-types games/third-winter/scripts/godot-dnieper-opening-data.mjs 'D:/war game/OCS各作数据库/OCS第三个冬天'
+node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain.mjs 'D:/war game/OCS各作数据库/OCS第三个冬天'
+```
+
+伏尔加格边目前只核 TEC 基线：渡口、冰面与工程桥由 `ttwVolgaMovementCost` 单独定价，尚未原生迁移；01 的会话、投影、回合流程与铁路/工事等专规仍待接，`menu.gd` 里剧本 01 仍是 `bridge: fixture`。
