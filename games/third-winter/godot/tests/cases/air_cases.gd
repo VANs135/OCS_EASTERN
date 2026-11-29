@@ -61,7 +61,8 @@ static func _check_menus(ctx: Dictionary, fixture: Dictionary, data: Dictionary)
 	expect.call(launch != null and launch.get("unitIds", []) == ["air-setup:aircraft:id:2557:1"],
 		"08 空军菜单 轰炸宣告行 · %s" % str(launch))
 	if launch != null:
-		var submitted: Dictionary = _submit_state(barrage_case.state, launch, "soviet", data)
+		var direct_state := _direct_state(barrage_case.state)
+		var submitted: Dictionary = _submit_state(direct_state, launch, "soviet", data)
 		expect.call(submitted.ok, "08 空军菜单 宣告行可提交 · %s" % str(submitted.get("errorMessage", "")))
 		if submitted.ok:
 			_compare_slice(ctx, submitted.value.record.state, barrage_case.steps[0].after,
@@ -130,7 +131,7 @@ static func _check_menus(ctx: Dictionary, fixture: Dictionary, data: Dictionary)
 		"air-base", "air-setup:aircraft:id:2557:1")
 	expect.call(airfield_action != null, "08 空军菜单 机场炮击行")
 	if airfield_action != null:
-		var airfield_submit: Dictionary = _submit_state(airfield_case.state, airfield_action, "soviet", data)
+		var airfield_submit: Dictionary = _submit_state(_direct_state(airfield_case.state), airfield_action, "soviet", data)
 		expect.call(airfield_submit.ok, "08 空军菜单 机场炮击可提交 · %s" % str(airfield_submit.get("errorMessage", "")))
 		if airfield_submit.ok:
 			_compare_slice(ctx, airfield_submit.value.record.state, airfield_case.steps[0].after,
@@ -181,7 +182,7 @@ static func _check_menus(ctx: Dictionary, fixture: Dictionary, data: Dictionary)
 		"trainbusting", "air-setup:aircraft:id:2557:1")
 	expect.call(train_action != null, "08 空军菜单 破路行")
 	if train_action != null:
-		var train_submit: Dictionary = _submit_state(train_case.state, train_action, "soviet", data)
+		var train_submit: Dictionary = _submit_state(_direct_state(train_case.state), train_action, "soviet", data)
 		expect.call(train_submit.ok, "08 空军菜单 破路可提交 · %s" % str(train_submit.get("errorMessage", "")))
 		if train_submit.ok:
 			_compare_slice(ctx, train_submit.value.record.state, train_case.steps[0].after,
@@ -272,6 +273,14 @@ static func _action_with_target_kind(menu: Array, action_type: String, target_ki
 			if (action.get("unitIds", []) as Array).has(unit_id):
 				return action
 	return null
+
+
+## 菜单提交对照不经过重掷窗口：空军夹具由 TS 直接入口生成，reroll 行为另由 08-reroll 覆盖。
+static func _direct_state(state: Dictionary) -> Dictionary:
+	var direct := state.duplicate(true)
+	direct.rerollHolder = null
+	direct.erase("reroll")
+	return direct
 
 
 static func _submit_state(state: Dictionary, action: Dictionary, seat: String, data: Dictionary) -> Dictionary:

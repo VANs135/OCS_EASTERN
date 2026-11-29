@@ -10,17 +10,19 @@ const [root] = process.argv.slice(2)
 if (!root) throw new Error('请提供第三冬资料库目录')
 const data = await loadLocalScorpion(root, fileURLToPath(dist))
 const read = async (name) => JSON.parse(await readFile(new URL('godot/' + name, dist), 'utf8'))
-const [combat, barrage, logistics, bundle] = await Promise.all([
-  read('08-combat.json'), read('08-barrage.json'), read('08-logistics.json'), read('08-opening-data.json'),
+const [combat, barrage, logistics, bundle, air] = await Promise.all([
+  read('08-combat.json'), read('08-barrage.json'), read('08-logistics.json'), read('08-opening-data.json'), read('08-air.json'),
 ])
-for (const fixture of [combat, barrage, logistics, bundle]) assert.equal(fixture.fingerprint, data.fingerprint)
+for (const fixture of [combat, barrage, logistics, bundle, air]) assert.equal(fixture.fingerprint, data.fingerprint)
 const clone = (value) => JSON.parse(JSON.stringify(value))
 const slice = (s) => ({
   combat: s.combat ?? null, rng: s.rng, units: s.units, dumps: s.dumps,
   reroll: s.reroll ?? null, rerollHolder: s.rerollHolder, rerollHistory: s.rerollHistory ?? [],
   barrage: s.barrage ?? null, barrageHistory: s.barrageHistory ?? [],
   window: s.window ?? null, pax: s.pax ?? {}, supply: s.supply ?? null,
-  arrival: s.arrival ?? null,
+  arrival: s.arrival ?? null, pieces: s.pieces ?? [], airMission: s.airMission ?? null,
+  airHistory: s.airHistory ?? [], trainbusting: s.trainbusting ?? [],
+  airfieldCapacityChoice: s.airfieldCapacityChoice ?? null,
 })
 
 function run(name, state, actions, rerolls = 0) {
@@ -98,6 +100,21 @@ const entry = run('direct-capture', capture, [['soviet', {
 assert.equal(entry.steps[0].expected.reroll, null)
 assert.equal(entry.steps[0].expected.rng.drawCount, capture.rng.drawCount + 1)
 scenarios.push(entry)
+
+const airCase = air.cases.find(({ id }) => id === 'airfieldBarrage')
+assert(airCase, '08-air 缺少机场炮击夹具')
+const airState = { ...clone(airCase.state), rerollHolder: 'soviet' }
+const airReroll = run('air-flak', airState, [['soviet', airCase.actions[0]]], 1)
+assert.equal(airReroll.steps[0].expected.reroll?.current.site.kind, 'flak')
+scenarios.push(airReroll)
+
+const fighterCase = air.cases.find(({ id }) => id === 'fighterSweep')
+assert(fighterCase, '08-air 缺少战斗机扫荡夹具')
+const fighterState = { ...clone(fighterCase.state), rerollHolder: 'soviet' }
+const fighterReroll = run('air-combat', fighterState,
+  fighterCase.actions.map((action, index) => [fighterCase.actors[index], action]), 0)
+assert(fighterReroll.steps.some(({ expected }) => expected.reroll?.current.site.kind === 'air-combat'))
+scenarios.push(fighterReroll)
 
 await writeFile(new URL('godot/08-reroll.json', dist), JSON.stringify({ fingerprint: data.fingerprint, scenarios }) + '\n')
 console.log(scenarios.map(({ name, steps }) => [name, steps.length]))

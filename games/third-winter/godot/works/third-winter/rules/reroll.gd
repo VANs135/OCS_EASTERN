@@ -5,7 +5,9 @@ extends RefCounted
 const Rng := preload("res://scripts/core/rng.gd")
 const Result := preload("res://scripts/core/result.gd")
 
-const OFFER_ACTIONS := ["choose-combat-terrain", "choose-barrage-terrain", "finish-scheduled-arrivals"]
+const OFFER_ACTIONS := ["choose-combat-terrain", "choose-barrage-terrain", "finish-scheduled-arrivals",
+	"launch-air-mission", "respond-interception", "choose-air-aborts", "choose-air-combat-unit"]
+## 空军动作也会产生 Flak、空战与设施表骰；列入后演练会保留骰序，普通无骰动作仍直接通过。
 
 var accepted: Array = []
 var consumed: int = 0

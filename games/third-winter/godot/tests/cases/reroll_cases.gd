@@ -14,6 +14,18 @@ static func run(ctx: Dictionary) -> void:
 	ctx.compare.call(fixture.fingerprint, bundle.fingerprint, "重掷同指纹")
 	_menu_and_corruption(ctx, fixture.scenarios[0], bundle)
 	for scenario: Dictionary in fixture.scenarios:
+		if str(scenario.get("name", "")) == "air-flak":
+			_menu_and_corruption(ctx, scenario, bundle)
+			ctx.expect.call(str(scenario.steps[0].expected.reroll.current.site.kind) == "flak",
+				"08 空军 Flak 骰进入重掷窗口")
+			ctx.expect.call(scenario.steps[0].expected.rerollHolder == "soviet",
+				"08 空军重掷窗口归持有方")
+		if str(scenario.get("name", "")) == "air-combat":
+			var saw_air_combat := false
+			for step: Dictionary in scenario.steps:
+				if step.expected.get("reroll", {}).get("current", {}).get("site", {}).get("kind", "") == "air-combat":
+					saw_air_combat = true
+			ctx.expect.call(saw_air_combat, "08 空军空战骰进入重掷窗口")
 		var record := {"state": scenario.base.duplicate(true), "revision": 0, "receipts": []}
 		for step: Dictionary in scenario.steps:
 			var before := record.duplicate(true)
@@ -58,7 +70,9 @@ static func _slice(state: Dictionary) -> Dictionary:
 				"reroll": state.get("reroll"), "rerollHolder": state.get("rerollHolder"), "rerollHistory": state.get("rerollHistory", []),
 		"barrage": state.get("barrage"), "barrageHistory": state.get("barrageHistory", []),
 		"window": state.get("window"), "pax": state.get("pax", {}), "supply": state.get("supply"),
-		"arrival": state.get("arrival")}
+		"arrival": state.get("arrival"), "pieces": state.get("pieces", []),
+		"airMission": state.get("airMission"), "airHistory": state.get("airHistory", []),
+		"trainbusting": state.get("trainbusting", []), "airfieldCapacityChoice": state.get("airfieldCapacityChoice")}
 
 static func _read(name: String) -> Dictionary:
 	var path := (ProjectSettings.globalize_path("res://") + "/../../../dist/godot/" + name).simplify_path()
