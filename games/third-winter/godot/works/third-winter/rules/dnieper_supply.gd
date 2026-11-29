@@ -130,9 +130,10 @@ static func detrainable_hexes(data: Dictionary) -> Dictionary:
 
 
 static func network(data: Dictionary, side: String, ice := false, units_override: Variant = null,
-		control_override: Variant = null) -> RefCounted:
+		control_override: Variant = null, weather_override := "") -> RefCounted:
 	var graph: Dictionary = data.get("view", {}).get("mapGraph", {})
-	var weather := str(data.get("opening", {}).get("weather", {}).get("ground", "dry"))
+	var weather := weather_override if weather_override != "" \
+		else str(data.get("opening", {}).get("weather", {}).get("ground", "dry"))
 	var unload := detrainable_hexes(data)
 	var cost := func(from: String, to: String, mobility: String) -> Variant:
 		return TerrainCost.campaign_trace_step_cost(graph, from, to, mobility, weather)
@@ -189,8 +190,10 @@ static func debit_dump(state: Dictionary, side: String, hex: String, tokens: int
 
 ## 当前战役盘面的网络：初设以后移动/夺取的单位与控制必须进入 trace。
 static func network_for(state: Dictionary, data: Dictionary, side: String, ice := false) -> RefCounted:
+	var weather_value: Variant = state.get("weather")
+	var weather := str((weather_value as Dictionary).get("ground", "")) if weather_value is Dictionary else ""
 	return network(data, side, ice, state.get("opening", {}).get("units", {}),
-		state.get("opening", {}).get("hexControl", {}))
+		state.get("opening", {}).get("hexControl", {}), weather)
 
 
 ## 逐枚初设单位判定；返回 id → bool，供 oracle 对照与侧栏补给态势。

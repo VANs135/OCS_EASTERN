@@ -101,6 +101,15 @@ static func run(ctx: Dictionary) -> void:
 	var stacks: Array = record.state.supplyPhase.get("attrition", [])
 	expect.call(record.state.rng.drawCount - draw_before == stacks.size() * 2,
 		"每堆缺补给掷两骰（%d 堆）" % stacks.size())
+	var has_losses := false
+	for item: Dictionary in stacks:
+		if item.get("assigned") != true and int(item.get("losses", 0)) > 0:
+			has_losses = true
+			break
+	if has_losses:
+		var attrition_view := DnieperView.project(record, {}, data, "soviet")
+		expect.call(_has_action(attrition_view, "assign-campaign-attrition"),
+			"损耗待分配时视图给出分配入口")
 	var assigned := 0
 	for item: Dictionary in record.state.supplyPhase.attrition:
 		if item.get("assigned") == true:

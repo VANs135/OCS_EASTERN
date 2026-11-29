@@ -8,6 +8,7 @@ const ScorpionView := preload("res://scripts/view/scorpion_view.gd")
 const CampaignLayout := preload("res://scripts/view/campaign_layout.gd")
 const DnieperReinforcement := preload("res://works/third-winter/rules/dnieper_reinforcement.gd")
 const DnieperSetup := preload("res://works/third-winter/rules/dnieper_setup.gd")
+const Losses := preload("res://works/third-winter/rules/dnieper_combat_losses.gd")
 const DnieperSupplyPhase := preload("res://works/third-winter/rules/dnieper_supply_phase.gd")
 const DnieperFuel := preload("res://works/third-winter/rules/dnieper_fuel.gd")
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
@@ -263,6 +264,23 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 					supply_rows.append({"key": "action:%d:supply-attrition-check" % revision,
 						"label": "检查缺补给损耗（12.8）",
 						"actions": [{"type": "check-campaign-attrition"}]})
+			"attrition":
+				var window_value: Variant = state.get("supplyPhase")
+				var stacks: Array = (window_value as Dictionary).get("attrition", []) if window_value is Dictionary else []
+				for item: Dictionary in stacks:
+					if item.get("assigned") == true:
+						continue
+					var due := int(item.get("losses", 0))
+					for raw: Variant in item.get("units", []):
+						var id := str(raw)
+						var unit: Dictionary = state.get("opening", {}).get("units", {}).get(id, {})
+						if Losses.remaining(unit) < due:
+							continue
+						supply_rows.append({"key": "action:%d:attrition-%s" % [revision, id],
+							"label": "损耗：%s" % str(unit.get("label", id)),
+							"actions": [{"type": "assign-campaign-attrition", "hex": str(item.get("hex", "")),
+								"allocation": [{"unitId": id, "steps": due}]}]})
+					break
 			_:
 				pass
 		return supply_rows
