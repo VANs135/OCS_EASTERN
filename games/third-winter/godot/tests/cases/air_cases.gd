@@ -368,19 +368,21 @@ static func _check_tank_buster_flak(ctx: Dictionary, fixture: Dictionary, data: 
 		return
 	var state: Dictionary = source_case.get("state", {}).duplicate(true)
 	var target := "s18.09"
-	var tb_def := "test:aircraft:hs129"
-	var bomber_def := "test:aircraft:bomber"
+	var tb_def := "aircraft:id:4289"
+	var bomber_def := "aircraft:id:4170"
 	data.view.catalog.definitions[tb_def] = {
-		"air": {"normal": {"range": 99, "airCombat": 3, "bombing": 2, "airArmy": null,
-			"fighter": false, "tankBuster": true, "transport": 0, "hipShoot": false},
-			"reduced": {"range": 99, "airCombat": 3, "bombing": 2, "airArmy": null,
-				"fighter": false, "tankBuster": true, "transport": 0, "hipShoot": false}}
+		"name": "Ge Hs.129",
+		"air": {"normal": {"range": 54, "airCombat": 2, "bombing": 10, "airArmy": null,
+			"fighter": false, "tankBuster": true, "transport": 0, "hipShoot": true},
+			"reduced": {"range": 54, "airCombat": 1, "bombing": 5, "airArmy": null,
+				"fighter": false, "tankBuster": true, "transport": 0, "hipShoot": true}}
 	}
 	data.view.catalog.definitions[bomber_def] = {
-		"air": {"normal": {"range": 99, "airCombat": 3, "bombing": 6, "airArmy": null,
-			"fighter": false, "tankBuster": false, "transport": 0, "hipShoot": false},
-			"reduced": {"range": 99, "airCombat": 3, "bombing": 6, "airArmy": null,
-				"fighter": false, "tankBuster": false, "transport": 0, "hipShoot": false}}
+		"name": "Ge Ju.87D",
+		"air": {"normal": {"range": 95, "airCombat": 1, "bombing": 17, "airArmy": null,
+			"fighter": false, "tankBuster": false, "transport": 0, "hipShoot": true},
+			"reduced": {"range": 95, "airCombat": 0, "bombing": 9, "airArmy": null,
+				"fighter": false, "tankBuster": false, "transport": 0, "hipShoot": true}}
 	}
 	for piece: Dictionary in (state.get("pieces", []) as Array):
 		if str(piece.get("kind", "")) != "aircraft":
