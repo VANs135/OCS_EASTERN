@@ -45,6 +45,21 @@ static func decision_side(state: Dictionary) -> String:
 		return str(state.get("rerollHolder", ""))
 	if state.kind == "setup":
 		return state.opening.seat
+	if state.kind == "playing":
+		# 空军任务/机场超容期间由规则层指定当前应答方，不能沿用 phasing/reaction。
+		if state.get("airMission") is Dictionary:
+			var step_kind := str(state.airMission.get("step", {}).get("kind", ""))
+			if step_kind == "barrage" and state.get("barrage") is Dictionary:
+				var defender := str(state.barrage.get("defender", ""))
+				if not defender.is_empty():
+					return defender
+			var pending := AirOperations.pending_actor(state)
+			if not pending.is_empty():
+				return pending
+		if state.get("airfieldCapacityChoice") is Dictionary:
+			var owner := str(state.airfieldCapacityChoice.get("side", ""))
+			if not owner.is_empty():
+				return owner
 	if str(state.cursor.phase) == "reaction":
 		return "soviet" if str(state.cursor.phasing) == "axis" else "axis"
 	return state.cursor.phasing
@@ -273,6 +288,9 @@ static func _closable_phase(phase: String) -> bool:
 static func playing_choices(state: Dictionary, side: String, selection: Dictionary,
 		data: Dictionary) -> Array:
 	if state.get("reroll") is Dictionary:
+		return []
+	# 空军任务与机场超容是阻塞窗口：只通过 menu 决策，不再暴露普通阶段命令。
+	if state.get("airMission") is Dictionary or state.get("airfieldCapacityChoice") is Dictionary:
 		return []
 	var phase := str(state.cursor.get("phase"))
 	if phase == "supply":
@@ -1168,9 +1186,18 @@ static func menu_entries(state: Dictionary, side: String, selection: Dictionary,
 	# 空军任务待应答时也锁盘：只有当事方能出决策行（会话层同样会拒其它命令）。
 	if state.get("airfieldCapacityChoice") is Dictionary:
 		_append_air_capacity_menu(state, side, data, menu)
-		if not menu.is_empty():
-			return menu
+		if menu.is_empty():
+			menu.append({"label": "等待机场超容结算", "group": "空军任务", "actions": []})
+		return menu
 	if state.get("airMission") is Dictionary:
+		var step_kind := str(state.airMission.get("step", {}).get("kind", ""))
+		if step_kind == "barrage":
+			var barrage: Variant = state.get("barrage")
+			if barrage is Dictionary:
+				_append_barrage_reply_menu(state, side, barrage, data, menu)
+			if menu.is_empty():
+				menu.append({"label": "等待空中炮击结算", "group": "空军任务", "actions": []})
+			return menu
 		if side == AirOperations.pending_actor(state):
 			_append_air_pending_menu(state, side, data, menu)
 		if not menu.is_empty():
@@ -2290,7 +2317,7 @@ static func _terrain_name(terrain: String) -> String:
 	return str(names.get(terrain, terrain))
 
 
-## 机场超容：由机场所属玩家点名超额飞机（按 id 顺序给出默认一组，玩家可换到别的条目）。
+## 机场超容：由机场所属玩家点名超额飞机，菜单给出多组可替换的子集。
 static func _append_air_capacity_menu(state: Dictionary, side: String, data: Dictionary, menu: Array) -> void:
 	var choice: Dictionary = state.get("airfieldCapacityChoice")
 	if str(choice.get("side", "")) != side:
@@ -2300,15 +2327,62 @@ static func _append_air_capacity_menu(state: Dictionary, side: String, data: Dic
 	var parked: Array = AirBases.active_at(state, side, {"kind": "hex", "hex": hex})
 	if excess <= 0 or parked.size() < excess:
 		return
-	var picked: Array = []
+	var ids: Array = []
 	for piece: Dictionary in parked:
-		picked.append(str(piece.get("id", "")))
-	picked = picked.slice(0, excess)
-	var names: Array = []
-	for id: String in picked:
-		names.append(_aircraft_name(state, id, data))
-	menu.append({"label": "超容停放 %s · %s" % [hex, "、".join(names)], "group": "空军任务",
-		"actions": [{"type": "settle-airfield-capacity", "unitIds": picked}]})
+		ids.append(str(piece.get("id", "")))
+	for picked: Array in _capacity_subsets(ids, excess):
+		var names: Array = []
+		for id: String in picked:
+			names.append(_aircraft_name(state, id, data))
+		menu.append({"label": "超容停放 %s · 停用 %s" % [hex, "、".join(names)], "group": "空军任务",
+			"actions": [{"type": "settle-airfield-capacity", "unitIds": picked}]})
+
+
+## 小机群枚举全部 C(n, excess) 子集；大机群只给默认组和逐机替换组，避免菜单爆炸。
+static func _capacity_subsets(ids: Array, excess: int) -> Array:
+	var result: Array = []
+	var seen := {}
+	if ids.size() <= 8:
+		for mask in range(1, 1 << ids.size()):
+			if _bit_count(mask) != excess:
+				continue
+			var subset: Array = []
+			for index: int in ids.size():
+				if mask & (1 << index):
+					subset.append(ids[index])
+			var key := ",".join(subset)
+			if seen.has(key):
+				continue
+			seen[key] = true
+			result.append(subset)
+			if result.size() >= 24:
+				break
+	else:
+		var defaults: Array = ids.slice(0, excess)
+		result.append(defaults)
+		for id: String in ids:
+			if defaults.has(id):
+				continue
+			var subset: Array = [id]
+			for other: String in ids:
+				if subset.size() >= excess:
+					break
+				if other != id and not subset.has(other):
+					subset.append(other)
+			var key := ",".join(subset)
+			if seen.has(key):
+				continue
+			seen[key] = true
+			result.append(subset)
+	return result
+
+
+static func _bit_count(value: int) -> int:
+	var count := 0
+	while value > 0:
+		count += value & 1
+		value >>= 1
+	return count
 
 
 # ---------- 空军任务菜单（TTW 3.2 / OCS 6.1g） ----------
@@ -2381,8 +2455,6 @@ static func _append_air_launch_menu(state: Dictionary, side: String, selection: 
 	var swept := _enemy_base_occupied(state, enemy, target_hex)
 	var rows := 0
 	for base: Dictionary in AirBases.friendly_bases(state, side):
-		if str(base.get("kind", "")) != "hex":
-			continue
 		var planes: Array = AirBases.active_at(state, side, base)
 		if planes.is_empty():
 			continue
@@ -2401,7 +2473,7 @@ static func _append_air_launch_menu(state: Dictionary, side: String, selection: 
 					return
 				rows += 1
 				menu.append({"label": "扫荡 %s · %s" % [target_hex, _aircraft_name(state, str(piece.get("id", "")), data)],
-					"group": "空军任务", "actions": [{"type": "launch-air-mission", "kind": "fighter-sweep",
+					"group": "空军任务", "actions": [{"type": "launch-air-mission", "mission": "fighter-sweep",
 						"unitIds": [str(piece.get("id", ""))], "target": target}]})
 		# 对地空袭（1–4 架）与贴地射击（单机、需侦察）
 		var bombers: Array = []
@@ -2417,17 +2489,20 @@ static func _append_air_launch_menu(state: Dictionary, side: String, selection: 
 			if rows < 12:
 				rows += 1
 				menu.append({"label": "轰炸 %s · %d 架" % [target_hex, chosen.size()], "group": "空军任务",
-					"actions": [{"type": "launch-air-mission", "kind": "barrage", "unitIds": chosen,
+					"actions": [{"type": "launch-air-mission", "mission": "barrage", "unitIds": chosen,
 						"target": target, "targetKind": "units"}]})
-			if side == "axis" and bombers.size() == 1 and not limited:
-				var hip := AirBases.piece_of(state, bombers[0])
-				if AirBases.profile_of(data, hip).get("hipShoot") == true \
-						and Barrage.has_spotter(state, side, target_hex, data):
-					if rows < 12:
-						rows += 1
-						menu.append({"label": "贴地射击 %s · %s" % [target_hex, _aircraft_name(state, bombers[0], data)],
-							"group": "空军任务", "actions": [{"type": "launch-air-mission", "kind": "hip-shoot",
-								"unitIds": [bombers[0]], "target": target}]})
+			if side == "axis" and not limited:
+				for bomber_id: String in bombers:
+					var hip := AirBases.piece_of(state, bomber_id)
+					if AirBases.profile_of(data, hip).get("hipShoot") != true \
+							or not Barrage.has_spotter(state, side, target_hex, data):
+						continue
+					if rows >= 12:
+						return
+					rows += 1
+					menu.append({"label": "贴地射击 %s · %s" % [target_hex, _aircraft_name(state, bomber_id, data)],
+						"group": "空军任务", "actions": [{"type": "launch-air-mission", "mission": "hip-shoot",
+							"unitIds": [bomber_id], "target": target}]})
 		# 转场（到另一个本方机场，2 倍航程）
 		var landing := ""
 		for other: Dictionary in AirBases.friendly_bases(state, side):
@@ -2443,7 +2518,7 @@ static func _append_air_launch_menu(state: Dictionary, side: String, selection: 
 					return
 				rows += 1
 				menu.append({"label": "转场 %s → %s" % [_aircraft_name(state, str(piece.get("id", "")), data), target_hex],
-					"group": "空军任务", "actions": [{"type": "launch-air-mission", "kind": "base-transfer",
+					"group": "空军任务", "actions": [{"type": "launch-air-mission", "mission": "base-transfer",
 						"unitIds": [str(piece.get("id", ""))], "target": target}]})
 
 

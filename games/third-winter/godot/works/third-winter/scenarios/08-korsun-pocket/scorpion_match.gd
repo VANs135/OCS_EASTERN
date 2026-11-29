@@ -77,9 +77,12 @@ static func _dispatch(state: Dictionary, actor: String, action: Dictionary, data
 	# 空军任务宣告与应答（OCS 14.2f）：任务挂起期间其它命令一律先结算任务。
 	if str(action.get("type", "")) in AIR_COMMANDS:
 		return AirOperations.apply(state, actor, action, data)
-	if state.get("kind") == "playing" and state.get("airMission") is Dictionary \
-			and str(state.airMission.get("step", {}).get("kind", "")) != "barrage":
-		return Result.failure("air_mission_pending", "须先结算待决的空军任务")
+	if state.get("kind") == "playing" and state.get("airMission") is Dictionary:
+		var step_kind := str(state.airMission.get("step", {}).get("kind", ""))
+		var barrage_reply := step_kind == "barrage" \
+			and str(action.get("type", "")) in ["choose-barrage-terrain", "assign-barrage-loss"]
+		if not barrage_reply:
+			return Result.failure("air_mission_pending", "须先结算待决的空军任务")
 	if state.get("airfieldCapacityChoice") is Dictionary \
 			and str(action.get("type", "")) != "settle-airfield-capacity":
 		return Result.failure("airfield_capacity_pending", "须先选择机场超额飞机")

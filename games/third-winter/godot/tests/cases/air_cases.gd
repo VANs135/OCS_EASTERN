@@ -10,6 +10,7 @@ extends RefCounted
 const JsonFile := preload("res://scripts/data/json_file.gd")
 const AirOperations := preload("res://works/third-winter/rules/air_operations.gd")
 const Barrage := preload("res://works/third-winter/rules/barrage.gd")
+const ScorpionMatch := preload("res://works/third-winter/scenarios/08-korsun-pocket/scorpion_match.gd")
 const ScorpionView := preload("res://scripts/view/scorpion_view.gd")
 
 const FIXTURE_REL := "../../../dist/godot/08-air.json"
@@ -40,7 +41,8 @@ static func run(ctx: Dictionary) -> void:
 	_check_menus(ctx, fixture, data)
 
 
-## 侧栏探针：宣告行、待拦截行、机场超容行都要能从菜单直接点出来。
+## 侧栏探针：宣告行、待拦截行、机场超容行都要能从菜单直接点出来，
+## 并走真实会话入口，不允许只断言菜单文案。
 static func _check_menus(ctx: Dictionary, fixture: Dictionary, data: Dictionary) -> void:
 	var expect: Callable = ctx.expect
 	var cases: Array = fixture.get("cases", [])
@@ -55,18 +57,64 @@ static func _check_menus(ctx: Dictionary, fixture: Dictionary, data: Dictionary)
 	var launch: Variant = _find_action(menu, "launch-air-mission", "barrage")
 	expect.call(launch != null and launch.get("unitIds", []) == ["air-setup:aircraft:id:2557:1"],
 		"08 空军菜单 轰炸宣告行 · %s" % str(launch))
+	if launch != null:
+		var submitted: Dictionary = _submit_state(barrage_case.state, launch, "soviet", data)
+		expect.call(submitted.ok, "08 空军菜单 宣告行可提交 · %s" % str(submitted.get("errorMessage", "")))
+		if submitted.ok:
+			_compare_slice(ctx, submitted.value.record.state, barrage_case.steps[0].after,
+				"08 空军菜单 宣告行提交")
 	var after_launch: Dictionary = _replay(patrol_case, data, 1)
-	var intercept_menu: Array = ScorpionView.menu_entries(after_launch, "axis", {}, data)
+	expect.call(ScorpionView.decision_side(after_launch) == "axis",
+		"08 空军菜单 拦截待应答归防守方 · %s" % ScorpionView.decision_side(after_launch))
+	var decision := ScorpionView.decision_side(after_launch)
+	var intercept_menu: Array = ScorpionView.menu_entries(after_launch, decision, {}, data)
 	var intercept: Variant = _find_action(intercept_menu, "respond-interception", null)
 	var decline: Variant = _find_action(intercept_menu, "respond-interception", null, true)
 	expect.call(intercept != null and decline != null, "08 空军菜单 拦截与放弃拦截行")
 	expect.call(ScorpionView.menu_entries(after_launch, "soviet", {}, data).is_empty(),
 		"08 空军菜单 非当事方无决策行")
+	var after_barrage: Dictionary = _replay(patrol_case, data, 2)
+	var barrage_actor := ScorpionView.decision_side(after_barrage)
+	expect.call(barrage_actor == "axis", "08 空军炮击步 归防守方 · %s" % barrage_actor)
+	var barrage_menu: Array = ScorpionView.menu_entries(after_barrage, barrage_actor, {}, data)
+	var terrain: Variant = _find_action(barrage_menu, "choose-barrage-terrain", null)
+	expect.call(terrain != null, "08 空军炮击步 守方仍可结算地形")
+	expect.call(ScorpionView.playing_choices(after_barrage, "soviet", {}, data).is_empty(),
+		"08 空军炮击步 侧栏不再给普通阶段命令")
+	var blocked: Dictionary = _submit_state(after_barrage, {"type": "complete-movement"}, "soviet", data)
+	expect.call(not blocked.ok and str(blocked.get("errorCode", "")) == "air_mission_pending",
+		"08 空军炮击步 会话拒绝非炮击命令 · %s / %s" % [
+			str(blocked.get("errorCode", "")), str(blocked.get("errorMessage", ""))])
+	var transfer_menu: Array = ScorpionView.menu_entries(transfer_case.state, "soviet",
+		{"hex": "s18.07"}, data)
+	var offmap_transfer: Variant = _action_with_unit(transfer_menu, "launch-air-mission",
+		"air-setup:aircraft:id:2543:1")
+	expect.call(offmap_transfer != null and str(offmap_transfer.get("mission", "")) == "base-transfer",
+		"08 空军菜单 盒外飞机可起飞转场")
 	var after_return: Dictionary = _replay(transfer_case, data, 1)
 	var capacity_menu: Array = ScorpionView.menu_entries(after_return, "soviet", {}, data)
 	var capacity: Variant = _find_action(capacity_menu, "settle-airfield-capacity", null)
 	expect.call(capacity != null and capacity.get("unitIds", []).size() == int(after_return.get(
 		"airfieldCapacityChoice", {}).get("excess", 0)), "08 空军菜单 机场超容行")
+	var alternate: Variant = _action_with_unit(capacity_menu, "settle-airfield-capacity",
+		"air-setup:aircraft:id:2543:2")
+	expect.call(alternate != null, "08 空军菜单 机场超容可选非默认飞机")
+	var hip_state: Dictionary = barrage_case.state.duplicate(true)
+	hip_state.cursor.phasing = "axis"
+	hip_state.airMission = null
+	hip_state.airfieldCapacityChoice = null
+	hip_state.barrage = null
+	hip_state.combat = null
+	for id: String in ["air-setup:aircraft:id:4170:1", "air-setup:aircraft:id:4172:1"]:
+		for piece: Dictionary in hip_state.pieces:
+			if str(piece.get("id", "")) == id:
+				piece.location = {"kind": "hex", "hex": "s13.11"}
+				piece.active = true
+	hip_state.units["test:axis-spotter"] = {"side": "axis", "combat": true, "hex": "s13.16"}
+	var hip_menu: Array = ScorpionView.menu_entries(hip_state, "axis", {"hex": "s13.17"}, data)
+	var hip_action: Variant = _action_with_unit_mission(hip_menu, "launch-air-mission", "hip-shoot",
+		"air-setup:aircraft:id:4170:1")
+	expect.call(hip_action != null, "08 空军菜单 多轰炸机同基地仍有单机贴地射击")
 
 
 static func _replay(case: Dictionary, data: Dictionary, steps: int) -> Dictionary:
@@ -95,7 +143,7 @@ static func _find_action(menu: Array, action_type: String, kind: Variant, null_u
 		for action: Dictionary in actions:
 			if str(action.get("type", "")) != action_type:
 				continue
-			if kind != null and str(action.get("kind", "")) != str(kind):
+			if kind != null and str(action.get("mission", "")) != str(kind):
 				continue
 			if null_unit:
 				if action.get("unitId") != null:
@@ -106,11 +154,45 @@ static func _find_action(menu: Array, action_type: String, kind: Variant, null_u
 	return null
 
 
+static func _action_with_unit(menu: Array, action_type: String, unit_id: String) -> Variant:
+	for entry: Dictionary in menu:
+		var actions: Array = entry.get("actions", [])
+		for action: Dictionary in actions:
+			if str(action.get("type", "")) != action_type:
+				continue
+			if (action.get("unitIds", []) as Array).has(unit_id):
+				return action
+	return null
+
+
+static func _action_with_unit_mission(menu: Array, action_type: String, mission: String,
+		unit_id: String) -> Variant:
+	for entry: Dictionary in menu:
+		var actions: Array = entry.get("actions", [])
+		for action: Dictionary in actions:
+			if str(action.get("type", "")) != action_type \
+					or str(action.get("mission", "")) != mission:
+				continue
+			if (action.get("unitIds", []) as Array).has(unit_id):
+				return action
+	return null
+
+
+static func _submit_state(state: Dictionary, action: Dictionary, seat: String, data: Dictionary) -> Dictionary:
+	var record := {"state": state.duplicate(true), "revision": 0, "receipts": []}
+	return ScorpionMatch.submit(record, seat,
+		{"id": "air-menu:%s:%s" % [seat, str(action.get("type", ""))],
+			"expectedRevision": 0, "action": action.duplicate(true)}, data)
+
+
+
 static func _build_data(fixture: Dictionary) -> Dictionary:
 	var slice: Dictionary = fixture.get("data", {})
 	var view: Dictionary = slice.get("view", {})
 	return {
-		"view": {"mapGraph": view.get("mapGraph", {}), "catalog": view.get("catalog", {})},
+		"view": {"mapGraph": view.get("mapGraph", {}), "catalog": view.get("catalog", {}),
+			"supplySources": view.get("supplySources", {}), "arrivals": view.get("arrivals", []),
+			"firstTurn": view.get("firstTurn", {"ground": "freeze", "flight": "normal", "vp": 0})},
 		"deployment": slice.get("deployment", {}),
 		"barrageTable": fixture.get("barrageTable", {}),
 	}
