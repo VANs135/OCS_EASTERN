@@ -659,8 +659,10 @@ static func _resolve_combat(state: Dictionary, actor: String, action: Dictionary
 		for id: String in survivors:
 			next.opening.units[id]["exploit"] = true
 			next.opening.units[id]["exploitRating"] = roll.exploit
+	var target_vacant := not _occupied_by(next.get("opening", {}).get("units", {}), str(current.get("target", "")),
+		str(current.get("defender", "")))
 	var defender_alive := not empty
-	if empty and not survivors.is_empty():
+	if target_vacant and not survivors.is_empty():
 		var pending: Dictionary = (current as Dictionary).duplicate(true)
 		pending["step"] = "advance"
 		next["combat"] = pending
@@ -722,7 +724,8 @@ static func _settle_defender_option(state: Dictionary, actor: String, action: Di
 	for id: String in current.get("defenders", []):
 		if next.opening.units.has(id) and str(next.opening.units[id].get("hex", "")) != "":
 			alive = true
-	if alive and not (current.get("attackers", []) as Array).is_empty():
+	var vacant := not _occupied_by(next.opening.units, target, str(current.get("defender", "")))
+	if vacant and not (current.get("attackers", []) as Array).is_empty():
 		var pending: Dictionary = (current as Dictionary).duplicate(true)
 		pending["step"] = "advance"
 		next["combat"] = pending
@@ -781,6 +784,8 @@ static func _advance_combat(state: Dictionary, actor: String) -> Dictionary:
 		return Result.failure("combat_advance_order", "当前不是进击窗口")
 	var next: Dictionary = state.duplicate(true)
 	var target := str(current.get("target", ""))
+	if _occupied_by(next.opening.units, target, str(current.get("defender", ""))):
+		return Result.failure("combat_advance_occupied", "目标格仍有守方，不能推进")
 	for id: String in current.get("attackers", []):
 		if not next.opening.units.has(id):
 			continue
@@ -977,6 +982,15 @@ static func _next_date(date: String) -> String:
 		"month": int(parts[1]), "day": int(parts[2]), "hour": 0, "minute": 0, "second": 0})
 	var next := Time.get_datetime_dict_from_unix_time(stamp + 86400)
 	return "%04d-%02d-%02d" % [int(next.year), int(next.month), int(next.day)]
+
+
+static func _occupied_by(units: Dictionary, hex: String, side: String) -> bool:
+	for id: String in units:
+		var unit: Dictionary = units[id]
+		if str(unit.get("hex", "")) == hex and str(unit.get("side", "")) == side \
+				and unit.get("combat") == true:
+			return true
+	return false
 
 
 static func _opponent(side: String) -> String:
