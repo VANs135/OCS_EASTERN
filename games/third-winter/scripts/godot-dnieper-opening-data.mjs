@@ -1,8 +1,9 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, open, readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { indexTtwCampaignMap } from '../src/import/campaign-map-index.ts'
+import { campaignHexKey } from '../src/import/hex-id.ts'
 import { prepareCampaignSetup } from '../src/import/campaign-setup.ts'
 import { campaignTerrain } from '../src/import/campaign-terrain.ts'
 import { scorpionGroundProfile } from '../src/import/ground-profile.ts'
@@ -23,6 +24,41 @@ if (!root) throw new Error('请提供第三冬资料库目录，可另传输出�
 const SCENARIO = '01-dnepr-battles'
 const read = async (...parts) =>
   JSON.parse((await readFile(join(resolve(root), ...parts), 'utf8')).replace(/^\uFEFF/, ''))
+
+/** PNG 头部只读 24 字节，避免为尺寸把 11 MB 的合版图整张读进内存。 */
+async function pngSize(path) {
+  const handle = await open(path, 'r')
+  try {
+    const head = Buffer.alloc(24)
+    await handle.read(head, 0, 24, 0)
+    if (head.toString('ascii', 1, 4) !== 'PNG') throw new Error(`不是 PNG：${path}`)
+    return { width: head.readUInt32BE(16), height: head.readUInt32BE(20) }
+  } finally {
+    await handle.close()
+  }
+}
+
+/** 战役图格距取同列相邻行距的中位数；08 的 92.886 只是计数器基准。 */
+function campaignPitch(items) {
+  const columns = new Map()
+  for (const hex of items) {
+    if (hex.on_map === false || !Array.isArray(hex.center_px)) continue
+    const key = `${hex.panel}:${hex.col}`
+    if (!columns.has(key)) columns.set(key, [])
+    columns.get(key).push(hex)
+  }
+  const gaps = []
+  for (const rows of columns.values()) {
+    rows.sort((left, right) => left.row - right.row)
+    for (let index = 1; index < rows.length; index++) {
+      gaps.push(Math.abs(rows[index].center_px[1] - rows[index - 1].center_px[1]))
+    }
+  }
+  gaps.sort((left, right) => left - right)
+  const median = gaps[Math.floor(gaps.length / 2)]
+  if (!Number.isFinite(median) || median <= 0) throw new Error('无法从 map_hexes.json 推出战役格距')
+  return median
+}
 
 const [hexes, edges, catalog, setupRaw] = await Promise.all([
   read('地图数据库', 'map_hexes.json'), read('地图数据库', 'map_edges.json'),
@@ -201,6 +237,26 @@ for (const [side, list] of Object.entries(board.edgeSupplySources ?? {})) {
   }
 }
 
+// 地图合版：A–D 四张扫描图拼成一张，格心直接取资料库判读出的 center_px。
+// 命中判定与算子缩放都以实测格距为准，08 的 92.886 只作计数器基准比例。
+const MAP_IMAGE = '4-Map-Composite-Final.png'
+const imageDirectory = resolve(root, 'vmod', 'images')
+const imageSize = await pngSize(join(imageDirectory, MAP_IMAGE))
+const centerByHex = new Map(hexes.items.filter((hex) => Array.isArray(hex.center_px))
+  .map((hex) => [campaignHexKey(hex.hex_id), hex.center_px]))
+const hexCenters = {}
+for (const hex of hexIds) {
+  const center = centerByHex.get(hex)
+  if (!Array.isArray(center) || center.length !== 2) throw new Error(`剧本 01 的格心缺失：${hex}`)
+  hexCenters[hex] = [Math.round(center[0] * 10) / 10, Math.round(center[1] * 10) / 10]
+}
+const pitch = campaignPitch(hexes.items)
+const hexLayout = { scale: Math.round((pitch / 92.886) * 1e4) / 1e4,
+  radius: Math.round(pitch * 0.62), width: imageSize.width, height: imageSize.height, hexes: hexCenters }
+const model = { width: imageSize.width, height: imageSize.height, map: MAP_IMAGE, imageDirectory, boxes: [],
+  labels: { title: '第三冬 · 第聂伯河战役', map: 'A–D 全图合版', empty: '空', hidden: '仅本方可见',
+    cycle: '查看这个格的下一页算子' } }
+
 const opening = {
   units, pieces, lossChoices: [], pool: [], dumps,
   weather: { ground: 'dry', flight: 'normal' }, first: 'soviet',
@@ -219,7 +275,7 @@ const fingerprint = createHash('sha256')
 const manifest = { version: 1, workId: 'third-winter', scenarioId: SCENARIO, rulesVersion: '4.3',
   fingerprint,
   hexIds, opening, deployment,
-  view: { catalog: { definitions, markers }, mapGraph, supplySources,
+  view: { catalog: { definitions, markers }, mapGraph, supplySources, model, hexLayout,
     firstTurn: { number: 1, date: '1943-09-26', ground: 'dry', flight: 'normal', vp: 0 },
     scenario: { title: setupRaw.meta?.title ?? '', turns: setupRaw.meta?.turns ?? 0,
       maps: setupRaw.meta?.maps ?? '', first: setupRaw.meta?.first_player ?? '' } } }
