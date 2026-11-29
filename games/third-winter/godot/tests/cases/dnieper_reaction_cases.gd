@@ -31,7 +31,7 @@ static func run(ctx: Dictionary) -> void:
 	var axis_view := DnieperView.project(record, {}, data, "axis")
 	expect.call(str(axis_view.get("phase", "")).contains("反应"), "轴心视图显示反应阶段")
 	expect.call((axis_view.get("roster", []) as Array).size() > 0, "轴心反应名册已投影")
-	expect.call(_has_action(axis_view, "complete-campaign-reaction"), "反应段给收口入口")
+	expect.call(_has_action(axis_view, "complete-campaign-late-segment"), "反应移动段给进入射击入口")
 	var soviet_view := DnieperView.project(record, {}, data, "soviet")
 	expect.call((soviet_view.get("roster", []) as Array).is_empty(), "行动方在反应段没有名册")
 	expect.call(not _has_action(soviet_view, "complete-campaign-reaction"), "行动方不能结束反应段")
@@ -67,9 +67,10 @@ static func run(ctx: Dictionary) -> void:
 	var again := DnieperMovement.check(record.state, "axis", unit_id, [to], data, true)
 	expect.call(not again.ok and again.errorCode == "movement_spent", "同一单位反应段只能移动一次")
 
-	var hostile := _submit(record, data, "soviet", {"type": "complete-campaign-reaction"})
-	expect.call(not hostile.ok and hostile.errorCode == "campaign_reaction_wrong_side",
-		"行动方不能结束反应段")
+	var hostile := _submit(record, data, "soviet",
+		{"type": "complete-campaign-late-segment", "segment": "shooting"})
+	expect.call(not hostile.ok and hostile.errorCode == "campaign_segment_wrong_side",
+		"行动方不能推进反应环节")
 
 	# 会话点击需要一枚仍可移动、且已实际释放的预备：另找一枚轴心单位释放。
 	var second := _find_axis_move_from(record.state, data)
@@ -98,6 +99,13 @@ static func run(ctx: Dictionary) -> void:
 			expect.call(str(session.state().opening.units[str(next_pick.unitId)].hex) == str(next_pick.hex),
 				"点击走子落到反应目的格")
 		view = session.view()
+		var shooting_key := _find_action_key(view, "complete-campaign-late-segment")
+		expect.call(shooting_key != "", "会话视图给出结束反应移动键")
+		if shooting_key != "":
+			var shooting: Dictionary = session.dispatch({"kind": "apply", "key": shooting_key})
+			expect.call(shooting.ok, shooting.get("errorMessage", "会话可进入反应射击段"))
+			expect.call(str(session.state().lateTurnSegment) == "shooting", "会话进入反应射击段")
+		view = session.view()
 		var close_key := _find_action_key(view, "complete-campaign-reaction")
 		expect.call(close_key != "", "会话视图给出反应收口键")
 		if close_key != "":
@@ -105,6 +113,11 @@ static func run(ctx: Dictionary) -> void:
 			expect.call(closed.ok, closed.get("errorMessage", "会话可结束反应阶段"))
 			expect.call(str(session.state().cursor.phase) == "combat", "会话收口后进入战斗")
 
+	var shooting_done := _submit(record, data, "axis",
+		{"type": "complete-campaign-late-segment", "segment": "shooting"})
+	expect.call(shooting_done.ok, shooting_done.get("errorMessage", "反应可进入射击段"))
+	if shooting_done.ok:
+		record = shooting_done.value.record
 	var done := _submit(record, data, "axis", {"type": "complete-campaign-reaction"})
 	expect.call(done.ok, done.get("errorMessage", "反应段可收口"))
 	if not done.ok:

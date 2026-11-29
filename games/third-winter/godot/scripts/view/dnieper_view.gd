@@ -292,6 +292,10 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 			var stack_row := _stack_action(state, data, side, selection, revision)
 			if not stack_row.is_empty():
 				reaction_rows.append(stack_row)
+			reaction_rows.append({"key": "action:%d:reaction-shooting" % revision,
+				"label": "结束反应移动（进入射击）",
+				"actions": [{"type": "complete-campaign-late-segment", "segment": "shooting"}]})
+		elif str(state.get("lateTurnSegment", "")) == "shooting":
 			reaction_rows.append({"key": "action:%d:reaction-close" % revision,
 				"label": "结束反应阶段（进入战斗）",
 				"actions": [{"type": "complete-campaign-reaction"}]})

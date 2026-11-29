@@ -29,6 +29,7 @@ const TYPE_EXPLOIT_END := "complete-campaign-exploitation"
 const TYPE_CLEANUP_END := "complete-campaign-cleanup"
 
 const SEGMENTS := {
+	"reaction": ["movement", "shooting"],
 	"combat": ["shooting", "ground-combat"],
 	"exploitation": ["movement", "shooting", "ground-combat"],
 }

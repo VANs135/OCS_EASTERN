@@ -6,10 +6,15 @@ extends RefCounted
 
 const Result := preload("res://scripts/core/result.gd")
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
+const DnieperCombat := preload("res://works/third-winter/rules/dnieper_combat.gd")
 
 const TYPE_MOVE := "move-campaign-ground"
 const TYPE_RELEASE := "release-campaign-reserve"
 const TYPE_END := "complete-campaign-reaction"
+const TYPE_SEGMENT := "complete-campaign-late-segment"
+const TYPE_BARRAGE := "declare-campaign-barrage"
+const TYPE_BARRAGE_TERRAIN := "choose-campaign-barrage-terrain"
+const TYPE_BARRAGE_LOSS := "assign-campaign-barrage-loss"
 
 
 static func acting_side(state: Dictionary) -> String:
@@ -24,6 +29,11 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 		return _release(state, actor, action)
 	if kind == TYPE_END:
 		return _complete(state, actor)
+	if kind == TYPE_SEGMENT:
+		return DnieperCombat.apply(state, actor, action, data)
+	if kind in [TYPE_BARRAGE, TYPE_BARRAGE_TERRAIN, TYPE_BARRAGE_LOSS] \
+			and str(state.get("lateTurnSegment", "")) == "shooting":
+		return DnieperCombat.apply(state, actor, action, data)
 	return Result.failure("campaign_action_unavailable", "这项反应阶段操作尚未迁移")
 
 
@@ -57,8 +67,8 @@ static func _complete(state: Dictionary, actor: String) -> Dictionary:
 		return Result.failure("campaign_reaction_closed", "当前不是反应阶段")
 	if acting_side(state) != actor:
 		return Result.failure("campaign_reaction_wrong_side", "只有非行动方可以结束反应阶段")
-	if str(state.get("lateTurnSegment", "")) != "movement":
-		return Result.failure("campaign_reaction_segment_closed", "反应阶段的移动段已经结束")
+	if str(state.get("lateTurnSegment", "")) != "shooting":
+		return Result.failure("campaign_reaction_segment_closed", "先结束反应移动段并处理射击段")
 	var next: Dictionary = state.duplicate(true)
 	next.erase("groundMovement")
 	for id: String in next.get("opening", {}).get("units", {}):

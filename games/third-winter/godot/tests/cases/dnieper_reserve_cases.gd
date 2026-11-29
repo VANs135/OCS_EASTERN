@@ -128,6 +128,12 @@ static func _check_reaction(ctx: Dictionary, data: Dictionary) -> void:
 		"反应阶段已释放预备按半 MA")
 	var quarter := DnieperMovement.movement_profile({"reserve": true}, data, false)
 	expect.call(quarter.allowance <= full.allowance * 0.25 + 0.001, "预备在移动阶段按 1/4 MA")
+	var shooting := DnieperCampaign.submit(record, "axis", {"id": "close-reaction-shooting",
+		"expectedRevision": int(record.revision),
+		"action": {"type": "complete-campaign-late-segment", "segment": "shooting"}}, data)
+	expect.call(shooting.ok, shooting.get("errorMessage", "反应阶段可进入射击段"))
+	if shooting.ok:
+		record = shooting.value.record
 	var closed := DnieperCampaign.submit(record, "axis", {"id": "close-reaction",
 		"expectedRevision": int(record.revision), "action": {"type": "complete-campaign-reaction"}}, data)
 	expect.call(closed.ok, closed.get("errorMessage", "反应阶段可收口"))
