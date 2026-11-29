@@ -58,6 +58,7 @@ static func run(ctx: Dictionary) -> void:
 	expect.call(not record.state.opening.units[probe].has("fueled"), "清整清掉本方油料标记")
 	expect.call(not record.state.opening.units[probe].has("disorganized"), "清整解除本方 DG")
 
+	var date_before := str(record.state.get("when", {}).get("date", ""))
 	record.state.cursor = {"first": "soviet", "phasing": "axis", "phase": "cleanup"}
 	var next_turn := _submit(record, data, "axis", {"type": "complete-campaign-cleanup"})
 	expect.call(next_turn.ok, next_turn.get("errorMessage", "轴心后手收口进下一回合"))
@@ -67,6 +68,9 @@ static func run(ctx: Dictionary) -> void:
 		expect.call(str(record.state.cursor.phasing) == "soviet", "新回合仍由苏军先手")
 		expect.call(str(record.state.cursor.phase) == "pre-turn"
 			and str(record.state.cursor.segment) == "weather", "新回合从天气判定开始")
+		expect.call(str(record.state.get("when", {}).get("date", "")) != date_before,
+			"新游戏回合推进日期")
+		expect.call(not record.state.has("weather"), "新回合作废上一回合天气")
 
 
 static func _record(data: Dictionary) -> Dictionary:

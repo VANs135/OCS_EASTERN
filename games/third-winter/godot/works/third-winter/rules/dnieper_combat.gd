@@ -182,6 +182,12 @@ static func _complete_cleanup(state: Dictionary, actor: String) -> Dictionary:
 	else:
 		# 第二玩家清理后进回合末，下一回合重新从天气判定开始。
 		next["turn"] = int(next.get("turn", 1)) + 1
+		var when_value: Variant = next.get("when")
+		if when_value is Dictionary:
+			var date := str((when_value as Dictionary).get("date", ""))
+			if date != "":
+				next.when.date = _next_date(date)
+		next.erase("weather")
 		next.cursor = {"first": first, "phasing": first, "phase": "pre-turn", "segment": "weather"}
 	return Result.success(next)
 
@@ -962,6 +968,16 @@ static func _load_table(file_name: String) -> Dictionary:
 	var base := ProjectSettings.globalize_path("res://").trim_suffix("/")
 	var path := (base + "/../../../dist/" + file_name).simplify_path()
 	return Crt.load_table(path)
+
+
+static func _next_date(date: String) -> String:
+	var parts := date.split("-")
+	if parts.size() != 3:
+		return date
+	var stamp := Time.get_unix_time_from_datetime_dict({"year": int(parts[0]),
+		"month": int(parts[1]), "day": int(parts[2]), "hour": 0, "minute": 0, "second": 0})
+	var next := Time.get_datetime_dict_from_unix_time(stamp + 86400)
+	return "%04d-%02d-%02d" % [int(next.year), int(next.month), int(next.day)]
 
 
 static func _opponent(side: String) -> String:

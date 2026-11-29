@@ -148,12 +148,22 @@ static func _weather(state: Dictionary) -> Dictionary:
 	var date_parts: PackedStringArray = str(state.when.date).split("-")
 	var date := {"month": int(date_parts[1]), "day": int(date_parts[2])}
 	var opening: Dictionary = state.get("opening", {})
-	var prescribed: Dictionary = opening.get("weather", {})
-	var resolved := CampaignWeather.resolve(date, state.get("weatherHistory", {}),
-		func(_check: String) -> int: return 1, prescribed, "")
+	# 剧本规定的天气只用于第 1 回合；之后按 TTW 1.4b/1.8 表掷骰。
+	var prescribed: Dictionary = opening.get("weather", {}) if int(state.get("turn", 1)) == 1 else {}
+	var holder := {"rng": state.get("rng", {}), "rolls": (state.get("preTurnRolls", []) as Array).duplicate(true)}
+	var turn := int(state.get("turn", 1))
+	var throw := func(check: String) -> int:
+		var drawn := _roll_check(holder.rng, holder.rolls, turn, check)
+		if not drawn.get("ok", false):
+			return 0
+		holder.rng = drawn.value.rng
+		return int(drawn.value.value)
+	var resolved := CampaignWeather.resolve(date, state.get("weatherHistory", {}), throw, prescribed, "")
 	if not resolved.get("ok", false):
 		return Result.failure(str(resolved.get("reason", "weather-unavailable")), "天气判定失败")
 	var next: Dictionary = state.duplicate(true)
+	next["rng"] = holder.rng
+	next["preTurnRolls"] = holder.rolls
 	next.weather = resolved.weather
 	next.weatherHistory = resolved.state
 	if resolved.removeFerries:
