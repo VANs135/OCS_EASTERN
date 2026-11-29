@@ -61,7 +61,7 @@ const SCENARIOS := [
 	{
 		"id": "01-dnepr-battles", "no": "01", "zh": "第聂伯河战役", "en": "The Dnepr Battles",
 		"date": "1943-09-26", "turns": "63", "maps": "A–D 全图", "kind": "战役",
-		"bridge": "fixture", "note": "774 条固定初设、104 架飞机与 914 枚计数器已落盘；Godot 地图桥接待接。",
+		"bridge": "fixture", "note": "8680 格初设包与 230877 条逐边取费已原生验收；会话、地图桥接与回合流程待接。",
 	},
 	{
 		"id": "02-gotterdammerung", "no": "02", "zh": "诸神黄昏", "en": "Die Götterdämmerung",

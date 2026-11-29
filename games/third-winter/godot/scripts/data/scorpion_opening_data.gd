@@ -5,35 +5,40 @@ const Result := preload("res://scripts/core/result.gd")
 
 
 static func read(path: String) -> Dictionary:
+	return read_for(path, "08-korsun-pocket")
+
+
+## 同一个校验器服务所有剧本：调用方给出剧本号，字段契约保持一致。
+static func read_for(path: String, scenario_id: String) -> Dictionary:
 	var result := JsonFile.read(path)
 	if not result.ok:
 		return result
 	var document: Variant = result.value.document
 	if not document is Dictionary or document.get("version") != 1 or document.get("workId") != "third-winter" \
-			or document.get("scenarioId") != "08-korsun-pocket" or document.get("rulesVersion") != "4.3":
-		return Result.failure("opening_data_version", "08 初设数据的剧本或版本不符")
+			or document.get("scenarioId") != scenario_id or document.get("rulesVersion") != "4.3":
+		return Result.failure("opening_data_version", "%s 初设数据的剧本或版本不符" % scenario_id)
 	var fingerprint: Variant = document.get("fingerprint")
 	var hex_ids: Variant = document.get("hexIds")
 	var opening: Variant = document.get("opening")
 	if not fingerprint is String or fingerprint.length() != 64 or not fingerprint.is_valid_hex_number(false) \
 			or not hex_ids is Array or hex_ids.is_empty() or not opening is Dictionary:
-		return Result.failure("opening_data_shape", "08 初设数据缺少有效指纹、格网或初设")
+		return Result.failure("opening_data_shape", "%s 初设数据缺少有效指纹、格网或初设" % scenario_id)
 	var hexes: Dictionary = {}
 	for hex: Variant in hex_ids:
 		if not hex is String or hex.is_empty() or hexes.has(hex):
-			return Result.failure("opening_data_hex", "08 初设格网含有空值或重复格号")
+			return Result.failure("opening_data_hex", "%s 初设格网含有空值或重复格号" % scenario_id)
 		hexes[hex] = true
 	for key: String in ["units", "dumps"]:
 		if not opening.get(key) is Dictionary:
-			return Result.failure("opening_data_shape", "08 初设缺少 %s" % key)
+			return Result.failure("opening_data_shape", "%s 初设缺少 %s" % [scenario_id, key])
 	for key: String in ["pieces", "lossChoices", "pool"]:
 		if not opening.get(key) is Array:
-			return Result.failure("opening_data_shape", "08 初设缺少 %s" % key)
+			return Result.failure("opening_data_shape", "%s 初设缺少 %s" % [scenario_id, key])
 	for unit: Variant in opening.units.values():
 		if not unit is Dictionary or not hexes.has(unit.get("hex")):
-			return Result.failure("opening_data_unit_hex", "08 初设地面算子引用了无效格号")
+			return Result.failure("opening_data_unit_hex", "%s 初设地面算子引用了无效格号" % scenario_id)
 	if document.has("deployment") and not _valid_deployment(document.deployment, opening, hexes):
-		return Result.failure("opening_deployment_shape", "08 部署数据的机场、Alert 档案或控制点引用无效")
+		return Result.failure("opening_deployment_shape", "%s 部署数据的机场、Alert 档案或控制点引用无效" % scenario_id)
 	return Result.success(document)
 
 

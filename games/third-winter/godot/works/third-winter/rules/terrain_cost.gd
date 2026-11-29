@@ -46,16 +46,14 @@ static func ground_cell_cost(terrains: Array, mobility: String, ground: String) 
 static func ordinary_terrain_cost(terrains: Array, barrier: String, routes: Array,
 		mobility: String, ground: String) -> Variant:
 	var index: int = MOBILITY_INDEX[mobility]
-	var table := []
+	# src/ttw/ground-terrain.ts：只有 blocked 格边不加成，其余未列名格边一律按 0 计。
+	var hexside: Variant = 0
 	if barrier == "minor":
-		table = MINOR_FREEZE if ground == "freeze" else MINOR_DRY
+		hexside = (MINOR_FREEZE if ground == "freeze" else MINOR_DRY)[index]
 	elif barrier == "major":
-		table = MAJOR_FREEZE if ground == "freeze" else MAJOR_DRY
-	var hexside: Variant = null
-	if barrier == "none":
-		hexside = 0
-	elif not table.is_empty():
-		hexside = table[index]
+		hexside = (MAJOR_FREEZE if ground == "freeze" else MAJOR_DRY)[index]
+	elif barrier == "blocked":
+		hexside = null
 	# TTW TEC — a rail line used for ground movement costs the same MP as a track.
 	var route_costs := []
 	for route: String in routes:
@@ -103,6 +101,34 @@ static func step_cost(graph: Dictionary, from: String, to: String, mobility: Str
 		return null
 	var routes := [] if route == null else [route]
 	return ordinary_terrain_cost(b, "none" if river == null else river, routes, mobility, weather)
+
+
+## 01 战役层的普通地形取费：src/match/campaign-movement-board.ts 的 cost 普通分支。
+## 只结算目的格（Village 不另计费）与格边通行事实；出发格不设门槛——01 的 TS 板
+## 允许单位离开任何格，scorpionStepCost 的出发格 null 检查只属于 08。
+## 伏尔加格边由 volga 专规（ttwVolgaMovementCost、渡口/冰面）单独处理，不在此列。
+static func campaign_ordinary_step_cost(graph: Dictionary, from: String, to: String, mobility: String,
+		weather: String) -> Variant:
+	if not GROUND_COSTS.has(weather):
+		return null
+	var edge: Variant = _edge(graph, from, to)
+	if edge == null:
+		return null
+	var terrains: Variant = _terrains(graph, to)
+	if terrains == null:
+		return null
+	var cell := []
+	for terrain: String in terrains:
+		if terrain != "Village":
+			cell.append(terrain)
+	var river: Variant = edge.get("river")
+	var route: Variant = null
+	if river == null or edge.get("bridge") == true:
+		route = edge.get("road")
+		if route == null and edge.get("rail") != null:
+			route = "rail"
+	var routes := [] if route == null else [route]
+	return ordinary_terrain_cost(cell, "none" if river == null else str(river), routes, mobility, weather)
 
 
 ## Freeze weather lets a hexside keep whichever of the normal or frozen costs is lower.
