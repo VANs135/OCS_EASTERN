@@ -190,11 +190,25 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 			"actions": [{"type": "complete-campaign-reinforcement"}]}]
 	if phase == "supply":
 		var stage := DnieperSupplyStage.view(state, data, str(cursor.get("phasing", "")))
-		if str(stage.get("segment", "")) == "stock-recovery":
-			return [{"key": "action:%d:supply-recovery-close" % revision,
-				"label": "完成内部补给恢复（12.6）",
-				"actions": [{"type": "complete-campaign-stock-recovery"}]}]
-		return []
+		var supply_rows := []
+		match str(stage.get("segment", "")):
+			"stock-recovery":
+				supply_rows.append({"key": "action:%d:supply-recovery-close" % revision,
+					"label": "完成内部补给恢复（12.6）",
+					"actions": [{"type": "complete-campaign-stock-recovery"}]})
+			"trace-and-feeding":
+				for entry: Dictionary in stage.get("pending", []):
+					supply_rows.append({"key": "action:%d:trace-%s" % [revision, str(entry.formation)],
+						"label": "选定编队 trace 锚点：%s → %s" % [str(entry.formation), str(entry.anchor)],
+						"actions": [{"type": "choose-campaign-formation-trace",
+							"formation": str(entry.formation), "anchor": str(entry.anchor)}]})
+				if (stage.get("pending", []) as Array).is_empty() and not bool(stage.get("checked", false)):
+					supply_rows.append({"key": "action:%d:supply-attrition-check" % revision,
+						"label": "检查缺补给损耗（12.8）",
+						"actions": [{"type": "check-campaign-attrition"}]})
+			_:
+				pass
+		return supply_rows
 	if phase == "movement":
 		var rows := _mode_actions(state, data, str(cursor.get("phasing", "")), selection, revision)
 		rows.append_array(_fuel_actions(state, data, str(cursor.get("phasing", "")), selection, revision))

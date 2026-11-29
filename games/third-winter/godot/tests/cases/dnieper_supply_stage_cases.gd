@@ -78,6 +78,60 @@ static func run(ctx: Dictionary) -> void:
 	expect.call(not _has_action(late_view, "complete-campaign-stock-recovery"),
 		"喂食窗口里不再给恢复入口")
 
+	# 走完整段：选完全部编队锚点 → 检查损耗 → 逐堆分配 → 收口进入 reaction。
+	var picks := 0
+	var stage := DnieperSupplyStage.view(record.state, data, "soviet")
+	while not (stage.get("pending", []) as Array).is_empty():
+		var entry: Dictionary = (stage.pending as Array)[0]
+		var chosen := DnieperSupplyStage.apply(record.state, "soviet",
+			{"type": "choose-campaign-formation-trace", "formation": str(entry.formation),
+				"anchor": str(entry.anchor)}, data)
+		expect.call(chosen.ok, chosen.get("errorMessage", "编队锚点可选定"))
+		if not chosen.ok:
+			return
+		picks += 1
+		stage = DnieperSupplyStage.view(record.state, data, "soviet")
+	expect.call(picks >= 0, "编队锚点选定 %d 组" % picks)
+	var draw_before := int(record.state.rng.drawCount)
+	var checked := DnieperSupplyStage.apply(record.state, "soviet",
+		{"type": "check-campaign-attrition"}, data)
+	expect.call(checked.ok, checked.get("errorMessage", "可以检查缺补给损耗"))
+	if not checked.ok:
+		return
+	var stacks: Array = record.state.supplyPhase.get("attrition", [])
+	expect.call(record.state.rng.drawCount - draw_before == stacks.size() * 2,
+		"每堆缺补给掷两骰（%d 堆）" % stacks.size())
+	var assigned := 0
+	for item: Dictionary in record.state.supplyPhase.attrition:
+		if item.get("assigned") == true:
+			continue
+		var allocation := []
+		var left := int(item.losses)
+		for id: String in item.units:
+			if left <= 0:
+				break
+			var unit: Dictionary = record.state.opening.units[id]
+			var steps := int(unit.printedSteps) - int(unit.stepsLost)
+			var take := mini(steps, left)
+			allocation.append({"unitId": id, "steps": take})
+			left -= take
+		var result := DnieperSupplyStage.apply(record.state, "soviet",
+			{"type": "assign-campaign-attrition", "hex": str(item.hex), "allocation": allocation}, data)
+		expect.call(result.ok, result.get("errorMessage", "损耗分配被接受"))
+		if not result.ok:
+			return
+		assigned += 1
+	expect.call(assigned >= 0, "分配了 %d 堆损耗" % assigned)
+
+	var closed := DnieperSupplyStage.apply(record.state, "soviet",
+		{"type": "complete-campaign-supply"}, data)
+	expect.call(closed.ok, closed.get("errorMessage", "补给阶段可收口"))
+	if not closed.ok:
+		return
+	expect.call(str(record.state.cursor.phase) == "reaction", "补给收口后进入反应阶段")
+	expect.call(str(record.state.lateTurnSegment) == "movement", "lateTurnSegment 置为 movement")
+	expect.call(not record.state.has("supplyPhase"), "收口后清空补给窗口")
+
 
 static func _record(data: Dictionary) -> Dictionary:
 	var created := DnieperCampaign.create_record(data.opening, 9.0)

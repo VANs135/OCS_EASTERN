@@ -46,8 +46,9 @@ static func run(ctx: Dictionary) -> void:
 			mismatched.append(id)
 			continue
 		var definition: Dictionary = definitions.get(str(unit.get("definition", "")), {})
-		# 定义里 move 面存在但可能为 null（单面算子也带这个键），必须判非空才是第二步。
-		if not garrison and (definition.get("faces", {}).get("move") != null) != (printed == 2):
+		var printed_re_for_steps := int(unit.get("printedRe", 0)) if unit.get("printedRe") != null else 0
+		# 定义里 move 面存在但可能为 null（单面算子也带这个键）；只有 move 面且 RE ≥ 2 才是第二步。
+		if not garrison and (definition.get("faces", {}).get("move") != null and printed_re_for_steps >= 2) != (printed == 2):
 			mismatched.append(id)
 		if int(unit.get("stepsLost", 0)) > 0 and printed != 2:
 			lost_without_two.append(id)
@@ -61,8 +62,8 @@ static func run(ctx: Dictionary) -> void:
 		"已有步损的算子都必须是多步单位：%s" % [lost_without_two.slice(0, 5)])
 	expect.call(re_mismatched.is_empty(),
 		"当前 RE 按 4.6「每损 1 步减 1」全量成立：%s" % [re_mismatched.slice(0, 5)])
-	expect.call(multiple == 743, "双面（多步）算子 743 枚，实为 %d" % multiple)
-	expect.call(single == 81, "单面算子 81 枚，实为 %d" % single)
+	expect.call(multiple == 231, "多步算子 231 枚，实为 %d" % multiple)
+	expect.call(single == 593, "单步算子 593 枚，实为 %d" % single)
 
 	# 真实锚点：苏军单面步兵团、苏军已损 1 步的 2 步单位、轴心已损 2 步的 4 RE 师。
 	var rifle: Dictionary = units.get("campaign-setup:38", {})

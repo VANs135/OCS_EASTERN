@@ -390,3 +390,15 @@ node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain
 - `tests/cases/dnieper_supply_stage_cases.gd`：恢复前收口被拒、非行动方被拒、恢复后打开喂食窗口且 trace 覆盖每个单位、重放被拒、分段视图与侧栏入口切换。
 
 六参数 Godot 无头回归 **4586/4586**（较上一切片 +16），全仓 `npm run check` 通过。
+
+## 2026-11-30 剧本 01 补给阶段：喂食、损耗与收口
+
+- 编队锚点：`choose-campaign-formation-trace` 只能在喂食开始前选定，锚点必须在该编队的候选里。
+- 喂食（12.6f）：每笔付款带 source + portions，受喂单位必须未喂、无 trace、非战略模式且能用到该源；每单位必须覆盖全部当前 RE；每源收 `ceil((已喂+RE)/2) − ceil(已喂/2)` 点 SP，具象堆扣 T、边缘源不记账。
+- 损耗（12.8b）：无 trace 且未喂的堆标 `outOfSupply`，逐堆掷两骰，AR 取堆内最高（战略模式且未混乱按 0），`steps ≥ 5` 加 3；A/R 表按 `packages/series/src/attrition.ts` 的阈值表落地。骰序 before/after 记进结果。
+- 分配：只能给当前第一堆，步数之和必须等于本堆损失；单位全损时置 `deadPile` 并离开地图（2.4d 损耗不生成残部），否则按 4.6 折减 `stepsLost/currentRe`。
+- 收口：`complete-campaign-supply` 清 `supplyPhase`、`lateTurnSegment = movement`、`cursor.phase = reaction`（reaction 由非行动方行动，见 `actingSide`）。
+- **重要修正**：`printedSteps` 不能只按 `faces.move` 判。01 里 512 枚 1 RE 的两面算子只有 1 步，只有 `faces.move` 且 RE ≥ 2 才是多步；修正后 231 多步 / 593 单步，41 枚已有步损全部落在多步单位里。
+- `tests/cases/dnieper_supply_stage_cases.gd` 追加整段驱动：选完全部编队锚点 → 检查损耗（断言每堆掷两骰、drawCount +2×堆数）→ 逐堆分配 → 收口进入 reaction。
+
+六参数 Godot 无头回归 **4671/4671**，全仓 `npm run check` 通过。
