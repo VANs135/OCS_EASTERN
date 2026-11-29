@@ -23,10 +23,13 @@ static func projects_zoc(unit: Dictionary) -> bool:
 
 
 ## TS campaignGroundPosition 的 01 开局快照：敌我战斗格、未抵消敌 ZOC 与可投送 HQ。
-static func facts(data: Dictionary, side: String) -> Dictionary:
+## units_override / control_override 让战役层用当前盘面而非初设快照重算。
+static func facts(data: Dictionary, side: String, units_override: Variant = null,
+		control_override: Variant = null) -> Dictionary:
 	var graph: Dictionary = data.get("view", {}).get("mapGraph", {})
 	var opening: Dictionary = data.get("opening", {})
-	var units: Dictionary = opening.get("units", {})
+	var units: Dictionary = units_override if units_override is Dictionary else opening.get("units", {})
+	var hex_control: Dictionary = control_override if control_override is Dictionary else opening.get("hexControl", {})
 	var neighbors: Dictionary = graph.get("neighbors", {})
 	var friendly_combat := {}
 	var enemy_combat := {}
@@ -72,8 +75,8 @@ static func facts(data: Dictionary, side: String) -> Dictionary:
 	for hex: Variant in data.get("view", {}).get("supplySources", {}).get(side, []):
 		sources.append(str(hex))
 	var controlled := []
-	for hex: String in opening.get("hexControl", {}):
-		if str(opening.hexControl[hex]) == side:
+	for hex: String in hex_control:
+		if str(hex_control[hex]) == side:
 			controlled.append(hex)
 
 	return {
@@ -103,7 +106,8 @@ static func detrainable_hexes(data: Dictionary) -> Dictionary:
 	return result
 
 
-static func network(data: Dictionary, side: String, ice := false) -> RefCounted:
+static func network(data: Dictionary, side: String, ice := false, units_override: Variant = null,
+		control_override: Variant = null) -> RefCounted:
 	var graph: Dictionary = data.get("view", {}).get("mapGraph", {})
 	var weather := str(data.get("opening", {}).get("weather", {}).get("ground", "dry"))
 	var unload := detrainable_hexes(data)
@@ -114,7 +118,30 @@ static func network(data: Dictionary, side: String, ice := false) -> RefCounted:
 	var rail_neighbors := func(hex: String) -> Array:
 		return _rail_neighbors(graph, hex, ice)
 	var detrainable := func(hex: String) -> bool: return unload.has(hex)
-	return SupplyTrace.network(graph, facts(data, side), side, weather, cost, can_trace, rail_neighbors, detrainable)
+	return SupplyTrace.network(graph, facts(data, side, units_override, control_override), side, weather,
+		cost, can_trace, rail_neighbors, detrainable)
+
+
+## 具象补给同时写战役账与地图投影；两者同源，避免只更新一侧。
+static func credit_dump(state: Dictionary, side: String, hex: String, tokens: int) -> void:
+	var dumps: Dictionary = state.get("supplyDumps", {})
+	if not dumps.has(side):
+		dumps[side] = {}
+	var by_hex: Dictionary = dumps[side]
+	by_hex[hex] = int(by_hex.get(hex, 0)) + tokens
+	state["supplyDumps"] = dumps
+	var opening_dumps: Dictionary = state.get("opening", {}).get("dumps", {})
+	var dump_id := "supply:%s:%s" % [side, hex]
+	if opening_dumps.has(dump_id):
+		opening_dumps[dump_id].tokens = int(opening_dumps[dump_id].get("tokens", 0)) + tokens
+	else:
+		opening_dumps[dump_id] = {"side": side, "tokens": tokens, "location": "on-map", "hex": hex}
+
+
+## 当前战役盘面的网络：初设以后移动/夺取的单位与控制必须进入 trace。
+static func network_for(state: Dictionary, data: Dictionary, side: String, ice := false) -> RefCounted:
+	return network(data, side, ice, state.get("opening", {}).get("units", {}),
+		state.get("opening", {}).get("hexControl", {}))
 
 
 ## 逐枚初设单位判定；返回 id → bool，供 oracle 对照与侧栏补给态势。

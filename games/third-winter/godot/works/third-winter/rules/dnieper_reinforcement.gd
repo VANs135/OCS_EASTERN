@@ -7,6 +7,7 @@ extends RefCounted
 const Result := preload("res://scripts/core/result.gd")
 const Schedule := preload("res://works/third-winter/rules/reinforcement_schedule.gd")
 const Arrivals := preload("res://works/third-winter/rules/campaign_arrivals.gd")
+const SupplyPhase := preload("res://works/third-winter/rules/dnieper_supply_phase.gd")
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
 
 const HQ_CLASS := {
@@ -19,6 +20,10 @@ const HQ_CLASS := {
 
 static func view(data: Dictionary) -> Dictionary:
 	return data.get("view", {}).get("reinforcement", {})
+
+
+static func hq_class(raw: String) -> String:
+	return str(HQ_CLASS.get(raw, ""))
 
 
 static func schedule(data: Dictionary) -> Dictionary:
@@ -75,7 +80,8 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	var kind := str(action.get("type", ""))
 	if kind == "complete-campaign-reinforcement-opening":
 		return Result.failure("campaign_reinforcement_opening_closed", "增援开局已经关闭")
-	if kind != "execute-scheduled-reinforcement" and kind != "complete-scheduled-reinforcements":
+	if kind != "execute-scheduled-reinforcement" and kind != "complete-scheduled-reinforcements" \
+			and kind != "roll-campaign-supply" and kind != "place-campaign-supply":
 		return Result.failure("campaign_action_unavailable", "这项增援操作尚未迁移")
 	var cursor: Dictionary = state.get("cursor", {})
 	if str(cursor.get("phase", "")) != "reinforcement":
@@ -86,7 +92,10 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	if str(reinforcement.get("stage", "")) != "ordinary":
 		return Result.failure("campaign_reinforcement_not_due", "当前不是常规增援")
 	var window: Dictionary = reinforcement.get("window", {})
-	if str(window.get("segment", "")) != "scheduled":
+	var segment := str(window.get("segment", ""))
+	if segment == "supply":
+		return SupplyPhase.apply(state, actor, action, data)
+	if segment != "scheduled":
 		return Result.failure("campaign_reinforcement_wrong_segment", "当前不是增援日程段")
 	if kind == "complete-scheduled-reinforcements":
 		return _complete(state, actor, data, window)
@@ -155,17 +164,7 @@ static func _place_supply(state: Dictionary, actor: String, order: Dictionary, i
 	var tokens := int(item.get("supply", 0)) * 4
 	if tokens <= 0:
 		return Result.failure("campaign_reinforcement_bad_placement", "补给点数量不合法")
-	var dumps: Dictionary = state.get("supplyDumps", {})
-	if not dumps.has(actor):
-		dumps[actor] = {}
-	var by_hex: Dictionary = dumps[actor]
-	by_hex[hex] = int(by_hex.get(hex, 0)) + tokens
-	var opening_dumps: Dictionary = state.get("opening", {}).get("dumps", {})
-	var dump_id := "supply:%s:%s" % [actor, hex]
-	if opening_dumps.has(dump_id):
-		opening_dumps[dump_id].tokens = int(opening_dumps[dump_id].get("tokens", 0)) + tokens
-	else:
-		opening_dumps[dump_id] = {"side": actor, "tokens": tokens, "location": "on-map", "hex": hex}
+	DnieperSupply.credit_dump(state, actor, hex, tokens)
 	_settle(state, str(order.id))
 	return Result.success(state)
 
@@ -176,7 +175,7 @@ static func _complete(state: Dictionary, actor: String, data: Dictionary, window
 		return Result.failure("campaign_reinforcement_outstanding",
 			"增援日程仍有 %d 条未结算" % outstanding.size())
 	var next: Dictionary = state.duplicate(true)
-	next.reinforcement.window = {"settledOrders": [], "segment": "supply",
+	next.reinforcement.window = {"settledOrders": [], "segment": "supply", "supplyAward": null,
 		"rolls": (window.get("rolls", []) as Array).duplicate()}
 	return Result.success(next)
 
@@ -226,11 +225,11 @@ static func _sites(state: Dictionary, data: Dictionary) -> Array:
 		var hex := str(unit.get("hex", ""))
 		if hex == "":
 			continue
-		var hq_class := str(HQ_CLASS.get(str(unit.get("hqKind", "")), ""))
-		if side == "soviet" and hq_class == "front":
+		var klass := hq_class(str(unit.get("hqKind", "")))
+		if side == "soviet" and klass == "front":
 			sites.append({"kind": "front-hq", "side": side, "hex": hex})
-		elif side == "axis" and (hq_class == "army" or hq_class == "army-group"):
-			sites.append({"kind": "army-hq" if hq_class == "army" else "army-group-hq",
+		elif side == "axis" and (klass == "army" or klass == "army-group"):
+			sites.append({"kind": "army-hq" if klass == "army" else "army-group-hq",
 				"side": side, "hex": hex, "detrainable": detrainable.has(hex)})
 	for base: Variant in state.get("opening", {}).get("airBases", []):
 		if not base is Dictionary:
@@ -241,7 +240,7 @@ static func _sites(state: Dictionary, data: Dictionary) -> Array:
 		if hex == "" or side == "":
 			continue
 		if not networks.has(side):
-			networks[side] = DnieperSupply.network(data, side)
+			networks[side] = DnieperSupply.network_for(state, data, side)
 		sites.append({"kind": "airbase", "side": side, "hex": hex,
 			"level": int(airbase.get("level", 0)),
 			"inTrace": (networks[side] as RefCounted).has_trace(hex, "truck")})

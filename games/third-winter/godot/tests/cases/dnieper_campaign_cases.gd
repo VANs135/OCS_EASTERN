@@ -192,6 +192,28 @@ static func _check_no_event(expect: Callable, data: Dictionary) -> void:
 	state = session.state()
 	expect.call(state.reinforcement.window.segment == "supply", "关闭日程后进入补给段")
 	expect.call(int(session.revision()) == 6, "到达与关闭各推进一次修订")
+	view = session.view()
+	expect.call((view.get("actions", []) as Array).size() == 1
+		and str(view.get("actions")[0].get("label", "")).contains("掷补给表"),
+		"补给段先给掷表入口")
+	var supply_roll: Dictionary = session.dispatch({"kind": "apply",
+		"key": str(view.actions[0].get("key", ""))})
+	expect.call(supply_roll.ok, supply_roll.get("errorMessage", "补给表可掷"))
+	state = session.state()
+	expect.call(state.reinforcement.window.supplyAward != null
+		and str(state.reinforcement.window.supplyAward.status) == "awaiting-placement",
+		"掷表后等待落点")
+	view = session.view()
+	expect.call((view.get("actions", []) as Array).size() == 1
+		and str(view.get("actions")[0].get("label", "")).contains("放置补给"),
+		"掷表后给按配额放置入口")
+	var supply_place: Dictionary = session.dispatch({"kind": "apply",
+		"key": str(view.actions[0].get("key", ""))})
+	expect.call(supply_place.ok, supply_place.get("errorMessage", "补给可按配额放置"))
+	state = session.state()
+	expect.call(state.reinforcement.window.segment == "variable-replacements",
+		"补给落完进入补员段")
+	expect.call(int(session.revision()) == 8, "掷表与落点各推进一次修订")
 
 	var late: Dictionary = session.dispatch({"kind": "command", "seat": "soviet",
 		"action": {"type": "determine-campaign-weather"}})

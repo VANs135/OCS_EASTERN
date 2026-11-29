@@ -7,6 +7,7 @@ extends RefCounted
 const ScorpionView := preload("res://scripts/view/scorpion_view.gd")
 const CampaignLayout := preload("res://scripts/view/campaign_layout.gd")
 const DnieperReinforcement := preload("res://works/third-winter/rules/dnieper_reinforcement.gd")
+const DnieperSupplyPhase := preload("res://works/third-winter/rules/dnieper_supply_phase.gd")
 
 
 static func project(record: Dictionary, selection: Dictionary, data: Dictionary, viewer: String) -> Dictionary:
@@ -106,6 +107,19 @@ static func _actions(record: Dictionary, data: Dictionary) -> Array:
 				"label": "完成增援日程（1.7）",
 				"actions": [{"type": "complete-scheduled-reinforcements"}]})
 		return rows
+	if phase == "reinforcement" and str(state.get("reinforcement", {}).get("stage", "")) == "ordinary" \
+			and str(state.get("reinforcement", {}).get("window", {}).get("segment", "")) == "supply":
+		var side := str(cursor.get("phasing", ""))
+		var award: Variant = state.get("reinforcement", {}).get("window", {}).get("supplyAward")
+		if award == null:
+			return [{"key": "action:%d:supply-roll" % revision, "label": "掷补给表（1.7c）",
+				"actions": [{"type": "roll-campaign-supply"}]}]
+		if award is Dictionary and str((award as Dictionary).get("status", "")) == "awaiting-placement":
+			var placements := DnieperSupplyPhase.default_placements(state, data, side)
+			if not placements.is_empty():
+				return [{"key": "action:%d:supply-place" % revision, "label": "按配额放置补给（1.7c）",
+					"actions": [{"type": "place-campaign-supply", "placements": placements}]}]
+		return []
 	return []
 
 
