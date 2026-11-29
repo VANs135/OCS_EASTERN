@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { indexTtwCampaignMap } from '../src/import/campaign-map-index.ts'
 import { campaignHexKey } from '../src/import/hex-id.ts'
 import { prepareCampaignSetup } from '../src/import/campaign-setup.ts'
+import { prepareCampaignReinforcements } from '../src/import/campaign-reinforcements.ts'
 import { campaignTerrain } from '../src/import/campaign-terrain.ts'
 import { scorpionGroundProfile } from '../src/import/ground-profile.ts'
 import { scorpionCombatSymbols } from '../src/import/scorpion-combat-symbols.ts'
@@ -13,7 +14,9 @@ import { loadThirdWinterV2Units } from '../src/import/unit-v2.ts'
 import { campaignMapInPlayArea, ttwCampaignPlayArea } from '../src/ttw/campaign/play-area.ts'
 import { dnieperInitialRailGauge } from '../src/match/dnieper-initial-gauge.ts'
 import { prepareDnieperBoard } from '../src/match/dnieper-opening.ts'
+import { dnieperCampaignBoards } from '../src/match/dnieper-campaign-boards.ts'
 import { dnieperGroundMovementBoard } from '../src/match/dnieper-ground-movement.ts'
+import { campaignArrivalCandidates } from '../src/ttw/campaign/arrival-sites.ts'
 
 // 剧本 01 是覆盖全部专规的验收底座：774 条初设、A-D 四图 8680 格、63 回合。
 // 本导出器只产出原生引擎需要的最小只读切片（初设算子 + 地图图 + 印刷目录），
@@ -61,15 +64,17 @@ function campaignPitch(items) {
   return median
 }
 
-const [hexes, edges, catalog, setupRaw] = await Promise.all([
+const [hexes, edges, catalog, setupRaw, reinforcementsRaw] = await Promise.all([
   read('地图数据库', 'map_hexes.json'), read('地图数据库', 'map_edges.json'),
   loadThirdWinterV2Units((file) => read('data', file)), read('scenarios', SCENARIO, 'setup.json'),
+  read('scenarios', SCENARIO, 'reinforcements.json'),
 ])
 const geometry = indexTtwCampaignMap(hexes, edges)
 const playable = campaignMapInPlayArea(geometry, ttwCampaignPlayArea(SCENARIO))
 if (!playable) throw new Error('剧本 01 的可玩区域为空')
 const setup = prepareCampaignSetup(setupRaw, catalog.aliases, geometry, playable)
 const board = prepareDnieperBoard({ setup, setupRaw, catalog, map: geometry, playable })
+const reinforcement = prepareCampaignReinforcements(reinforcementsRaw, catalog.aliases, geometry, playable)
 
 const KIND_LABELS = new Set(['land', 'hq', 'transport', 'air-army-hq', 'luftflotte-hq'])
 const GARRISON = { combat: false, mobility: 'leg', allowance: 0, printedRe: 0, actionRating: 0,
@@ -173,19 +178,25 @@ const markers = Object.fromEntries(markerRefs.flatMap((ref) => {
 }))
 
 const referencedIds = [...new Set([...Object.values(units).map((unit) => unit.definition),
-  ...pieces.map((piece) => piece.definition)])]
-const definitions = Object.fromEntries(referencedIds.map((id) => {
+  ...pieces.map((piece) => piece.definition),
+  ...reinforcement.entries.filter((order) => order.status === 'classified').map((order) => order.definition)])]
+function definitionSummary(id) {
   const definition = catalog.definitions.get(id)
   if (!definition) throw new Error(`剧本 01 引用了不存在的定义 ${id}`)
   const source = definition.source
   const combatProfile = scorpionGroundProfile(definition, 'combat')
   const moveProfile = scorpionGroundProfile(definition, 'move')
-  return [id, { name: source.name, side: source.side, kind: definition.kind, re: source.re,
+  const symbols = scorpionCombatSymbols(definition)
+  return { name: source.name, side: source.side, kind: definition.kind, re: source.re,
     sourceId: definition.sourceId, abilities: source.abilities ?? [], category: source.category ?? null,
+    hqKind: source.hqKind ?? null,
+    combatClass: symbols.combatClass, antiTank: symbols.antiTank,
+    combatStats: source.faces.combat?.stats ?? null, moveStats: source.faces.move?.stats ?? null,
     moveProfile: combatProfile ? { mobility: combatProfile.mobility, allowance: combatProfile.allowance } : null,
     moveFaceProfile: moveProfile ? { mobility: moveProfile.mobility, allowance: moveProfile.allowance } : null,
-    faces: { combat: source.faces.combat?.asset ?? null, move: source.faces.move?.asset ?? null } }]
-}))
+    faces: { combat: source.faces.combat?.asset ?? null, move: source.faces.move?.asset ?? null } }
+}
+const definitions = Object.fromEntries(referencedIds.map((id) => [id, definitionSummary(id)]))
 
 // 地图图：原生 rules/ 下所有 mapGraph 消费点只读 neighbors/terrains/cities/edges/railGauge。
 // 边事实统一走 campaignTerrain，未裁定冲突边不导出（原生即视为不可通行）。
@@ -274,6 +285,48 @@ const model = { width: imageSize.width, height: imageSize.height, map: MAP_IMAGE
   labels: { title: '第三冬 · 第聂伯河战役', map: 'A–D 全图合版', empty: '空', hidden: '仅本方可见',
     cycle: '查看这个格的下一页算子' } }
 
+// 增援日程：672 条真实增援令按回合/方分组。原生只读这张表，不重算分类。
+// 订单到算子的绑定在本剧本是逐条 1:1；未分类订单不绑定，保持待定。
+const schedule = {}
+const reinforcementCounts = {}
+for (const [turn, sides] of [...reinforcement.schedule.entries()].sort(([left], [right]) => left - right)) {
+  schedule[String(turn)] = { axis: sides.axis, soviet: sides.soviet }
+  reinforcementCounts[String(turn)] = { axis: sides.axis.length, soviet: sides.soviet.length }
+}
+// 只有原文明确写“N SP”的补给点可绕过目录缺口；其余待定订单保持阻塞。
+const supplyOrders = reinforcement.entries.flatMap((order) => {
+  if (order.status !== 'pending' || order.ref !== 'Supply Point') return []
+  const match = /^原文:\s*(\d+)\s*SP$/.exec(order.note ?? '')
+  return match ? [{ orderId: order.id, sp: Number(match[1]) }] : []
+})
+const bindings = {}
+for (const order of reinforcement.entries) {
+  if (order.status === 'classified') bindings[order.id] = [order.id]
+}
+// 首回合到达格 oracle：由 TypeScript 的 HQ/可卸载格/机场 trace 计算，供原生逐格比对。
+const reinforcementBoards = dnieperCampaignBoards({ playable, map: geometry, terrain, catalog,
+  railheads: board.initialRailheadMarkers ?? [] })
+const baseState = { ...board, turn: 1, weather: { ground: 'dry', flight: 'normal' }, weatherHistory: { ice: false } }
+const firstTurnSites = {}
+const firstTurnCandidates = {}
+for (const side of ['axis', 'soviet']) {
+  const state = { ...baseState, cursor: { first: 'soviet', phasing: side, phase: 'reinforcement' },
+    reinforcement: { stage: 'ordinary', window: { segment: 'scheduled', settledOrders: [], rolls: [] } } }
+  const context = reinforcementBoards.reinforcementForState(state, { schedule: reinforcement.schedule,
+    bindings: new Map(), resolveHex: (hex) => playable.resolveHex(hex), arrivalSites: () => [] })
+  const sites = context.arrivalSites(state)
+  firstTurnSites[side] = sites
+  firstTurnCandidates[side] = {}
+  for (const order of reinforcement.schedule.get(1)?.[side] ?? []) {
+    if (order.status !== 'classified' || order.operation.kind !== 'arrival') continue
+    const choices = campaignArrivalCandidates(order.operation, side, order.counterKind === 'aircraft', sites)
+    firstTurnCandidates[side][order.id] = [...choices.keys()].sort()
+  }
+}
+const reinforcementView = { groups: reinforcement.groups, schedule, counts: reinforcementCounts,
+  bindings, supplyOrders, formationHeadings: reinforcement.formationHeadings,
+  firstTurn: { sites: firstTurnSites, candidates: firstTurnCandidates } }
+
 const opening = {
   units, pieces, lossChoices: [], pool: [], dumps,
   weather: { ground: 'dry', flight: 'normal' }, first: 'soviet',
@@ -293,6 +346,7 @@ const manifest = { version: 1, workId: 'third-winter', scenarioId: SCENARIO, rul
   fingerprint,
   hexIds, opening, deployment,
   view: { catalog: { definitions, markers }, mapGraph, supplySources, supply, model, hexLayout,
+    reinforcement: reinforcementView,
     firstTurn: { number: 1, date: '1943-09-26', ground: 'dry', flight: 'normal', vp: 0 },
     scenario: { title: setupRaw.meta?.title ?? '', turns: setupRaw.meta?.turns ?? 0,
       maps: setupRaw.meta?.maps ?? '', first: setupRaw.meta?.first_player ?? '' } } }
@@ -302,4 +356,4 @@ if (!/^[0-9a-f]{64}$/.test(manifest.fingerprint)) {
 await mkdir(dirname(resolve(output)), { recursive: true })
 await writeFile(resolve(output), JSON.stringify(manifest) + '\n')
 console.log(`已生成 01 初设数据 · ${hexIds.length} 格 · ${Object.keys(units).length} 枚地面算子 · ` +
-  `${pieces.length} 架飞机 · ${undisputedEdges} 条格边 · ${resolve(output)}`)
+  `${pieces.length} 架飞机 · ${undisputedEdges} 条格边 · ${reinforcement.entries.length} 条增援令 · ${resolve(output)}`)
