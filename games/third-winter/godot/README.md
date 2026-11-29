@@ -199,7 +199,7 @@ node --experimental-strip-types games/third-winter/scripts/godot-air.mjs 'D:/war
 
 剧本 01「第聂伯河战役」是覆盖几乎全部专规的验收底座（A–D 四图、8680 可玩格、63 回合、774 条初设、105 架飞机、58 个 HQ、18 处初设工事、RVGK/KG/STE/Wrong Gauge/Pontoon 与双 VP 轨），第一批只接数据层：
 
-- `scripts/godot-dnieper-opening-data.mjs` 从 TS `prepareDnieperBoard` 导出 `dist/godot/01-opening-data.json`，包结构与 08 一致（初设、部署、`mapGraph`、`supplySources`、`firstTurn`、`scenario`）；`scripts/data/scorpion_opening_data.gd` 的校验入口改为 `read_for(path, scenario_id)`，08 的 `read(path)` 保持原行为。
+- `scripts/godot-dnieper-opening-data.mjs` 从 TS `prepareDnieperBoard` 导出 `dist/godot/01-opening-data.json`，顶层沿用 08 契约（`version/workId/scenarioId/rulesVersion/fingerprint/hexIds/opening/deployment/view`）；01 的视图层只带 `catalog`、`mapGraph`、`supplySources`、`firstTurn` 与 `scenario`，08 的日期、机场、运输与残部表不适用。`scripts/data/scorpion_opening_data.gd` 的校验入口改为 `read_for(path, scenario_id)`，08 的 `read(path)` 保持原行为。
 - `scripts/godot-dnieper-terrain.mjs` 导出 `dist/godot/01-terrain.json`：dry/freeze/mud 三列 × track/truck/leg 共 230877 条逐边取费，数值直接取 TS `ttwOrdinaryTerrainCost`，并记录每格的印刷地形与格边事实。
 - `works/third-winter/rules/terrain_cost.gd` 新增 `campaign_ordinary_step_cost`：只结算目的格（Village 不另计）与格边通行事实，不设出发格门槛——`scorpionStepCost` 的出发格 null 检查只属于 08。同时把 `ordinary_terrain_cost` 的格边加成对齐 TS：只有 `blocked` 计 null，其余未列名格边按 0。
 - `tests/cases/dnieper_cases.gd` 校验包与地形对照同指纹、邻接表双向对称、初设/工事/机场/补给堆/边缘补给源全落在可玩格，再逐条比对三列取费（原生 `null`/`all`/数值与 TS 同形）。
