@@ -9,6 +9,7 @@ const Result := preload("res://scripts/core/result.gd")
 const Rng := preload("res://scripts/core/rng.gd")
 const CampaignWeather := preload("res://works/third-winter/rules/campaign_weather.gd")
 const DnieperReinforcement := preload("res://works/third-winter/rules/dnieper_reinforcement.gd")
+const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
 
 const DNEPER := "01-dnepr-battles"
 const SEAT := "soviet"
@@ -72,7 +73,7 @@ static func submit(record: Dictionary, seat: String, command: Dictionary, data: 
 			return apply(state, actor, action, data))
 
 
-## 只接预回合、飞机整备关闭与增援；常规日程之后的分段仍未迁移。
+## 只接预回合、飞机整备关闭、增援与移动；后续阶段仍未迁移。
 static func apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary = {}) -> Dictionary:
 	var kind := str(action.get("type", ""))
 	var cursor: Dictionary = state.get("cursor", {})
@@ -82,6 +83,8 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 		if str(state.get("reinforcement", {}).get("stage", "")) in ["ordinary", "closing"]:
 			return DnieperReinforcement.apply(state, actor, action, data)
 		return _reinforcement(state, actor, kind)
+	if str(cursor.get("phase", "")) == "movement":
+		return DnieperMovement.apply(state, actor, action, data)
 	if str(cursor.get("phase", "")) != "pre-turn":
 		return Result.failure("campaign_preturn_closed", "预回合已经结束")
 	match kind:

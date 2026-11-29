@@ -148,8 +148,6 @@ func _actor() -> String:
 
 
 func _pick_unit(unit_id: String) -> Dictionary:
-	if _is_dnieper_session():
-		return Result.failure("dnieper_rules_pending", "剧本 01 的回合规则尚未迁移，本版只投影初设盘面")
 	var entries: Array = _shown.get("roster", [])
 	var unit: Dictionary = {}
 	for entry: Dictionary in entries:
@@ -186,7 +184,19 @@ func _board_left(request: Dictionary) -> Dictionary:
 	if _is_dnieper_session():
 		if _selection.has("reinforcementOrder"):
 			return _place_reinforcement(str(hit.get("hex", "")))
-		# 只读盘面：选中格用于高亮，规则层还没有可提交的移动。
+		var unit_id := str(_selection.get("unitId", ""))
+		if unit_id == "" and hit.ownIds.size() == 1:
+			return _pick_unit(str(hit.ownIds[0]))
+		if unit_id != "" and hit.unitId != "" and hit.ownIds.has(hit.unitId):
+			return _pick_unit(str(hit.unitId))
+		if unit_id != "" and str(hit.get("hex", "")) != "":
+			for entry: Dictionary in _shown.get("roster", []):
+				if str(entry.get("id", "")) != unit_id:
+					continue
+				if str(entry.get("hex", "")) == str(hit.hex):
+					break
+				return _move_dnieper_unit(unit_id, str(hit.hex))
+		# 未选算子时点格只做高亮。
 		_selection = {} if str(hit.get("hex", "")).is_empty() else {"hex": hit.hex}
 		_shown = _render()
 		return Result.success(_shown)
@@ -326,6 +336,17 @@ func _place_reinforcement(hex: String) -> Dictionary:
 			action["placements"] = placements
 		return _run([action])
 	return Result.failure("campaign_reinforcement_not_due", "这条增援令不属于当前窗口")
+
+
+func _move_dnieper_unit(unit_id: String, hex: String) -> Dictionary:
+	var outcome := _run([{"type": "move-campaign-ground", "unitId": unit_id,
+		"movers": [{"id": unit_id}], "path": [hex]}])
+	if not outcome.ok:
+		return outcome
+	# _run 清空选择；移动后保留该算子，方便连续走下一格。
+	_selection = {"unitId": unit_id, "unitIds": [unit_id], "hex": hex}
+	_shown = _render()
+	return Result.success(_shown)
 
 
 func _selected_id() -> Variant:

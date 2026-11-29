@@ -45,7 +45,10 @@ static func run(ctx: Dictionary) -> void:
 		"进入苏军移动突破段")
 	var view := DnieperView.project(record, {}, data, "soviet")
 	expect.call(str(view.get("phase", "")).contains("移动 · 突破"), "视图标签显示移动突破")
-	expect.call((view.get("actions", []) as Array).is_empty(), "移动尚未迁移，不给操作")
+	var actions: Array = view.get("actions", [])
+	expect.call(actions.size() == 1 and str(actions[0].actions[0].type) == "complete-campaign-breakout",
+		"突破段给结束突破入口")
+	expect.call((view.get("roster", []) as Array).size() > 0, "移动名册已投影")
 
 
 static func _record(data: Dictionary, side: String) -> Dictionary:

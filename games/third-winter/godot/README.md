@@ -289,3 +289,14 @@ node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain
 - `dnieper_campaign_cases.gd` 扩展 seed 2 主线：天气 → 无事件 → 结束整备 → 关闭增援开局；校验光标、修订 3/4、错误席位、重复关闭与阶段命令拒绝。
 
 六参数 Godot 无头回归 **4277/4277**（较上一切片 +12），全仓 `npm run check` 通过，第三冬 TS **689/689**。增援日程令、补给掷骰/放置、补员/重建、突破与移动仍未迁移；常规增援段只停在只读状态。
+
+## 2026-11-29 剧本 01 突破段与普通地面移动
+
+增援收口进入 `movement/breakout` 后，先把突破段和步行移动接到真实地图与会话：
+
+- 新增 `works/third-winter/rules/dnieper_movement.gd`。`complete-campaign-breakout` 只在当前行动方的 `movement/breakout` 可用，把 `movementSegment` 切到 `movement` 并清空 `groundMovement`；`move-campaign-ground` 接受单枚 `movers[0].id` 与 `path`，逐格调用 `terrain_cost.campaign_ordinary_step_cost`，只结算目的格，支持最低移动、`all` 横渡、解冻禁行与敌战斗格阻挡；轮式进入敌方控制区按 TS 停车，步行按 TS 不受该停车限制；成功后写回 `opening.units`、已有控制格归属与 `groundMovement.moved`。机械化/轮式/履带在燃油命令未接前返回 `movement_fuel`。
+- `complete-campaign-ground-movement` 从普通移动段进入 `movementSegment:"barrage"`，侧栏标签为“移动 · 炮击准备”；炮击/战斗本身仍未迁移。
+- `dnieper_campaign.gd` 在 `movement` 阶段转交 `DnieperMovement.apply`；`local_session.gd` 恢复 01 的选子与“点目标格”走子，移动后保留选中算子，点击本方单位可重新选择；`dnieper_view.gd` 投射苏军地面战斗算子名册、选中格堆叠、突破段“结束突破段（6.0）”与普通移动段“结束移动段（6.0）”。
+- `tests/cases/dnieper_movement_cases.gd`：真实 `campaign-setup:1` 从 `D59.29` 走到 `D59.30`，校验突破收口、名册、二次移动拒绝、未加油履带拒绝、敌方战斗格阻挡、解冻禁行、错误席位、失败不改盘、真实会话点选走子与结束移动进入炮击准备；`dnieper_rebuild_cases.gd` 的旧“移动只读”断言改为突破入口。
+
+六参数 Godot 无头回归 **4431/4431**（较上一切片 +30），全仓 `npm run check` 通过，第三冬 TS **689/689**。堆叠/战略模式/浮桥/进格应答、机械化燃油支付、炮击与战斗仍未接。

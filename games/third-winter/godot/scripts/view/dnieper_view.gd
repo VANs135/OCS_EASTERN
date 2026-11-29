@@ -1,8 +1,8 @@
 extends RefCounted
 
-## 剧本 01「第聂伯河战役」的原生盘面投影：初设盘面 + 预回合 + 增援日程入口。
+## 剧本 01「第聂伯河战役」的原生盘面投影：初设盘面 + 预回合 + 增援日程 + 突破/移动入口。
 ## 战役图用 A–D 合版扫描图与资料库实测格心，与 S08 的印刷网格分开。
-## 补给表及之后的移动仍未迁移，因此那些阶段只投影、不给操作。
+## 战斗及之后的阶段仍未迁移，因此那些阶段只投影、不给操作。
 
 const ScorpionView := preload("res://scripts/view/scorpion_view.gd")
 const CampaignLayout := preload("res://scripts/view/campaign_layout.gd")
@@ -31,14 +31,52 @@ static func project(record: Dictionary, selection: Dictionary, data: Dictionary,
 	var turn := int(state.get("turn", 1))
 	var date := str(state.get("when", {}).get("date", ""))
 	var label := _phase_label(cursor, state)
+	var roster := _roster(state, data, viewer)
+	var unit_id := str(selection.get("unitId", ""))
+	var selected_hex := str(selection.get("hex", ""))
+	var stack := []
+	if selected_hex != "":
+		for row: Dictionary in roster:
+			if str(row.get("hex", "")) == selected_hex:
+				stack.append(row)
 	return {
 		"protocolVersion": 1, "revision": int(record.revision), "actor": viewer,
 		"headline": "%s · 第 %d 回合 · %s · %s" % [str(scenario.get("title", "第聂伯河战役")), turn, date, label],
 		"phase": label, "phaseId": _phase_id(cursor),
-		"roster": [], "stack": [], "stacking": [], "unitId": null, "unitIds": [], "hex": null, "route": [],
+		"roster": roster, "stack": stack, "stacking": [], "unitId": unit_id if unit_id != "" else null,
+		"unitIds": [unit_id] if unit_id != "" else [], "hex": selected_hex if selected_hex != "" else null,
+		"route": [],
 		"actions": _actions(record, data), "menu": [], "ended": false,
 		"transportStock": [], "breakdownStock": [], "frame": frame,
 	}
+
+
+## 移动段只投影本方地面战斗算子；燃油尚未迁移，机械化单位仍列在名册里但走不动。
+static func _roster(state: Dictionary, data: Dictionary, viewer: String) -> Array:
+	var cursor: Dictionary = state.get("cursor", {})
+	if str(cursor.get("phase", "")) != "movement" or str(cursor.get("phasing", "")) != viewer:
+		return []
+	var definitions: Dictionary = data.get("view", {}).get("catalog", {}).get("definitions", {})
+	var moved := {}
+	var progress: Variant = state.get("groundMovement")
+	if progress is Dictionary:
+		for id: Variant in (progress as Dictionary).get("moved", []):
+			moved[str(id)] = true
+	var rows := []
+	for id: String in state.get("opening", {}).get("units", {}):
+		var unit: Dictionary = state.opening.units[id]
+		if str(unit.get("side", "")) != viewer or unit.get("combat") != true \
+				or str(unit.get("kind", "")) not in ["land", "hq"]:
+			continue
+		var definition: Dictionary = definitions.get(str(unit.get("definition", "")), {})
+		rows.append({
+			"id": id, "unitId": id, "label": str(definition.get("name", id)),
+			"hex": str(unit.get("hex", "")), "kind": str(unit.get("kind", "")),
+			"side": viewer, "strength": unit.get("strength"), "actionRating": unit.get("actionRating"),
+			"mobility": str(unit.get("mobility", "leg")), "allowance": unit.get("allowance"),
+			"fueled": unit.get("fueled") == true, "moved": moved.has(id),
+		})
+	return rows
 
 
 static func _phase_id(cursor: Dictionary) -> String:
@@ -71,7 +109,11 @@ static func _phase_label(cursor: Dictionary, state: Dictionary) -> String:
 	if phase == "ended":
 		return "对局结束"
 	if phase == "movement":
-		return "移动 · 突破" if str(state.get("movementSegment", "")) == "breakout" else "移动"
+		if str(state.get("movementSegment", "")) == "breakout":
+			return "移动 · 突破"
+		if str(state.get("movementSegment", "")) == "barrage":
+			return "移动 · 炮击准备"
+		return "移动"
 	return phase
 
 
@@ -141,6 +183,12 @@ static func _actions(record: Dictionary, data: Dictionary) -> Array:
 	if phase == "reinforcement" and str(state.get("reinforcement", {}).get("stage", "")) == "closing":
 		return [{"key": "action:%d:reinforcement-finish" % revision, "label": "结束增援阶段",
 			"actions": [{"type": "complete-campaign-reinforcement"}]}]
+	if phase == "movement" and str(state.get("movementSegment", "")) == "breakout":
+		return [{"key": "action:%d:breakout-close" % revision, "label": "结束突破段（6.0）",
+			"actions": [{"type": "complete-campaign-breakout"}]}]
+	if phase == "movement" and str(state.get("movementSegment", "")) == "movement":
+		return [{"key": "action:%d:movement-close" % revision, "label": "结束移动段（6.0）",
+			"actions": [{"type": "complete-campaign-ground-movement"}]}]
 	return []
 
 
