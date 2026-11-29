@@ -58,6 +58,7 @@ func _boot(data_path: String) -> void:
 	var fingerprint := str(parsed.get("fingerprint", ""))
 	var scenario_id := str(parsed.get("scenarioId", ""))
 	_fingerprint = fingerprint
+	_label_scenario(parsed, scenario_id)
 	save_path = _resolve_path(_save_setting(scenario_id))
 	var opened: Dictionary = {}
 	if _resume_enabled():
@@ -107,6 +108,18 @@ func _pump() -> void:
 				continue
 			_saved_revision = session.revision()
 		view_ready.emit(view)
+
+
+## 从菜单进入时 AppState 已带剧本名；直接开场景（测试/截图）时用数据包补一次 01 的标题。
+func _label_scenario(parsed: Dictionary, scenario_id: String) -> void:
+	if scenario_id != "01-dnepr-battles":
+		return
+	var state := get_node_or_null("/root/AppState")
+	if state == null:
+		return
+	var scenario: Dictionary = parsed.get("view", {}).get("scenario", {})
+	state.scenario_id = scenario_id
+	state.scenario_label = "01 · %s" % str(scenario.get("title", "第聂伯河战役"))
 
 
 func _save_setting(scenario_id: String) -> String:

@@ -422,21 +422,14 @@ func _enter_scenario() -> void:
 	var scenario_id := str(scenario.id)
 	var native := _native_enabled() and (scenario_id == "08-korsun-pocket" or scenario_id == "01-dnepr-battles")
 	if native:
-		OS.set_environment("OCS_NATIVE_DATA", _native_data(scenario_id))
-		OS.set_environment("OCS_NATIVE_SAVE", _native_save(scenario_id))
+		if scenario_id == "01-dnepr-battles":
+			OS.set_environment("OCS_NATIVE_DATA", "../../../dist/godot/01-opening-data.json")
+			OS.set_environment("OCS_NATIVE_SAVE", "user://dnieper-01.json")
+		else:
+			# 08 仍按 bridge.config.json 的数据/存档设置，清掉上一次 01 留下的覆盖。
+			OS.unset_environment("OCS_NATIVE_DATA")
+			OS.unset_environment("OCS_NATIVE_SAVE")
 	get_tree().change_scene_to_file("res://main-native.tscn" if native else "res://main.tscn")
-
-
-func _native_data(scenario_id: String) -> String:
-	if scenario_id == "01-dnepr-battles":
-		return "../../../dist/godot/01-opening-data.json"
-	return "../../../dist/godot/08-opening-data.json"
-
-
-func _native_save(scenario_id: String) -> String:
-	if scenario_id == "01-dnepr-battles":
-		return "user://dnieper-01.json"
-	return "user://scorpion-08.json"
 
 
 func _native_enabled() -> bool:
