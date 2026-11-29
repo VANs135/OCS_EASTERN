@@ -118,16 +118,60 @@ static func _check_no_event(expect: Callable, data: Dictionary) -> void:
 	expect.call(str(view.get("phaseId", "")) == "aircraft-refit", "无事件后进入飞机整备")
 	expect.call(state.cursor == {"first": "soviet", "phasing": "soviet", "phase": "aircraft-refit"},
 		"seed 2 事件骰为 6，首位为苏军")
-	expect.call((view.get("actions", []) as Array).is_empty(), "飞机整备尚未迁移，不给操作")
+	expect.call((view.get("actions", []) as Array).size() == 1, "飞机整备给一个结束入口")
 	expect.call(int(state.rng.drawCount) == 1, "无事件只消耗分类骰")
 	expect.call((state.preTurnRolls as Array).size() == 1
 		and state.preTurnRolls[0].dice.faces == [6], "记录事件分类骰面 6")
 	expect.call(int(session.revision()) == 2, "天气与事件各推进一次修订")
+	var before_refit: Dictionary = session.record().duplicate(true)
+
+	var wrong_side: Dictionary = DnieperCampaign.submit(before_refit, "axis",
+		{"id": "axis-refit", "expectedRevision": 2, "action": {"type": "complete-campaign-refit"}})
+	expect.call(not wrong_side.ok and str(wrong_side.get("errorCode", "")) == "campaign_refit_wrong_side",
+		"非行动方不能结束飞机整备")
+
+	var refit: Dictionary = session.dispatch({"kind": "apply",
+		"key": str(view.actions[0].get("key", ""))})
+	expect.call(refit.ok, refit.get("errorMessage", "飞机整备可以结束"))
+	if not refit.ok:
+		return
+	view = session.view()
+	state = session.state()
+	expect.call(state.cursor.phase == "reinforcement" and state.reinforcement.stage == "opening",
+		"整备结束后进入增援开局")
+	expect.call(str(view.get("phaseId", "")) == "reinforcement", "视图进入增援阶段")
+	expect.call((view.get("actions", []) as Array).size() == 1, "增援开局给一个结束入口")
+	expect.call(int(session.revision()) == 3, "整备结束推进第三次修订")
+	var before_opening: Dictionary = session.record().duplicate(true)
+	var wrong_opening: Dictionary = DnieperCampaign.submit(before_opening, "axis",
+		{"id": "axis-opening", "expectedRevision": 3,
+			"action": {"type": "complete-campaign-reinforcement-opening"}})
+	expect.call(not wrong_opening.ok
+		and str(wrong_opening.get("errorCode", "")) == "campaign_reinforcement_wrong_side",
+		"非行动方不能关闭增援开局")
+
+	var opening: Dictionary = session.dispatch({"kind": "apply",
+		"key": str(view.actions[0].get("key", ""))})
+	expect.call(opening.ok, opening.get("errorMessage", "增援开局可以关闭"))
+	if not opening.ok:
+		return
+	view = session.view()
+	state = session.state()
+	expect.call(state.reinforcement.stage == "ordinary"
+		and state.reinforcement.window.segment == "scheduled",
+		"关闭开局后进入常规增援日程段")
+	expect.call((view.get("actions", []) as Array).is_empty(), "日程段尚未迁移，不给操作")
+	expect.call(int(session.revision()) == 4, "增援开局推进第四次修订")
+	var repeat: Dictionary = DnieperCampaign.submit(session.record(), "soviet",
+		{"id": "repeat-opening", "expectedRevision": 4,
+			"action": {"type": "complete-campaign-reinforcement-opening"}})
+	expect.call(not repeat.ok and str(repeat.get("errorCode", "")) == "campaign_reinforcement_opening_closed",
+		"增援开局不能重复关闭")
 
 	var late: Dictionary = session.dispatch({"kind": "command", "seat": "soviet",
 		"action": {"type": "determine-campaign-weather"}})
-	expect.call(not late.ok and str(late.get("errorCode", "")) == "campaign_preturn_closed",
-		"预回合结束后天气命令关闭")
+	expect.call(not late.ok and str(late.get("errorCode", "")) == "campaign_action_unavailable",
+		"增援阶段天气命令不可用")
 
 
 static func _check_event(expect: Callable, data: Dictionary) -> void:

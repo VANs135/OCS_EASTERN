@@ -55,10 +55,14 @@ static func submit(record: Dictionary, seat: String, command: Dictionary) -> Dic
 			return apply(state, actor, action))
 
 
-## 只接预回合的两个命令；其它 01 回合命令一律拒绝且不改状态。
-static func apply(state: Dictionary, _actor: String, action: Dictionary) -> Dictionary:
+## 只接预回合、飞机整备关闭与增援开局关闭；后续日程/补给/移动仍未迁移。
+static func apply(state: Dictionary, actor: String, action: Dictionary) -> Dictionary:
 	var kind := str(action.get("type", ""))
 	var cursor: Dictionary = state.get("cursor", {})
+	if str(cursor.get("phase", "")) == "aircraft-refit":
+		return _complete_refit(state, actor, kind)
+	if str(cursor.get("phase", "")) == "reinforcement":
+		return _reinforcement(state, actor, kind)
 	if str(cursor.get("phase", "")) != "pre-turn":
 		return Result.failure("campaign_preturn_closed", "预回合已经结束")
 	match kind:
@@ -68,6 +72,35 @@ static func apply(state: Dictionary, _actor: String, action: Dictionary) -> Dict
 			return _event(state)
 		_:
 			return Result.failure("campaign_action_unavailable", "这项战役操作尚未迁移")
+
+
+static func _complete_refit(state: Dictionary, actor: String, kind: String) -> Dictionary:
+	if kind != "complete-campaign-refit":
+		return Result.failure("campaign_action_unavailable", "这项战役操作尚未迁移")
+	var cursor: Dictionary = state.cursor
+	if str(cursor.get("phasing", "")) != actor:
+		return Result.failure("campaign_refit_wrong_side", "只有当前行动方可以结束飞机整备")
+	var next: Dictionary = state.duplicate(true)
+	next.cursor = {"first": str(cursor.first), "phasing": str(cursor.phasing), "phase": "reinforcement"}
+	next.reinforcement = {"stage": "opening"}
+	next.erase("refittedBases")
+	return Result.success(next)
+
+
+## 01 的可选初设已由导出包按预设落盘，本版开局阶段没有待决义务。
+## 只关闭开局窗口进入常规增援的日程段；具体增援令仍未接。
+static func _reinforcement(state: Dictionary, actor: String, kind: String) -> Dictionary:
+	if kind != "complete-campaign-reinforcement-opening":
+		return Result.failure("campaign_action_unavailable", "这项战役操作尚未迁移")
+	var cursor: Dictionary = state.cursor
+	if str(cursor.get("phasing", "")) != actor:
+		return Result.failure("campaign_reinforcement_wrong_side", "只有当前行动方可以关闭增援开局")
+	if str(state.get("reinforcement", {}).get("stage", "")) != "opening":
+		return Result.failure("campaign_reinforcement_opening_closed", "增援开局已经关闭")
+	var next: Dictionary = state.duplicate(true)
+	next.reinforcement = {"stage": "ordinary",
+		"window": {"settledOrders": [], "segment": "scheduled", "rolls": []}}
+	return Result.success(next)
 
 
 static func _weather(state: Dictionary) -> Dictionary:

@@ -28,7 +28,7 @@ static func project(record: Dictionary, selection: Dictionary, data: Dictionary,
 	var cursor: Dictionary = state.get("cursor", {})
 	var turn := int(state.get("turn", 1))
 	var date := str(state.get("when", {}).get("date", ""))
-	var label := _phase_label(cursor)
+	var label := _phase_label(cursor, state)
 	return {
 		"protocolVersion": 1, "revision": int(record.revision), "actor": viewer,
 		"headline": "%s · 第 %d 回合 · %s · %s" % [str(scenario.get("title", "第聂伯河战役")), turn, date, label],
@@ -46,7 +46,7 @@ static func _phase_id(cursor: Dictionary) -> String:
 	return phase
 
 
-static func _phase_label(cursor: Dictionary) -> String:
+static func _phase_label(cursor: Dictionary, state: Dictionary) -> String:
 	var phase := str(cursor.get("phase", "opening"))
 	if phase == "pre-turn":
 		if str(cursor.get("segment", "")) == "weather":
@@ -56,6 +56,10 @@ static func _phase_label(cursor: Dictionary) -> String:
 		return "预回合 · 随机事件"
 	if phase == "aircraft-refit":
 		return "飞机整备"
+	if phase == "reinforcement":
+		var stage := str(state.get("reinforcement", {}).get("stage", "opening"))
+		var names := {"opening": "开局", "ordinary": "常规", "closing": "收尾"}
+		return "增援 · %s" % str(names.get(stage, stage))
 	if phase == "ended":
 		return "对局结束"
 	return phase
@@ -70,6 +74,12 @@ static func _actions(record: Dictionary, cursor: Dictionary) -> Array:
 	if phase == "pre-turn" and str(cursor.get("segment", "")) == "random-event" and not cursor.has("event"):
 		return [{"key": "action:%d:event" % revision, "label": "掷随机事件（1.9）",
 			"actions": [{"type": "roll-campaign-event"}]}]
+	if phase == "aircraft-refit":
+		return [{"key": "action:%d:refit" % revision, "label": "完成飞机整备（2.2）",
+			"actions": [{"type": "complete-campaign-refit"}]}]
+	if phase == "reinforcement" and str(record.state.get("reinforcement", {}).get("stage", "")) == "opening":
+		return [{"key": "action:%d:reinforcement-opening" % revision, "label": "完成增援开局（1.7）",
+			"actions": [{"type": "complete-campaign-reinforcement-opening"}]}]
 	return []
 
 

@@ -278,3 +278,14 @@ node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain
 - `dnieper_campaign_cases.gd`：prescribed 天气不掷骰；10/15、11/15、融雪、四月第三次泥泞、融雪时机；seed 2 分类骰 6 无事件、光标到苏军 `aircraft-refit`、只耗一骰；seed 3 抽 rare-43、三骰与合并记录；过期修订、预回合关闭、事件重复掷的拒绝。`dnieper_session_cases.gd` 的旧“只读初设”断言改成预回合入口。
 
 六参数 Godot 无头回归 **4265/4265**（较上一切片 +34），全仓 `npm run check` 通过，第三冬 TS **689/689**。事件效果、飞机整备、增援开局/日程、补给掷骰/放置、补员/重建、突破与移动仍未迁移；抽到事件时只停在待结算。
+
+## 2026-11-29 剧本 01 飞机整备关闭与增援开局
+
+预回合之后，先把 01 的首个玩家回合阶段机推进两格：
+
+- `dnieper_campaign.gd` 接 `complete-campaign-refit`：只在 `aircraft-refit` 且当前席位行动时可用，推进到 `{phase:"reinforcement"}` 并写 `reinforcement:{stage:"opening"}`，清掉 `refittedBases`。非行动方返回 `campaign_refit_wrong_side`，其它阶段返回 `campaign_action_unavailable`。
+- 接 `complete-campaign-reinforcement-opening`：01 初设包已按预设落完可选初设，本版开局没有待决义务；关闭后写 `reinforcement:{stage:"ordinary", window:{settledOrders:[], segment:"scheduled", rolls:[]}}`，停在日程段。重复关闭返回 `campaign_reinforcement_opening_closed`。
+- `dnieper_view.gd` 在飞机整备给“完成飞机整备（2.2）”，在增援开局给“完成增援开局（1.7）”；进入常规增援后只显示“增援 · 常规”，暂不提供日程令操作。
+- `dnieper_campaign_cases.gd` 扩展 seed 2 主线：天气 → 无事件 → 结束整备 → 关闭增援开局；校验光标、修订 3/4、错误席位、重复关闭与阶段命令拒绝。
+
+六参数 Godot 无头回归 **4277/4277**（较上一切片 +11），全仓 `npm run check` 通过，第三冬 TS **689/689**。增援日程令、补给掷骰/放置、补员/重建、突破与移动仍未迁移；常规增援段只停在只读状态。
