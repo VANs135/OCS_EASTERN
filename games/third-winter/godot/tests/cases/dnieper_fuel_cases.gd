@@ -103,7 +103,7 @@ static func run(ctx: Dictionary) -> void:
 		var first_fuel := ""
 		for row: Dictionary in session._shown.get("actions", []):
 			if not (row.get("actions", []) as Array).is_empty() \
-					and str(session._shown.actions[0].actions[0].type) == "fuel-campaign-unit":
+					and str(row.actions[0].get("type", "")) == "fuel-campaign-unit":
 				first_fuel = str(row.key)
 				break
 		expect.call(not first_fuel.is_empty(), "侧栏给出可点燃油行")

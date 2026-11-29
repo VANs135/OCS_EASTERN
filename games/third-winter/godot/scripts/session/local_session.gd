@@ -270,6 +270,9 @@ func _run(actions: Array, seat_override: String = "") -> Dictionary:
 			and str(actions[0].get("type", "")) == "begin-reinforcement-placement":
 		return _begin_reinforcement(str(actions[0].get("orderId", "")))
 	var next := _record.duplicate(true)
+	var keep_selection := _is_dnieper_session() and actions.size() == 1 and actions[0] is Dictionary \
+		and str(actions[0].get("type", "")) == "set-campaign-mode"
+	var prior_selection: Dictionary = _selection.duplicate(true)
 	for action: Dictionary in actions:
 		_command_count += 1
 		var seat := _actor() if seat_override == "" else seat_override
@@ -286,8 +289,8 @@ func _run(actions: Array, seat_override: String = "") -> Dictionary:
 			return outcome
 		next = outcome.value.record
 	_record = next
-	# The setup actions do not retain a counter selection, matching the desktop controller.
-	_selection = {}
+	# Setup actions do not retain a counter selection; mode changes keep the selected counter.
+	_selection = prior_selection if keep_selection else {}
 	_menu = []
 	_shown = _render()
 	return Result.success(_shown)

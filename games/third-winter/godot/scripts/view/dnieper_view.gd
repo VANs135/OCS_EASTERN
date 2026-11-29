@@ -9,6 +9,7 @@ const CampaignLayout := preload("res://scripts/view/campaign_layout.gd")
 const DnieperReinforcement := preload("res://works/third-winter/rules/dnieper_reinforcement.gd")
 const DnieperSupplyPhase := preload("res://works/third-winter/rules/dnieper_supply_phase.gd")
 const DnieperFuel := preload("res://works/third-winter/rules/dnieper_fuel.gd")
+const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
 
 
 static func project(record: Dictionary, selection: Dictionary, data: Dictionary, viewer: String) -> Dictionary:
@@ -70,11 +71,13 @@ static func _roster(state: Dictionary, data: Dictionary, viewer: String) -> Arra
 				or str(unit.get("kind", "")) not in ["land", "hq"]:
 			continue
 		var definition: Dictionary = definitions.get(str(unit.get("definition", "")), {})
+		var profile := DnieperMovement.movement_profile(unit, data)
 		rows.append({
 			"id": id, "unitId": id, "label": str(definition.get("name", id)),
 			"hex": str(unit.get("hex", "")), "kind": str(unit.get("kind", "")),
 			"side": viewer, "strength": unit.get("strength"), "actionRating": unit.get("actionRating"),
-			"mobility": str(unit.get("mobility", "leg")), "allowance": unit.get("allowance"),
+			"mobility": str(profile.get("mobility", "leg")), "allowance": profile.get("allowance"),
+			"mode": str(profile.get("mode", "combat")),
 			"fueled": unit.get("fueled") == true, "moved": moved.has(id),
 		})
 	return rows
@@ -185,9 +188,10 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 		return [{"key": "action:%d:reinforcement-finish" % revision, "label": "结束增援阶段",
 			"actions": [{"type": "complete-campaign-reinforcement"}]}]
 	if phase == "movement":
-		var rows := _fuel_actions(state, data, str(cursor.get("phasing", "")), selection, revision)
+		var rows := _mode_actions(state, data, str(cursor.get("phasing", "")), selection, revision)
+		rows.append_array(_fuel_actions(state, data, str(cursor.get("phasing", "")), selection, revision))
 		if str(state.get("movementSegment", "")) == "movement":
-			var stack := _stack_action(state, str(cursor.get("phasing", "")), selection, revision)
+			var stack := _stack_action(state, data, str(cursor.get("phasing", "")), selection, revision)
 			if not stack.is_empty():
 				rows.append(stack)
 		if str(state.get("movementSegment", "")) == "breakout":
@@ -200,8 +204,24 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 	return []
 
 
+## 选中地面单位时给出可切换的模式；战略模式只在移动段、非 ZOC、未移动时出现。
+static func _mode_actions(state: Dictionary, data: Dictionary, side: String, selection: Dictionary,
+		revision: int) -> Array:
+	var unit_id := str(selection.get("unitId", ""))
+	if unit_id.is_empty() or str(state.get("movementSegment", "")) != "movement":
+		return []
+	var rows := []
+	for option: Dictionary in DnieperMovement.mode_options(state, data, side, unit_id):
+		var mode := str(option.get("mode", ""))
+		rows.append({"key": "action:%d:mode:%s:%s" % [revision, unit_id, mode],
+			"label": str(option.get("label", mode)),
+			"actions": [{"type": "set-campaign-mode", "unitId": unit_id, "mode": mode}]})
+	return rows
+
+
 ## 选中单位所在格还有同方可动单位时，给一个整堆移动开关；下一格点击整堆一起走。
-static func _stack_action(state: Dictionary, side: String, selection: Dictionary, revision: int) -> Dictionary:
+static func _stack_action(state: Dictionary, data: Dictionary, side: String, selection: Dictionary,
+		revision: int) -> Dictionary:
 	var unit_id := str(selection.get("unitId", ""))
 	var units: Dictionary = state.get("opening", {}).get("units", {})
 	var selected: Dictionary = units.get(unit_id, {})
@@ -214,10 +234,11 @@ static func _stack_action(state: Dictionary, side: String, selection: Dictionary
 	var ids := []
 	for id: String in units:
 		var unit: Dictionary = units[id]
+		var profile := DnieperMovement.movement_profile(unit, data)
 		if str(unit.get("side", "")) != side or str(unit.get("hex", "")) != hex \
 				or unit.get("combat") != true or str(unit.get("kind", "")) not in ["land", "hq"] \
-				or moved.has(id) or float(unit.get("allowance", 0)) <= 0.0 \
-				or (str(unit.get("mobility", "leg")) != "leg" and unit.get("fueled") != true):
+				or moved.has(id) or float(profile.get("allowance", 0)) <= 0.0 \
+				or (str(profile.get("mobility", "leg")) != "leg" and unit.get("fueled") != true):
 			continue
 		ids.append(id)
 	if ids.size() < 2:
@@ -233,8 +254,9 @@ static func _fuel_actions(state: Dictionary, data: Dictionary, side: String, sel
 	if unit_id.is_empty():
 		return []
 	var unit: Dictionary = state.get("opening", {}).get("units", {}).get(unit_id, {})
+	var profile := DnieperMovement.movement_profile(unit, data)
 	if unit.is_empty() or str(unit.get("side", "")) != side or unit.get("combat") != true \
-			or str(unit.get("mobility", "leg")) == "leg" or unit.get("fueled") == true:
+			or str(profile.get("mobility", "leg")) == "leg" or unit.get("fueled") == true:
 		return []
 	var rows := []
 	for source: Dictionary in DnieperFuel.sources(state, data, side, unit_id):

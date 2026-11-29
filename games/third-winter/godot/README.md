@@ -334,3 +334,16 @@ node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain
 六参数 Godot 无头回归 **4481/4481**（较上一切片 +3），全仓 `npm run check` 通过，第三冬 TS **689/689**。战略模式、浮桥/进格应答、编队/HQ 批量油、炮击与战斗仍未接。
 
 
+## 2026-11-29 剧本 01 地面模式与战略行军
+
+在燃油来源修正后，把 5.4/5.8 的地面模式接进 01：
+
+- `dnieper_movement.gd` 新增 `movement_profile()`：按单位当前 `mode` 从 `view.catalog.definitions` 的 `moveProfile` / `moveFaceProfile` 取当面前 MA 与机动类型；`combat` 用战斗面，`move` 用移动面，`strat` 用移动面且 MA ×2。`check()` 不再读算子上的静态 `allowance`，改按当前模式取 MA；履带/轮式仍须先付油。
+- 新增 `set-campaign-mode`：只在本方 `movement/普通移动段` 可用；已移动、铁路修理过、混乱进战略、敌方 ZOC 内进战略均拒绝；切换本身不耗 MP。`mode_options()` 给视图同一套可切换模式。
+- 战略行军在 `check()` 中逐格拒绝进入敌方 ZOC，并要求路线终点有补给 trace；普通移动面/战斗面仍按原 6.0 规则走。
+- `dnieper_view.gd` 选中地面单位时先列可切换模式，再列该单位可拖到的具象补给站；名册投 `mode` 与按面 MA。`local_session.gd` 在模式切换后保留选中算子，便于连续操作。
+- `tests/cases/dnieper_mode_cases.gd`：真实 `campaign-setup:8`（`D55.25`）战斗面 6 / 移动面 14 / 战略 28；12 MP 路线在移动面与战略模式通过、战斗面不足；战略终点无 trace 拒绝；真实 `campaign-setup:84` 邻格 `D47.25` 的敌方 ZOC 拒绝；已移动、铁路修理、混乱与 ZOC 内切换拒绝；侧栏模式行与真实会话模式切换。
+
+六参数 Godot 无头回归 **4514/4514**（较上一切片 +33），全仓 `npm run check` 通过，第三冬 TS **689/689**。浮桥/进格应答、编队/HQ 批量油、移动后补给阶段、炮击与战斗仍未接。
+
+
