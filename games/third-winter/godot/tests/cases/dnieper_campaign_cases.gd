@@ -86,6 +86,11 @@ static func _check_no_event(expect: Callable, data: Dictionary) -> void:
 	if not opened.ok:
 		return
 	var session: RefCounted = opened.value
+	# 本模块只验预回合流程：把初设直接判定完成，不额外推进修订。
+	session._record.state.setup = {"done": {"axis": true, "soviet": true}}
+	session._record.state.cursor = {"first": "soviet", "phasing": "soviet",
+		"phase": "pre-turn", "segment": "weather"}
+	session._shown = session.project("soviet")
 	var view: Dictionary = session.view()
 	expect.call(str(view.get("phaseId", "")) == "pre-turn/weather", "开局停在预回合天气")
 	expect.call((view.get("actions", []) as Array).size() == 1, "天气步骤给一个入口")
@@ -273,6 +278,10 @@ static func _check_event(expect: Callable, data: Dictionary) -> void:
 	if not opened.ok:
 		return
 	var session: RefCounted = opened.value
+	session._record.state.setup = {"done": {"axis": true, "soviet": true}}
+	session._record.state.cursor = {"first": "soviet", "phasing": "soviet",
+		"phase": "pre-turn", "segment": "weather"}
+	session._shown = session.project("soviet")
 	var view: Dictionary = session.view()
 	var weather: Dictionary = session.dispatch({"kind": "apply",
 		"key": str(view.actions[0].get("key", ""))})

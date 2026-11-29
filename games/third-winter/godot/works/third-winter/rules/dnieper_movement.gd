@@ -128,11 +128,14 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 		return _refuse("movement_unit", "请选择本方的地面算子")
 	if unit.get("combat") != true or not (str(unit.get("kind", "")) in ["land", "hq"]):
 		return _refuse("movement_unit", "只有地面战斗算子可以移动")
+	# OCS 7.0a：反应阶段只有已释放的预备可以移动。
+	if reaction and unit.get("released", false) != true:
+		return _refuse("movement_reserve_release", "反应阶段只有已释放的预备可以移动")
 	var progress_value: Variant = state.get("groundMovement")
 	var progress: Dictionary = progress_value if progress_value is Dictionary else {}
 	if (progress.get("moved", []) as Array).has(unit_id):
 		return _refuse("movement_spent", "该算子本阶段已经移动")
-	var profile := movement_profile(unit, data)
+	var profile := movement_profile(unit, data, reaction)
 	var allowance := float(profile.get("allowance", 0))
 	var mobility := str(profile.get("mobility", "leg"))
 	var mode := str(profile.get("mode", "combat"))
@@ -202,7 +205,8 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 	return {"ok": true, "spent": spent, "to": from, "enemyCombat": enemy_combat}
 
 
-static func movement_profile(unit: Dictionary, data: Dictionary) -> Dictionary:
+## OCS 5.7：预备在普通移动阶段只走 1/4 MA；5.7b：反应阶段已释放预备走 1/2 MA。
+static func movement_profile(unit: Dictionary, data: Dictionary, reaction: bool = false) -> Dictionary:
 	var mode := str(unit.get("mode", "combat"))
 	var face := "move" if mode == "move" or mode == "strat" else "combat"
 	var view_value: Variant = data.get("view")
@@ -223,6 +227,10 @@ static func movement_profile(unit: Dictionary, data: Dictionary) -> Dictionary:
 	var mobility := str(profile.get("mobility", unit.get("mobility", "leg")))
 	if mode == "strat":
 		allowance *= 2.0
+	if reaction:
+		allowance *= 0.5
+	elif unit.has("reserve"):
+		allowance *= 0.25
 	return {"ok": allowance > 0.0, "mode": mode, "face": face, "allowance": allowance, "mobility": mobility}
 
 

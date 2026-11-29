@@ -14,6 +14,7 @@ const DnieperFuel := preload("res://works/third-winter/rules/dnieper_fuel.gd")
 const DnieperSupplyStage := preload("res://works/third-winter/rules/dnieper_supply_stage.gd")
 const DnieperReaction := preload("res://works/third-winter/rules/dnieper_reaction.gd")
 const DnieperCombat := preload("res://works/third-winter/rules/dnieper_combat.gd")
+const DnieperSetup := preload("res://works/third-winter/rules/dnieper_setup.gd")
 
 const DNEPER := "01-dnepr-battles"
 const SEAT := "soviet"
@@ -44,7 +45,8 @@ static func create_record(facts: Dictionary, seed: float) -> Dictionary:
 		"turn": 1,
 		"when": {"date": DATE, "scenarioId": DNEPER},
 		"opening": opening,
-		"cursor": {"phase": "pre-turn", "segment": "weather"},
+		"cursor": {"phase": "setup"},
+		"setup": {"done": {"axis": false, "soviet": false}},
 		"rng": Rng.create_rng_state(seed),
 		"weather": null,
 		"weatherHistory": CampaignWeather.initial_history(),
@@ -81,6 +83,8 @@ static func submit(record: Dictionary, seat: String, command: Dictionary, data: 
 static func apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary = {}) -> Dictionary:
 	var kind := str(action.get("type", ""))
 	var cursor: Dictionary = state.get("cursor", {})
+	if str(cursor.get("phase", "")) == "setup":
+		return DnieperSetup.apply(state, actor, action, data)
 	if str(cursor.get("phase", "")) == "aircraft-refit":
 		return _complete_refit(state, actor, kind)
 	if str(cursor.get("phase", "")) == "reinforcement":

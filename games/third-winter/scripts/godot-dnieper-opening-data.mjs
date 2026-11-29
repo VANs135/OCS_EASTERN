@@ -360,7 +360,9 @@ const manifest = { version: 1, workId: 'third-winter', scenarioId: SCENARIO, rul
     reinforcement: reinforcementView,
     firstTurn: { number: 1, date: '1943-09-26', ground: 'dry', flight: 'normal', vp: 0 },
     scenario: { title: setupRaw.meta?.title ?? '', turns: setupRaw.meta?.turns ?? 0,
-      maps: setupRaw.meta?.maps ?? '', first: setupRaw.meta?.first_player ?? '' } } }
+      maps: setupRaw.meta?.maps ?? '', first: setupRaw.meta?.first_player ?? '',
+      // TTW Scenario 1 Set-Up Information: Reserve Markers 8 (Axis) / 10 (Soviet).
+      reserveMarkers: { axis: 8, soviet: 10 } } } }
 if (!/^[0-9a-f]{64}$/.test(manifest.fingerprint)) {
   throw new Error(`剧本 01 指纹缺失或不是 64 位十六进制：${manifest.fingerprint}`)
 }

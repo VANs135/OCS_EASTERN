@@ -7,6 +7,7 @@ extends RefCounted
 const ScorpionView := preload("res://scripts/view/scorpion_view.gd")
 const CampaignLayout := preload("res://scripts/view/campaign_layout.gd")
 const DnieperReinforcement := preload("res://works/third-winter/rules/dnieper_reinforcement.gd")
+const DnieperSetup := preload("res://works/third-winter/rules/dnieper_setup.gd")
 const DnieperSupplyPhase := preload("res://works/third-winter/rules/dnieper_supply_phase.gd")
 const DnieperFuel := preload("res://works/third-winter/rules/dnieper_fuel.gd")
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
@@ -58,9 +59,14 @@ static func project(record: Dictionary, selection: Dictionary, data: Dictionary,
 static func _roster(state: Dictionary, data: Dictionary, viewer: String) -> Array:
 	var cursor: Dictionary = state.get("cursor", {})
 	var phase := str(cursor.get("phase", ""))
-	if phase != "movement" and phase != "reaction":
-		return []
-	if DnieperMovement.acting_side(cursor) != viewer:
+	if phase == "setup":
+		var done: Dictionary = state.get("setup", {}).get("done", {})
+		if bool(done.get(viewer, false)):
+			return []
+	elif phase == "movement" or phase == "reaction":
+		if DnieperMovement.acting_side(cursor) != viewer:
+			return []
+	else:
 		return []
 	var definitions: Dictionary = data.get("view", {}).get("catalog", {}).get("definitions", {})
 	var moved := {}
@@ -71,18 +77,22 @@ static func _roster(state: Dictionary, data: Dictionary, viewer: String) -> Arra
 	var rows := []
 	for id: String in state.get("opening", {}).get("units", {}):
 		var unit: Dictionary = state.opening.units[id]
-		if str(unit.get("side", "")) != viewer or unit.get("combat") != true \
-				or str(unit.get("kind", "")) not in ["land", "hq"]:
+		# 初设是双方各自放置预备，名册同时给出两阵营；进入回合循环后只投影本方。
+		if phase != "setup" and str(unit.get("side", "")) != viewer:
+			continue
+		if unit.get("combat") != true or str(unit.get("kind", "")) not in ["land", "hq"] \
+				or str(unit.get("hex", "")) == "":
 			continue
 		var definition: Dictionary = definitions.get(str(unit.get("definition", "")), {})
 		var profile := DnieperMovement.movement_profile(unit, data)
 		rows.append({
 			"id": id, "unitId": id, "label": str(definition.get("name", id)),
 			"hex": str(unit.get("hex", "")), "kind": str(unit.get("kind", "")),
-			"side": viewer, "strength": unit.get("strength"), "actionRating": unit.get("actionRating"),
+			"side": str(unit.get("side", viewer)), "strength": unit.get("strength"), "actionRating": unit.get("actionRating"),
 			"mobility": str(profile.get("mobility", "leg")), "allowance": profile.get("allowance"),
 			"mode": str(profile.get("mode", "combat")),
 			"fueled": unit.get("fueled") == true, "moved": moved.has(id),
+			"reserve": unit.has("reserve"), "released": unit.get("released", false) == true,
 		})
 	return rows
 
@@ -96,6 +106,8 @@ static func _phase_id(cursor: Dictionary) -> String:
 
 static func _phase_label(cursor: Dictionary, state: Dictionary) -> String:
 	var phase := str(cursor.get("phase", "opening"))
+	if phase == "setup":
+		return "初设 · 预备放置"
 	if phase == "pre-turn":
 		if str(cursor.get("segment", "")) == "weather":
 			return "预回合 · 天气"
@@ -145,6 +157,33 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 	var state: Dictionary = record.state
 	var cursor: Dictionary = state.get("cursor", {})
 	var phase := str(cursor.get("phase", ""))
+	if phase == "setup":
+		var rows := []
+		var unit_id := str(selection.get("unitId", ""))
+		if unit_id != "":
+			var units: Dictionary = state.get("opening", {}).get("units", {})
+			var unit: Dictionary = units.get(unit_id, {})
+			var side := str(unit.get("side", ""))
+			var done: Dictionary = state.get("setup", {}).get("done", {})
+			if side in ["axis", "soviet"] and not bool(done.get(side, false)):
+				var checked := DnieperSetup.reserve_check(state, side, unit_id, data)
+				if bool(checked.get("ok", false)):
+					if unit.has("reserve"):
+						rows.append({"key": "action:%d:reserve-unmark" % revision, "label": "取消预备",
+							"actions": [{"type": "unmark-campaign-reserve", "unitId": unit_id, "side": side}]})
+					else:
+						rows.append({"key": "action:%d:reserve-mark" % revision, "label": "标为预备（5.7）",
+							"actions": [{"type": "mark-campaign-reserve", "unitId": unit_id, "side": side}]})
+		var done_map: Dictionary = state.get("setup", {}).get("done", {})
+		for side: String in ["soviet", "axis"]:
+			if bool(done_map.get(side, false)):
+				continue
+			var used := DnieperSetup.reserve_hexes(state.get("opening", {}).get("units", {}), side).size()
+			var limit := DnieperSetup.marker_limit(data, side)
+			rows.append({"key": "action:%d:setup-%s" % [revision, side],
+				"label": "结束%s初设（预备 %d/%d）" % ["苏军" if side == "soviet" else "轴心", used, limit],
+				"actions": [{"type": "complete-campaign-setup", "side": side}]})
+		return rows
 	if phase == "pre-turn" and str(cursor.get("segment", "")) == "weather":
 		return [{"key": "action:%d:weather" % revision, "label": "确定天气（1.4b）",
 			"actions": [{"type": "determine-campaign-weather"}]}]

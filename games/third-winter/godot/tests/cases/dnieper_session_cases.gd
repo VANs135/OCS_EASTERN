@@ -28,6 +28,11 @@ static func run(ctx: Dictionary) -> void:
 	if not opened.ok:
 		return
 	var session: RefCounted = opened.value
+	expect.call(str(session.view().get("phaseId", "")) == "setup", "01 会话从初设进入")
+	session._record.state.setup = {"done": {"axis": true, "soviet": true}}
+	session._record.state.cursor = {"first": "soviet", "phasing": "soviet",
+		"phase": "pre-turn", "segment": "weather"}
+	session._shown = session.project("soviet")
 	var view: Dictionary = session.view()
 	expect.call(str(view.get("phaseId", "")) == "pre-turn/weather", "01 会话进入首回合天气步骤")
 	expect.call((view.get("roster", []) as Array).is_empty(), "01 预回合不提供可操作算子")

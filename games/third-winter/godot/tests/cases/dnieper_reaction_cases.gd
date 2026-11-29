@@ -42,8 +42,13 @@ static func run(ctx: Dictionary) -> void:
 		return
 	var unit_id := str(pick.unitId)
 	var to := str(pick.hex)
+	record.state.opening.units[unit_id]["reserve"] = true
+	var released := _submit(record, data, "axis", {"type": "release-campaign-reserve", "unitId": unit_id})
+	expect.call(released.ok, released.get("errorMessage", "轴心预备可释放"))
+	if released.ok:
+		record = released.value.record
 	var legal := DnieperMovement.check(record.state, "axis", unit_id, [to], data, true)
-	expect.call(legal.ok, legal.get("message", "轴心单位在反应段可移动一格"))
+	expect.call(legal.ok, "轴心单位在反应段可移动一格（%s）" % str(legal.get("errorCode", "")))
 	var wrong_side := DnieperMovement.check(record.state, "soviet", unit_id, [to], data, true)
 	expect.call(not wrong_side.ok and wrong_side.errorCode == "movement_wrong_side",
 		"行动方不能用反应移动口径走子")
@@ -66,6 +71,15 @@ static func run(ctx: Dictionary) -> void:
 	expect.call(not hostile.ok and hostile.errorCode == "campaign_reaction_wrong_side",
 		"行动方不能结束反应段")
 
+	# 会话点击需要一枚仍可移动、且已实际释放的预备：另找一枚轴心单位释放。
+	var second := _find_axis_move_from(record.state, data)
+	if not second.is_empty():
+		record.state.opening.units[str(second.unitId)]["reserve"] = true
+		var released_second := _submit(record, data, "axis",
+			{"type": "release-campaign-reserve", "unitId": str(second.unitId)})
+		expect.call(released_second.ok, released_second.get("errorMessage", "第二枚轴心预备可释放"))
+		if released_second.ok:
+			record = released_second.value.record
 	var session_start := LocalSession.resume(data, record.duplicate(true))
 	expect.call(session_start.ok, session_start.get("errorMessage", "反应记录可恢复为会话"))
 	if session_start.ok:
@@ -188,7 +202,9 @@ static func _find_axis_move_from(state: Dictionary, data: Dictionary) -> Diction
 			continue
 		for raw: Variant in neighbors.get(str(unit.hex), []):
 			var to := str(raw)
-			var checked := DnieperMovement.check(state, "axis", id, [to], data, true)
+			var probe: Dictionary = state.duplicate(true)
+			probe.opening.units[id]["released"] = true
+			var checked := DnieperMovement.check(probe, "axis", id, [to], data, true)
 			if checked.ok:
 				return {"unitId": id, "hex": to}
 	return {}
