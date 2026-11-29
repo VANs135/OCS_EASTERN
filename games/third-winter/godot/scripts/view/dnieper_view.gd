@@ -58,7 +58,7 @@ static func project(record: Dictionary, selection: Dictionary, data: Dictionary,
 static func _roster(state: Dictionary, data: Dictionary, viewer: String) -> Array:
 	var cursor: Dictionary = state.get("cursor", {})
 	var phase := str(cursor.get("phase", ""))
-	if not (phase in ["movement", "reaction", "combat", "exploitation"]):
+	if phase != "movement" and phase != "reaction":
 		return []
 	if DnieperMovement.acting_side(cursor) != viewer:
 		return []

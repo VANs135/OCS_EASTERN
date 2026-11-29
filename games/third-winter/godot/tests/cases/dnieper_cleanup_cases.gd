@@ -52,6 +52,7 @@ static func run(ctx: Dictionary) -> void:
 		return
 	record = advanced.value.record
 	expect.call(str(record.state.cursor.phase) == "movement", "换手回到移动阶段")
+	expect.call(str(record.state.get("movementSegment", "")) == "movement", "新玩家回合普通移动段已开")
 	expect.call(str(record.state.cursor.phasing) == "axis", "苏军先手后轮到轴心")
 	expect.call(int(record.state.turn) == 1, "同一回合内不翻回合")
 	expect.call(not record.state.opening.units[probe].has("fueled"), "清整清掉油料标记")

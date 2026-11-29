@@ -139,8 +139,8 @@ static func _complete_cleanup(state: Dictionary, actor: String) -> Dictionary:
 	next.erase("combatAttackers")
 	next.erase("barrageHistory")
 	next.erase("groundMovement")
-	next.erase("movementSegment")
 	next.erase("lateTurnSegment")
+	next["movementSegment"] = "movement"
 	var first := str(cursor.get("first", "soviet"))
 	var phasing := str(cursor.get("phasing", first))
 	if phasing == first:
