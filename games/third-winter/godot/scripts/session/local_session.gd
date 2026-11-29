@@ -9,8 +9,12 @@ const HexLayout := preload("res://scripts/view/hex_layout.gd")
 const ScorpionView := preload("res://scripts/view/scorpion_view.gd")
 const ScorpionMatch := preload("res://works/third-winter/scenarios/08-korsun-pocket/scorpion_match.gd")
 const ScorpionOpening := preload("res://works/third-winter/scenarios/08-korsun-pocket/opening.gd")
+const DnieperView := preload("res://scripts/view/dnieper_view.gd")
+const DnieperOpening := preload("res://works/third-winter/scenarios/01-dnepr-battles/opening.gd")
 const Result := preload("res://scripts/core/result.gd")
 const NativeStore := preload("res://scripts/session/native_store.gd")
+
+const DNEPER := "01-dnepr-battles"
 
 const POINT_ACTIONS := ["base-aircraft", "place-setup-alert", "place-arrival", "place-supply", "place-alert"]
 
@@ -24,13 +28,25 @@ var _command_count: int = 0
 
 
 static func open(data: Dictionary, seed: float) -> Dictionary:
-	var opening := ScorpionOpening.create_record(data.opening, seed)
+	var opening: Dictionary
+	if _is_dnieper(data):
+		opening = DnieperOpening.create_record(data.opening)
+	else:
+		opening = ScorpionOpening.create_record(data.opening, seed)
 	if not opening.ok:
 		return opening
 	var session: RefCounted = load(SESSION_PATH).new(data)
 	session._record = opening.value
-	session._shown = session.project("axis")
+	session._shown = session.project(DnieperOpening.SEAT if _is_dnieper(data) else "axis")
 	return Result.success(session)
+
+
+static func _is_dnieper(data: Dictionary) -> bool:
+	return str(data.get("scenarioId", "")) == DNEPER
+
+
+func _is_dnieper_session() -> bool:
+	return _is_dnieper(_data)
 
 
 func _init(data: Dictionary) -> void:
@@ -113,6 +129,8 @@ func dispatch(request: Dictionary) -> Dictionary:
 
 
 func project(viewer: String) -> Dictionary:
+	if _is_dnieper_session():
+		return DnieperView.project(_record, _selection, _data, viewer)
 	return ScorpionView.project(_record, _selection, _data, viewer)
 
 
@@ -122,10 +140,14 @@ func _render() -> Dictionary:
 
 
 func _actor() -> String:
+	if _is_dnieper_session():
+		return DnieperOpening.SEAT
 	return ScorpionView.decision_side(_record.state)
 
 
 func _pick_unit(unit_id: String) -> Dictionary:
+	if _is_dnieper_session():
+		return Result.failure("dnieper_rules_pending", "剧本 01 的回合规则尚未迁移，本版只投影初设盘面")
 	var entries: Array = _shown.get("roster", [])
 	var unit: Dictionary = {}
 	for entry: Dictionary in entries:
@@ -158,6 +180,11 @@ func _pick_unit(unit_id: String) -> Dictionary:
 func _board_left(request: Dictionary) -> Dictionary:
 	var hit := _hit_at(request)
 	if hit.is_empty():
+		return Result.success(_shown)
+	if _is_dnieper_session():
+		# 只读盘面：选中格用于高亮，规则层还没有可提交的移动。
+		_selection = {} if str(hit.get("hex", "")).is_empty() else {"hex": hit.hex}
+		_shown = _render()
 		return Result.success(_shown)
 	var current: Dictionary = {"unitId": _shown.get("unitId"), "unitIds": _shown.get("unitIds", [])}
 	if hit.unitId != "" and hit.ownIds.has(hit.unitId):
@@ -213,6 +240,8 @@ func _available(actions: Array) -> bool:
 ## seat_override 仅用于集成用例把待决窗口的应答方（守方/被炮击方）显式送入规则层；
 ## 缺省仍按视图席位 _actor() 解析。规则层自身的席位门禁不变。
 func _run(actions: Array, seat_override: String = "") -> Dictionary:
+	if _is_dnieper_session():
+		return Result.failure("dnieper_rules_pending", "剧本 01 的回合规则尚未迁移，本版只投影初设盘面")
 	var next := _record.duplicate(true)
 	for action: Dictionary in actions:
 		_command_count += 1
@@ -260,7 +289,7 @@ func _selected_id() -> Variant:
 func _hit_at(request: Dictionary) -> Dictionary:
 	var x := float(request.get("x", 0.0))
 	var y := float(request.get("y", 0.0))
-	var hex := HexLayout.hex_at(x, y)
+	var hex := DnieperView.hex_at(_data, x, y) if _is_dnieper_session() else HexLayout.hex_at(x, y)
 	if hex.is_empty() or not _hex_ids.has(hex):
 		return {}
 	var counters: Array = []

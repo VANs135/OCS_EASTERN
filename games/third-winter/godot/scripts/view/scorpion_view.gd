@@ -733,8 +733,10 @@ static func _stack(selection: Dictionary, stacks: Array, entries: Array) -> Arra
 
 
 ## Map counters in the printed draw order: ground units, aircraft, airbase strengths, supply dumps.
-static func map_stacks(state: Dictionary, data: Dictionary) -> Array:
+## `layout` 缺省用 S08 的印刷网格；战役图传入 CampaignLayout 的实测格心。
+static func map_stacks(state: Dictionary, data: Dictionary, layout: Callable = Callable()) -> Array:
 	var opening := _source(state)
+	var place: Callable = layout if layout.is_valid() else HexLayout.layout
 	var stacks: Dictionary = {}
 	var order: Array = []
 	var push := func(counter: Dictionary, priority: bool = false) -> void:
@@ -746,22 +748,30 @@ static func map_stacks(state: Dictionary, data: Dictionary) -> Array:
 			stacks[hex].push_front(counter)
 		else:
 			stacks[hex].append(counter)
-	# OCS 16.0 — Hedgehog levels are printed on the map over the hex.
+	# OCS 16.0 — Hedgehog levels are printed on the map over the hex. The opening keeps
+	# them as a printed list; play keeps them keyed by hex.
+	var hedgehogs: Array = []
 	if state.kind == "playing":
-		var hedgehogs: Dictionary = state.get("hedgehogs", {})
-		for hex: String in hedgehogs:
-			var entry: Variant = hedgehogs[hex]
-			if not entry is Dictionary:
-				continue
-			var hedgehog_side := str((entry as Dictionary).get("side", ""))
-			var hedgehog_level := int((entry as Dictionary).get("level", 0))
-			if hedgehog_side != "axis" and hedgehog_side != "soviet":
-				continue
-			var hedgehog_asset := _marker_asset(data, "Hedgehog %d" % hedgehog_level)
-			if hedgehog_asset.is_empty():
-				continue
-			push.call({"id": "hedgehog:%s" % hex, "hex": hex, "asset": hedgehog_asset,
-				"label": "%s %d 级工事" % ["轴心" if hedgehog_side == "axis" else "苏军", hedgehog_level]})
+		for hex: String in state.get("hedgehogs", {}):
+			var entry: Variant = state.hedgehogs[hex]
+			if entry is Dictionary:
+				hedgehogs.append({"hex": hex, "side": str(entry.get("side", "")),
+					"level": int(entry.get("level", 0))})
+	else:
+		for entry: Variant in opening.get("hedgehogs", []):
+			if entry is Dictionary:
+				hedgehogs.append(entry)
+	for entry: Dictionary in hedgehogs:
+		var hex := str(entry.get("hex", ""))
+		var hedgehog_side := str(entry.get("side", ""))
+		var hedgehog_level := int(entry.get("level", 0))
+		if hex.is_empty() or (hedgehog_side != "axis" and hedgehog_side != "soviet"):
+			continue
+		var hedgehog_asset := _marker_asset(data, "Hedgehog %d" % hedgehog_level)
+		if hedgehog_asset.is_empty():
+			continue
+		push.call({"id": "hedgehog:%s" % hex, "hex": hex, "asset": hedgehog_asset,
+			"label": "%s %d 级工事" % ["轴心" if hedgehog_side == "axis" else "苏军", hedgehog_level]})
 	# OCS 14.8b — Trainbusting markers are map counters, drawn before the units in the hex.
 	if state.kind == "playing":
 		for marker: Variant in state.get("trainbusting", []):
@@ -837,18 +847,21 @@ static func map_stacks(state: Dictionary, data: Dictionary) -> Array:
 		var dump: Dictionary = opening.dumps[id]
 		if dump.location != "on-map" or int(dump.tokens) <= 0:
 			continue
-		var hex: String = id.substr(id.find(":hex:") + 5)
+		# 08 把格号编在 id 里（...:hex:...），战役包直接给 hex 字段。
+		var hex := str(dump.get("hex", ""))
+		if hex.is_empty():
+			hex = id.substr(id.find(":hex:") + 5)
 		for counter: Dictionary in supply_counters(id, int(dump.tokens), data):
 			var placed: Dictionary = counter.duplicate()
 			placed.hex = hex
 			push.call(placed)
 	var result: Array = []
 	for hex: String in order:
-		var layout := HexLayout.layout(hex)
-		if layout.is_empty():
+		var placement: Dictionary = place.call(hex)
+		if placement.is_empty():
 			continue
-		result.append({"hex": hex, "x": layout.x, "y": layout.y, "scale": layout.scale,
-			"pages": HexLayout.pages(stacks[hex], layout.scale)})
+		result.append({"hex": hex, "x": placement.x, "y": placement.y, "scale": placement.scale,
+			"pages": HexLayout.pages(stacks[hex], placement.scale)})
 	return result
 
 
