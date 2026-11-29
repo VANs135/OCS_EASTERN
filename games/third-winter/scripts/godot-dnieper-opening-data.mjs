@@ -78,7 +78,7 @@ const reinforcement = prepareCampaignReinforcements(reinforcementsRaw, catalog.a
 
 const KIND_LABELS = new Set(['land', 'hq', 'transport', 'air-army-hq', 'luftflotte-hq'])
 const GARRISON = { combat: false, mobility: 'leg', allowance: 0, printedRe: 0, actionRating: 0,
-  attackCapable: false, strength: 0, combatClass: 'other', antiTank: 0 }
+  attackCapable: false, strength: 0, combatClass: 'other', antiTank: 0, printedSteps: 1 }
 
 const hexIds = [...playable.availableHexes].sort()
 
@@ -120,6 +120,8 @@ function groundUnit(counter) {
   }
   // 12.3b：只有印刷了 dropRange 的 HQ 才建立投送源；方面军司令部（dropRange 为空）不投送。
   const canThrow = headquarters && typeof throwRange === 'number'
+  // 双面算子＝多步单位（OCS 4.3）：印刷步数按定义是否有 move 面判定。
+  const printedSteps = source.faces.move ? 2 : 1
   return { ...profile, definition: counter.definition, hex, printedRe: source.re, actionRating: rating,
     attackCapable, strength, ...scorpionCombatSymbols(definition),
     formation: source.org?.parentFmt ?? undefined,
@@ -127,6 +129,7 @@ function groundUnit(counter) {
     abilities: source.abilities ?? [],
     headquarters: canThrow ? { throwRange, mobility: kessel ? 'leg' : 'truck', kessel } : undefined,
     traceDrawMobility: headquarters ? (kessel ? 'leg' : 'truck') : undefined,
+    printedSteps,
     stepsLost: counter.stepsLost ?? 0, fueled: false, kind }
 }
 
