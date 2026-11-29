@@ -132,8 +132,26 @@ static func _combat_rows(state: Dictionary, selection: Dictionary, data: Diction
 		return []
 	var terrains: Array = data.get("view", {}).get("mapGraph", {}).get("terrains", {}).get(hex, [])
 	var terrain := str(terrains[0]) if not terrains.is_empty() else ""
-	return [_row(revision, 0, "地面战斗", [{"type": "declare-campaign-combat",
-		"attackers": ids, "target": hex, "terrain": terrain}])]
+	var cost := 0
+	for id: String in ids:
+		cost += Losses.remaining(units[id])
+	var dumps: Dictionary = state.get("supplyDumps", {}).get(viewer, {})
+	var network := DnieperSupply.network_for(state, data, viewer)
+	for dump_hex: String in dumps:
+		if int(dumps[dump_hex]) < cost:
+			continue
+		var traceable := true
+		for id: String in ids:
+			var unit: Dictionary = units[id]
+			if not network.can_use_dump(str(unit.get("hex", "")), dump_hex,
+					str(unit.get("mobility", "leg"))):
+				traceable = false
+				break
+		if traceable:
+			return [_row(revision, 0, "地面战斗", [{"type": "declare-campaign-combat",
+				"attackers": ids, "target": hex, "terrain": terrain,
+				"supply": {"source": {"kind": "dump", "hex": dump_hex}}}])]
+	return []
 
 
 static func _pending_rows(state: Dictionary, data: Dictionary, viewer: String, hex: String,

@@ -465,12 +465,19 @@ static func _declare_combat(state: Dictionary, actor: String, action: Dictionary
 		if attacking_terrain is Dictionary and (attacking_terrain as Dictionary).has(origin):
 			side_terrain = str(attacking_terrain[origin])
 		attack += CombatTerrain.combat_strength(_facts(unit, definitions, true, side_terrain, frozen, true))
+	var supply_res := _pay_combat_supply(state, actor, action, attackers, defenders, units, data)
+	if not supply_res.ok:
+		return supply_res
+	var defender_withheld := bool(supply_res.value.get("defenderWithheld", false))
 	var defend := 0.0
 	for id: String in defenders:
 		var unit: Dictionary = units[id]
 		var strength := CombatTerrain.combat_strength(_facts(unit, definitions, false, terrain, frozen, true))
 		# OCS 5.7：预备单位受攻击时以半战斗强度防御。
 		if unit.has("reserve"):
+			strength *= 0.5
+		# OCS 9.5b/12.4：守方不付战斗补给时半强度防御。
+		if defender_withheld:
 			strength *= 0.5
 		defend += strength
 	var attacker_leader := _leader(attackers, units)
@@ -487,9 +494,16 @@ static func _declare_combat(state: Dictionary, actor: String, action: Dictionary
 		return roll
 	var next: Dictionary = state.duplicate(true)
 	next["rng"] = rolls.rng
+	var plan: Dictionary = supply_res.value
+	DnieperSupply.debit_dump(next, actor, str(plan.get("attackerDump", "")),
+		int(plan.get("attackerCost", 0)))
+	if not bool(plan.get("defenderWithheld", true)):
+		DnieperSupply.debit_dump(next, _opponent(actor), str(plan.get("defenderDump", "")),
+			int(plan.get("defenderCost", 0)))
 	next["combat"] = {"target": target, "attacker": actor, "attackers": attackers,
 		"defenders": defenders, "step": "attacker-result", "roll": roll.value,
-		"attackerLeader": attacker_leader, "defenderLeader": defender_leader, "terrain": terrain}
+		"attackerLeader": attacker_leader, "defenderLeader": defender_leader, "terrain": terrain,
+		"supply": supply_res.value}
 	var targets: Array = (next.get("combatTargets", []) as Array).duplicate()
 	targets.append(target)
 	next["combatTargets"] = targets
@@ -497,6 +511,57 @@ static func _declare_combat(state: Dictionary, actor: String, action: Dictionary
 	attacked.append_array(attackers)
 	next["combatAttackers"] = attacked
 	return Result.success(next)
+
+
+## OCS 12.4：攻方 1T/攻击步；守方 2T/场，≤1 RE 为 1T；守方可拒付而半强度防御。
+static func _pay_combat_supply(state: Dictionary, actor: String, action: Dictionary,
+		attackers: Array, defenders: Array, units: Dictionary, data: Dictionary) -> Dictionary:
+	var raw: Variant = action.get("supply")
+	if not raw is Dictionary:
+		return Result.failure("combat_supply", "战斗必须先支付攻方战斗补给")
+	var supply: Dictionary = raw
+	var source: Dictionary = supply.get("source", {})
+	var dump_hex := str(source.get("hex", ""))
+	if str(source.get("kind", "")) != "dump" or dump_hex == "":
+		return Result.failure("combat_supply", "本版只支持从具象补给堆直取战斗补给")
+	var attacker_cost := 0
+	for id: String in attackers:
+		attacker_cost += Losses.remaining(units.get(id, {}))
+	var network := DnieperSupply.network_for(state, data, actor)
+	for id: String in attackers:
+		var unit: Dictionary = units[id]
+		if not network.can_use_dump(str(unit.get("hex", "")), dump_hex, str(unit.get("mobility", "leg"))):
+			return Result.failure("combat_supply", "有攻方单位 trace 不到该补给堆")
+	if int(state.get("supplyDumps", {}).get(actor, {}).get(dump_hex, 0)) < attacker_cost:
+		return Result.failure("combat_supply", "补给堆不足以支付攻方 %d T" % attacker_cost)
+	var defender := _opponent(actor)
+	var withheld := bool(supply.get("defenderWithheld", false))
+	if withheld:
+		return Result.success({"attackerDump": dump_hex, "attackerCost": attacker_cost,
+			"defenderWithheld": true})
+	var re := 0.0
+	for id: String in defenders:
+		re += float(units[id].get("printedRe", 1))
+	var defender_cost := 1 if re <= 1.0 else 2
+	var defender_network := DnieperSupply.network_for(state, data, defender)
+	var dumps: Dictionary = state.get("supplyDumps", {}).get(defender, {})
+	for candidate: String in dumps:
+		if int(dumps[candidate]) < defender_cost:
+			continue
+		var traceable := true
+		for id: String in defenders:
+			var unit: Dictionary = units[id]
+			if not defender_network.can_use_dump(str(unit.get("hex", "")), candidate,
+					str(unit.get("mobility", "leg"))):
+				traceable = false
+				break
+		if not traceable:
+			continue
+		if int(dumps.get(candidate, 0)) >= defender_cost:
+			return Result.success({"attackerDump": dump_hex, "attackerCost": attacker_cost,
+				"defenderDump": candidate, "defenderCost": defender_cost, "defenderWithheld": false})
+	return Result.success({"attackerDump": dump_hex, "attackerCost": attacker_cost,
+		"defenderWithheld": true})
 
 
 ## 攻方先结算：选项（o）按额外步损处理；守方损失由引擎按剩余步数均摊（撤退窗口尚未迁移）。

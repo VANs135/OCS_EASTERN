@@ -82,20 +82,28 @@ static func run(ctx: Dictionary) -> void:
 	var encounter := _find_combat(record.state, data)
 	expect.call(not encounter.is_empty(), "开局盘面存在相邻可攻击组合")
 	if not encounter.is_empty():
+		var supply := _combat_supply(record.state, data, encounter.attackers)
 		record.state.opening.units[str(encounter.attackers[0])]["reserve"] = true
 		var reserve_denied := _submit(record, data, "soviet", {"type": "declare-campaign-combat",
-			"target": str(encounter.target), "attackers": encounter.attackers})
+			"target": str(encounter.target), "attackers": encounter.attackers, "supply": supply})
 		expect.call(not reserve_denied.ok and reserve_denied.errorCode == "combat_reserve",
 			"预备单位不能攻击（5.7）")
 		record.state.opening.units[str(encounter.attackers[0])].erase("reserve")
+		var dump_hex := str(supply.get("source", {}).get("hex", ""))
+		var tokens_before := int(record.state.get("supplyDumps", {}).get("soviet", {}).get(dump_hex, 0))
+		var steps := _total_steps(record.state, encounter.attackers)
 		var declared := _submit(record, data, "soviet", {"type": "declare-campaign-combat",
-			"target": str(encounter.target), "attackers": encounter.attackers})
+			"target": str(encounter.target), "attackers": encounter.attackers, "supply": supply})
 		expect.call(declared.ok, declared.get("errorMessage", "地面战斗可宣告"))
 		if declared.ok:
 			record = declared.value.record
+			expect.call(int(record.state.supplyDumps.soviet.get(dump_hex, 0)) == tokens_before - steps,
+				"攻方按 1T/攻击步支付战斗补给")
+			expect.call(record.state.combat.get("supply", {}).get("defenderWithheld") != null,
+				"战斗记录守方补给状态")
 			expect.call(record.state.get("combat") != null, "战斗进入待结算窗口")
 			var duplicate := _submit(record, data, "soviet", {"type": "declare-campaign-combat",
-				"target": str(encounter.target), "attackers": encounter.attackers})
+				"target": str(encounter.target), "attackers": encounter.attackers, "supply": supply})
 			expect.call(not duplicate.ok and duplicate.errorCode == "combat_pending",
 				"同一时间只能结算一场战斗")
 			var required := mini(int(record.state.combat.roll.attacker.loss) \
@@ -262,6 +270,8 @@ static func _find_combat(state: Dictionary, data: Dictionary) -> Dictionary:
 					attackers.append(id)
 		if attackers.is_empty():
 			continue
+		if _combat_supply(state, data, attackers).is_empty():
+			continue
 		return {"target": target, "attackers": attackers}
 	return {}
 
@@ -308,6 +318,25 @@ static func _spread_allocation(record: Dictionary, due: int, target: String, sid
 			allocation.append({"unitId": id, "steps": steps})
 			left -= steps
 	return allocation
+
+
+static func _combat_supply(state: Dictionary, data: Dictionary, attackers: Array) -> Dictionary:
+	var network := DnieperSupply.network_for(state, data, "soviet")
+	var cost := 0
+	for id: String in attackers:
+		cost += DnieperCombatLosses.remaining(state.opening.units[id])
+	for hex: String in state.get("supplyDumps", {}).get("soviet", {}):
+		if int(state.supplyDumps.soviet[hex]) < cost:
+			continue
+		var traceable := true
+		for id: String in attackers:
+			var unit: Dictionary = state.opening.units[id]
+			if not network.can_use_dump(str(unit.hex), hex, str(unit.get("mobility", "leg"))):
+				traceable = false
+				break
+		if traceable:
+			return {"source": {"kind": "dump", "hex": hex}}
+	return {}
 
 
 static func _total_steps(state: Dictionary, ids: Array) -> int:
