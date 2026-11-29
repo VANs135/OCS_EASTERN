@@ -9,6 +9,7 @@ const Combat := preload("res://works/third-winter/rules/combat.gd")
 const CombatTerrain := preload("res://works/third-winter/rules/combat_terrain.gd")
 const Modes := preload("res://scripts/rules/series/modes.gd")
 const TerrainCost := preload("res://works/third-winter/rules/terrain_cost.gd")
+const Trainbusting := preload("res://scripts/rules/series/trainbusting.gd")
 const SupplyPosition := preload("res://works/third-winter/rules/supply_position.gd")
 const Stacking := preload("res://works/third-winter/rules/stacking.gd")
 const Capture := preload("res://works/third-winter/rules/capture.gd")
@@ -79,6 +80,10 @@ static func check(state: Dictionary, side: String, action: Dictionary, data: Dic
 	for id: String in ids:
 		var unit: Dictionary = state.get("units", {}).get(id, {})
 		var step: Variant = TerrainCost.step_cost(graph, origin, target, str(unit.get("mobility", "")), weather, false)
+		if (step is int or step is float) and Trainbusting.in_zone(state.get("trainbusting", []),
+				side, target, graph.get("neighbors", {}), str(unit.get("mobility", ""))):
+			# OCS 14.8c: Trainbusting surcharge is part of the overrun entry cost.
+			step = float(step) + 1.0
 		if not (step is int or step is float) or int(step) > COST:
 			return Result.failure("overrun_entry", "突袭进格须为数值且不超过 3 MP：%s" % id)
 	return Result.success({"origin": origin, "target": target, "attackers": ids})
@@ -161,6 +166,9 @@ static func continue_check(state: Dictionary, side: String, action: Dictionary, 
 			if str(unit.get("mobility", "")) == "truck" and unnegated.has(from):
 				return Result.failure("overrun_zoc", "卡车在敌方控制区须停下或再次突袭")
 			var step: Variant = TerrainCost.step_cost(graph, from, to, str(unit.get("mobility", "")), weather, false)
+			if (step is int or step is float) and Trainbusting.in_zone(state.get("trainbusting", []),
+					side, to, graph.get("neighbors", {}), str(unit.get("mobility", ""))):
+				step = float(step) + 1.0
 			if not (step is int or step is float) or int(remaining.get(id, 0)) < int(step):
 				return Result.failure("overrun_path", "突袭余量不足以走到该格：%s" % id)
 			remaining[id] = int(remaining.get(id, 0)) - int(step)

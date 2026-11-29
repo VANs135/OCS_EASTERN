@@ -4,6 +4,7 @@ const Result := preload("res://scripts/core/result.gd")
 const Round := preload("res://works/third-winter/rules/round.gd")
 const Stacking := preload("res://works/third-winter/rules/stacking.gd")
 const PhaseOccupancy := preload("res://works/third-winter/rules/phase_occupancy.gd")
+const Trainbusting := preload("res://scripts/rules/series/trainbusting.gd")
 
 const PHASES := ["aircraft-refit", "reinforcement", "movement", "supply", "reaction", "combat",
 	"exploitation", "cleanup"]
@@ -70,6 +71,8 @@ static func _complete_cleanup(state: Dictionary, actor: String, data: Dictionary
 	state.combatAttackers = []
 	state.overrunMarch = null
 	state.groundCaptureMove = null
+	# OCS 14.8d — the acting side's Cleanup removes the markers placed against it.
+	state.trainbusting = Trainbusting.keep_after_cleanup(state.get("trainbusting", []), actor)
 	state.phaseOccupancy = PhaseOccupancy.current(state)
 	return Result.success(state)
 

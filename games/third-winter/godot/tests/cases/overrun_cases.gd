@@ -45,6 +45,27 @@ static func run(ctx: Dictionary) -> void:
 	expect.call(_count_type(menu, "declare-overrun") == 0, "突袭待决时侧栏不再出宣告行")
 	_check_cleared_entry(expect, after, bundle)
 	_check_survivor_continue(expect, bundle)
+	_check_trainbusting_threshold(expect, bundle, state)
+
+
+## OCS 14.8c — 破路加值计入突袭 3 MP 进格门槛：原本 3 MP 合法的进格，加 1 后必须拒。
+static func _check_trainbusting_threshold(expect: Callable, bundle: Dictionary, state: Dictionary) -> void:
+	var origin := "s15.14"
+	var target := "s16.13"
+	var probe := state.duplicate(true)
+	probe.units[ATTACKER].hex = origin
+	probe.units[ATTACKER].fueled = true
+	probe.units["test:defender"] = {"side": "soviet", "hex": target, "combat": true}
+	var action := {"target": target, "attackers": [ATTACKER]}
+	var base: Dictionary = Overrun.check(probe, "axis", action, bundle)
+	expect.call(base.ok, "3 MP 的 Rough 进格原本可突袭 · " + str(base.get("errorCode", "")))
+	if not base.ok:
+		return
+	var marked := probe.duplicate(true)
+	marked["trainbusting"] = [{"hex": target, "side": "soviet"}]
+	var blocked: Dictionary = Overrun.check(marked, "axis", action, bundle)
+	expect.call(not blocked.ok and str(blocked.get("errorCode", "")) == "overrun_entry",
+		"破路 +1 MP 把 3 MP 突袭进格推到门槛外")
 
 
 static func _check_cleared_entry(expect: Callable, declared: Dictionary, bundle: Dictionary) -> void:

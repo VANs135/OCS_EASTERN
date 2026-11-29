@@ -10,6 +10,7 @@ const TerrainCost := preload("res://works/third-winter/rules/terrain_cost.gd")
 const SpPayment := preload("res://works/third-winter/rules/sp_payment.gd")
 const Fuel := preload("res://works/third-winter/rules/fuel.gd")
 const GroundMove := preload("res://works/third-winter/rules/ground_move.gd")
+const PhaseFlow := preload("res://works/third-winter/rules/phase_flow.gd")
 
 const OPENING_REL := "../../../dist/godot/08-opening-data.json"
 
@@ -71,6 +72,60 @@ static func run(ctx: Dictionary) -> void:
 	expect.call(_move_offers(thaw_menu).is_empty(), "解冻天气不列移动行")
 	_capture_on_entry(ctx, bundle, state.duplicate(true), blocked)
 	_fuel_rows(ctx, bundle, state, blocked)
+	_trainbusting_movement(ctx, bundle, state, blocked)
+	_trainbusting_cleanup(ctx, bundle, state)
+
+
+## OCS 14.8b-c — 破路标记只妨碍对方：地面移动进格多付 1 MP，同一格多枚标记也只加一次。
+static func _trainbusting_movement(ctx: Dictionary, bundle: Dictionary, state: Dictionary, blocked: Array) -> void:
+	var expect: Callable = ctx.expect
+	var picked := _pick_unit(state, bundle, blocked)
+	if picked.is_empty():
+		expect.call(false, "初设里有可移动单位，用于破路取费")
+		return
+	var unit_id := str(picked.get("id", ""))
+	var from := str(picked.get("hex", ""))
+	var targets := _expected_targets(bundle, picked, from, blocked)
+	if targets.is_empty():
+		expect.call(false, "破路取费需要至少一个可达邻格")
+		return
+	var target := str(targets[0])
+	var base := GroundMove.check(state, "axis", unit_id, [target], bundle)
+	if not base.ok or not (base.spent is int or base.spent is float):
+		expect.call(false, "破路取费基线应是一步数值移动")
+		return
+	var marked := state.duplicate(true)
+	marked["trainbusting"] = [{"hex": target, "side": "soviet"}]
+	var with_marker := GroundMove.check(marked, "axis", unit_id, [target], bundle)
+	expect.call(with_marker.ok and float(with_marker.spent) == float(base.spent) + 1.0,
+		"敌方破路标记使进格多付 1 MP · %s → %s" % [base.spent, with_marker.spent])
+	## 多枚同格标记不叠加。
+	marked["trainbusting"] = [{"hex": target, "side": "soviet"}, {"hex": target, "side": "soviet"}]
+	var doubled := GroundMove.check(marked, "axis", unit_id, [target], bundle)
+	expect.call(doubled.ok and float(doubled.spent) == float(base.spent) + 1.0,
+		"同格多枚破路标记仍只加 1 MP")
+	## 自家标记不妨碍自家移动。
+	marked["trainbusting"] = [{"hex": target, "side": "axis"}]
+	var own := GroundMove.check(marked, "axis", unit_id, [target], bundle)
+	expect.call(own.ok and float(own.spent) == float(base.spent),
+		"己方破路标记不妨碍己方移动")
+
+
+## OCS 14.8d — 清理阶段移除对方放的破路标记，保留己方放的标记。
+static func _trainbusting_cleanup(ctx: Dictionary, bundle: Dictionary, state: Dictionary) -> void:
+	var expect: Callable = ctx.expect
+	var cleanup := state.duplicate(true)
+	cleanup.cursor = {"turn": 1, "first": "axis", "phasing": "axis", "phase": "cleanup", "retention": 0}
+	cleanup.turn = {"number": 1, "weather": {"ground": "freeze", "flight": "clear"},
+		"step": {"kind": "player-turn"}}
+	cleanup["trainbusting"] = [{"hex": "s5.12", "side": "axis"}, {"hex": "s5.11", "side": "soviet"}]
+	var res: Dictionary = PhaseFlow.apply(cleanup, "axis", {"type": "complete-cleanup"}, bundle)
+	expect.call(res.ok, "清理阶段可推进 · " + str(res.get("errorCode", "")))
+	if not res.ok:
+		return
+	var kept: Array = res.value.get("trainbusting", [])
+	expect.call(kept.size() == 1 and str((kept[0] as Dictionary).get("side", "")) == "axis",
+		"清理移除对方破路标记、保留己方标记")
 
 
 ## 9.14 — 走到敌方补给堆格必须当场挂起夺取窗口，结算后堆消失、历史留痕。

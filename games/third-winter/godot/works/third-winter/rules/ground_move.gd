@@ -6,6 +6,7 @@ const SupplyPosition := preload("res://works/third-winter/rules/supply_position.
 const Fuel := preload("res://works/third-winter/rules/fuel.gd")
 const Activity := preload("res://works/third-winter/rules/ground_activity.gd")
 const Capture := preload("res://works/third-winter/rules/capture.gd")
+const Trainbusting := preload("res://scripts/rules/series/trainbusting.gd")
 
 
 ## OCS v4.3 §6.1 / §14.8c — one normal single-counter ground move of src/match/scorpion-movement.ts.
@@ -150,6 +151,10 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 		var step: Variant = TerrainCost.step_cost(graph, from, to, str(unit.mobility), weather)
 		if step == null:
 			return _refuse("movement_passable", "没有可通行的格边")
+		if (step is int or step is float) and Trainbusting.in_zone(state.get("trainbusting", []),
+				actor, to, graph.get("neighbors", {}), str(unit.mobility)):
+			# OCS 14.8c: a Trainbusting marker adds one MP at its hex/adjacent zone.
+			step = float(step) + 1.0
 		if step is String:
 			# OCS v4.3 §6.1c — an "all" crossing consumes the whole allowance and must be the only hex.
 			if continuation or activity.airlifted.has(unit_id) or index != 0 or not last:
