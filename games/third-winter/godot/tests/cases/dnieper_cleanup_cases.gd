@@ -4,6 +4,7 @@ extends RefCounted
 
 const ScorpionData := preload("res://scripts/data/scorpion_opening_data.gd")
 const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaign.gd")
+const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
 const DnieperView := preload("res://scripts/view/dnieper_view.gd")
 
 const SCENARIO := "01-dnepr-battles"
@@ -58,6 +59,14 @@ static func run(ctx: Dictionary) -> void:
 	expect.call(not record.state.opening.units[probe].has("fueled"), "清整清掉油料标记")
 	expect.call(not record.state.opening.units[probe].has("disorganized"), "清整解除 DG")
 
+	# 换手后的移动阶段必须真的能走一格，证明整条回合链没有断在收口。
+	var pick := _find_axis_move(record.state, data)
+	expect.call(not pick.is_empty(), "换手后轴心仍有可移动单位")
+	if not pick.is_empty():
+		var checked := DnieperMovement.check(record.state, "axis", str(pick.unitId),
+			[str(pick.hex)], data)
+		expect.call(checked.ok, checked.get("message", "换手后轴心单位按移动阶段口径可走一格"))
+
 	record.state.cursor = {"first": "soviet", "phasing": "axis", "phase": "cleanup"}
 	var next_turn := _submit(record, data, "axis", {"type": "complete-campaign-cleanup"})
 	expect.call(next_turn.ok, next_turn.get("errorMessage", "轴心后手收口进下一回合"))
@@ -87,6 +96,20 @@ static func _first_unit(state: Dictionary) -> String:
 static func _submit(record: Dictionary, data: Dictionary, seat: String, action: Dictionary) -> Dictionary:
 	return DnieperCampaign.submit(record, seat, {"id": "late-%d-%s" % [int(record.revision), str(action.type)],
 		"expectedRevision": int(record.revision), "action": action}, data)
+
+
+static func _find_axis_move(state: Dictionary, data: Dictionary) -> Dictionary:
+	var neighbors: Dictionary = data.view.get("mapGraph", {}).get("neighbors", {})
+	for id: String in state.opening.units:
+		var unit: Dictionary = state.opening.units[id]
+		if str(unit.get("side", "")) != "axis" or str(unit.get("hex", "")) == "" \
+				or unit.get("combat") != true or not (str(unit.get("kind", "")) in ["land", "hq"]):
+			continue
+		for raw: Variant in neighbors.get(str(unit.hex), []):
+			var to := str(raw)
+			if DnieperMovement.check(state, "axis", id, [to], data).ok:
+				return {"unitId": id, "hex": to}
+	return {}
 
 
 static func _has_action(view: Dictionary, kind: String) -> bool:
