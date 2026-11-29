@@ -2503,6 +2503,22 @@ static func _append_air_launch_menu(state: Dictionary, side: String, selection: 
 					menu.append({"label": "贴地射击 %s · %s" % [target_hex, _aircraft_name(state, bomber_id, data)],
 						"group": "空军任务", "actions": [{"type": "launch-air-mission", "mission": "hip-shoot",
 							"unitIds": [bomber_id], "target": target}]})
+		# 机场炮击：目标格须有敌方机场；与对地空袭共用轰炸机队。
+		if not bombers.is_empty() and _enemy_base(state, enemy, target_hex):
+			if rows >= 12:
+				return
+			rows += 1
+			menu.append({"label": "机场炮击 %s · %d 架" % [target_hex, bombers.slice(0, 4).size()],
+				"group": "空军任务", "actions": [{"type": "launch-air-mission", "mission": "barrage",
+					"unitIds": bombers.slice(0, 4), "target": target, "targetKind": "air-base"}]})
+		# 破路：设施表直接落 trainbusting 标记；目标格不要求有敌方地面单位。
+		if not bombers.is_empty() and not target_hex.is_empty():
+			if rows >= 12:
+				return
+			rows += 1
+			menu.append({"label": "破路 %s · %d 架" % [target_hex, bombers.slice(0, 4).size()],
+				"group": "空军任务", "actions": [{"type": "launch-air-mission", "mission": "trainbusting",
+					"unitIds": bombers.slice(0, 4), "target": target}]})
 		# 转场（到另一个本方机场，2 倍航程）
 		var landing := ""
 		for other: Dictionary in AirBases.friendly_bases(state, side):
@@ -2548,6 +2564,13 @@ static func _enemy_base_occupied(state: Dictionary, enemy: String, hex: String) 
 		if str(base.get("side", "")) != enemy or str(base.get("hex", "")) != hex:
 			continue
 		return not AirBases.active_at(state, enemy, {"kind": "hex", "hex": hex}).is_empty()
+	return false
+
+
+static func _enemy_base(state: Dictionary, enemy: String, hex: String) -> bool:
+	for base: Dictionary in (state.get("airBases", []) as Array):
+		if str(base.get("side", "")) == enemy and str(base.get("hex", "")) == hex:
+			return true
 	return false
 
 

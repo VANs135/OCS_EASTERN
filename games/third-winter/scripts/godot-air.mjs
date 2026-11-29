@@ -11,9 +11,9 @@ import { scorpionHexDistance } from '../src/import/hex-id.ts'
 import { createRngState } from '@ocs-eastern/series/rng'
 
 // 对照夹具：第三冬 08 空军任务（src/match/scorpion-air-operations.ts）。
-// 覆盖：战斗机扫荡的完整空战轮转、对地空中炮击（无巡逻 / 有巡逻拦截 + Flak + 炮击结算）、
-// 盒外转场与机场超容选择，以及阶段/天气/机群/航程/分区/贴地射击的拒绝路径。
-// 不含：空运、空投、机场炮击、破路、反坦克损失筛选（本切片未接入，夹具亦不取）。
+// 覆盖：战斗机扫荡的完整空战轮转、对地空中炮击、机场炮击、破路、盒外转场与机场超容选择，
+// 以及阶段/天气/机群/航程/分区/贴地射击/目标类型的拒绝路径。
+// 不含：空运、空投、反坦克损失筛选（本切片未接入，夹具亦不取）。
 const dist = fileURLToPath(new URL('../../../dist/', import.meta.url))
 const [root, output = join(dist, 'godot', '08-air.json'), tables = dist] = process.argv.slice(2)
 if (!root) throw new Error('请提供第三冬资料库目录，可另传输出路径和图表目录')
@@ -84,7 +84,8 @@ function snapshot(state) {
   }
   return { pieces, airMission: state.airMission ?? null, airHistory: state.airHistory ?? [],
     airfieldCapacityChoice: state.airfieldCapacityChoice ?? null, barrage: state.barrage ?? null,
-    barrageHistory: state.barrageHistory ?? [], rng: state.rng }
+    barrageHistory: state.barrageHistory ?? [], trainbusting: state.trainbusting ?? [],
+    airBases: state.airBases.map(({ hex, side, level }) => ({ hex, side, level })), rng: state.rng }
 }
 
 function missionActor(state) {
@@ -195,6 +196,7 @@ function rejectCode(message) {
   if (/An air barrage needs at least one barrage point/.test(message)) return 'air_barrage_strength'
   if (/requires an adjacent friendly combat spotter/.test(message)) return 'air_barrage_spotter'
   if (/Choose a valid on-map air barrage target/.test(message)) return 'air_barrage_target'
+  if (/Invalid air barrage target kind/.test(message)) return 'air_barrage_target'
   return 'air_unknown'
 }
 
@@ -395,10 +397,81 @@ function rememberAircraft(state) {
   cases.push({ id: 'sweepBomber', description: '扫荡只能由战斗机执行（IL.2 被拒）', state, actions: [action], steps: [], reject: rejected })
 }
 
+// 11. 机场炮击：苏军 IL.2 以设施炮击表攻击轴心 s13.11 机场，机场等级与驻机损失由同一表结算。
+{
+  const state = forge(87, 'movement', (patched) => {
+    based(patched, BOMBER_ID, SOVIET_BASE)
+    based(patched, 'air-setup:aircraft:id:4172:1', AXIS_BASE)
+  })
+  const action = { type: 'launch-air-mission', mission: 'barrage', targetKind: 'air-base',
+    target: { kind: 'hex', hex: AXIS_BASE }, unitIds: [BOMBER_ID] }
+  const actions = []
+  const steps = []
+  const actors = []
+  let next = launchScorpionAirMission(state, 'soviet', action, data.assets, board)
+  actions.push(action)
+  steps.push({ after: snapshot(next) })
+  actors.push('soviet')
+  run(next, 'soviet', actions, steps, actors)
+  rememberAircraft(state)
+  cases.push({ id: 'airfieldBarrage', description: '苏军 IL.2 机场炮击 s13.11：设施表、机场损伤、驻机损失与返航',
+    state, actions, steps, actors })
+}
+
+// 12. 破路：苏军 IL.2 以设施炮击表在 s13.05 放置 trainbusting 标记；同格已有标记不重复。
+{
+  const state = forge(88, 'movement', (patched) => {
+    based(patched, BOMBER_ID, SOVIET_BASE)
+  })
+  const action = { type: 'launch-air-mission', mission: 'trainbusting',
+    target: { kind: 'hex', hex: BOMB_TARGET }, unitIds: [BOMBER_ID] }
+  const actions = []
+  const steps = []
+  const actors = []
+  let next = launchScorpionAirMission(state, 'soviet', action, data.assets, board)
+  actions.push(action)
+  steps.push({ after: snapshot(next) })
+  actors.push('soviet')
+  run(next, 'soviet', actions, steps, actors)
+  rememberAircraft(state)
+  cases.push({ id: 'trainbusting', description: '苏军 IL.2 破路 s13.05：设施表与 trainbusting 标记',
+    state, actions, steps, actors })
+}
+
+// 13. 拒绝：机场炮击目标格没有敌方机场。
+{
+  const state = forge(89, 'movement', (patched) => based(patched, BOMBER_ID, SOVIET_BASE))
+  const action = { type: 'launch-air-mission', mission: 'barrage', targetKind: 'air-base',
+    target: { kind: 'hex', hex: BOMB_TARGET }, unitIds: [BOMBER_ID] }
+  let rejected = null
+  try {
+    launchScorpionAirMission(state, 'soviet', action, data.assets, board)
+  } catch (error) {
+    rejected = { code: rejectCode(error.message), message: error.message }
+  }
+  cases.push({ id: 'airfieldNoBase', description: '机场炮击要求目标格有敌方机场', state, actions: [action], steps: [], reject: rejected })
+}
+
+// 14. 拒绝：破路任务不接受 targetKind。
+{
+  const state = forge(90, 'movement', (patched) => based(patched, BOMBER_ID, SOVIET_BASE))
+  const action = { type: 'launch-air-mission', mission: 'trainbusting', targetKind: 'units',
+    target: { kind: 'hex', hex: BOMB_TARGET }, unitIds: [BOMBER_ID] }
+  let rejected = null
+  try {
+    launchScorpionAirMission(state, 'soviet', action, data.assets, board)
+  } catch (error) {
+    rejected = { code: rejectCode(error.message), message: error.message }
+  }
+  cases.push({ id: 'trainbustingTargetKind', description: '破路任务不接受 targetKind', state, actions: [action], steps: [], reject: rejected })
+}
+
 const fixture = {
   version: 1, scenarioId: '08-korsun-pocket', seed, fingerprint: data.fingerprint,
   barrageTable: { columns: data.board.barrage.columns, costs: data.board.barrage.costs,
     matrix: data.board.barrage.matrix },
+  facilityBarrageTable: { columns: data.board.facilityBarrage.columns, costs: data.board.facilityBarrage.costs,
+    matrix: data.board.facilityBarrage.matrix },
   data: {
     view: { mapGraph: bundle.view.mapGraph, catalog: { definitions: aircraftDefinitions } },
     deployment: { airBases: bundle.deployment.airBases, controlSites: bundle.deployment.controlSites ?? {},

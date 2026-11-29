@@ -1,10 +1,10 @@
 extends RefCounted
 
 ## 08 空军任务状态机（src/match/scorpion-air-operations.ts，OCS v4.3 §14.2f 七步）。
-## 本切片覆盖：宣告机型（fighter-sweep / barrage / hip-shoot / base-transfer）、飞向目标、
+## 本切片覆盖：宣告机型（fighter-sweep / barrage / trainbusting / hip-shoot / base-transfer）、飞向目标、
 ## 拦截应答、空战（弃机 / 选攻方 / 选守方 / 空战掷骰）、Flak、对地轰炸、转场与返航、
 ## 机场超容选择。**不含**空运与空投（scorpion-airlift.ts / scorpion-air-drop.ts）、
-## 机场炮击与破路（scorpion-airfield-barrage.ts / trainbusting）、反坦克损失筛选。
+## 机场炮击与破路由 AirBarrage 设施表路径结算；**不含**反坦克损失筛选。
 ## 回合顺序：空战 → 拦截 → Flak → 任务结算 → 返航；每一步都把 `step` 写回 `airMission`，
 ## 由会话层按 `step.actor` 决定由谁应答。
 
@@ -23,7 +23,7 @@ const AIR_PHASES := ["movement", "reaction", "exploitation"]
 ## 14.2e：任务归属段。`barrage` 与 `trainbusting` 属炮击段，其余属移动段。
 const MISSION_SEGMENTS := {"barrage": "barrage", "trainbusting": "barrage", "hip-shoot": "movement",
 	"fighter-sweep": "movement", "base-transfer": "movement", "transport": "movement", "air-drop": "movement"}
-const LAUNCHABLE := ["barrage", "hip-shoot", "fighter-sweep", "base-transfer"]
+const LAUNCHABLE := ["barrage", "trainbusting", "hip-shoot", "fighter-sweep", "base-transfer"]
 const CARGO_MISSIONS := ["transport", "air-drop"]
 
 
@@ -165,6 +165,8 @@ static func _launch(state: Dictionary, actor: String, action: Dictionary, data: 
 			return Result.failure("air_range", "转场超出两倍印刷航程")
 		if kind == "fighter-sweep" and profile.get("fighter") != true:
 			return Result.failure("air_aircraft", "扫荡只能由战斗机执行")
+		if profile.get("tankBuster") == true and (not is_strike or kind == "trainbusting"):
+			return Result.failure("air_aircraft", "该机不适合本次任务")
 		if kind != "hip-shoot":
 			var restricted: Variant = AirBases.soviet_restriction(kind, [profile], target)
 			if restricted != null:
@@ -183,8 +185,9 @@ static func _launch(state: Dictionary, actor: String, action: Dictionary, data: 
 
 	var strike: Variant = null
 	if is_strike and str(target.get("kind", "")) == "hex":
+		var strike_kind := "trainbusting" if kind == "trainbusting" else target_kind
 		var prepared := AirBarrage.prepare(state, actor, enemy, str(target.get("hex", "")),
-			"units" if kind != "trainbusting" else "trainbusting", kind == "hip-shoot", profiles, data)
+			strike_kind, kind == "hip-shoot", profiles, data)
 		if not prepared.ok:
 			return prepared
 		strike = prepared.value

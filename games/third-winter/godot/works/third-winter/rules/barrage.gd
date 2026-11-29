@@ -3,8 +3,8 @@ extends RefCounted
 ## 第三冬地面炮兵炮击（OCS 10.0 / TTW 2.2f）。
 ## 移植自 games/third-winter/src/match/scorpion-barrage.ts 的普通地面炮兵炮击路径：
 ## `declare-artillery-barrage` / `choose-barrage-terrain` / `assign-barrage-loss` 三个动作。
-## 本切片不含：空中炮击（scorpion-air-barrage.ts）、机场炮击（scorpion-airfield-barrage.ts）、
-## 前沿炮击（declare-front-barrage / ScorpionFrontBarrage）。
+## 本切片提供地面炮击动作；设施炮击表的读取与掷骰入口供 AirBarrage 的机场炮击/破路复用。
+## 不含：空中炮击（scorpion-air-barrage.ts）、前沿炮击（declare-front-barrage / ScorpionFrontBarrage）。
 
 const Result := preload("res://scripts/core/result.gd")
 const Reroll := preload("res://works/third-winter/rules/reroll.gd")
@@ -15,6 +15,7 @@ const StepLoss := preload("res://scripts/rules/series/step_loss.gd")
 const Stacking := preload("res://works/third-winter/rules/stacking.gd")
 
 const DEFAULT_TABLE_REL := "../../../dist/ocs-v43-barrage.json"
+const DEFAULT_FACILITY_TABLE_REL := "../../../dist/ocs-v43-facility.json"
 ## OCS v4.3 通规：地面炮兵可在反应 / 战斗 / 追击阶段开火（series fire-timing.ts）。
 const ARTILLERY_PHASES := ["reaction", "combat", "exploitation"]
 
@@ -436,6 +437,54 @@ static func column_for(table: Dictionary, strength: float) -> Dictionary:
 
 static func hex_distance(from: String, to: String) -> int:
 	return _hex_distance(from, to)
+
+
+static func map_has_hex(data: Dictionary, hex: String) -> bool:
+	return _map_has_hex(data, _hex_id(hex))
+
+
+## 机场/破路共用 OCS v4.3 设施炮击表；表值与 TS `data.board.facilityBarrage` 同源。
+static func facility_table_for(data: Dictionary) -> Dictionary:
+	var override: Variant = data.get("facilityBarrageTable")
+	if override != null and override is Dictionary:
+		return override
+	var env: String = OS.get_environment("OCS_V43_FACILITY")
+	var path := env if FileAccess.file_exists(env) else _default_facility_table_path()
+	var raw := FileAccess.get_file_as_string(path)
+	var parsed: Variant = JSON.parse_string(raw)
+	return parsed if parsed is Dictionary else {}
+
+
+## series/tables/barrage.ts `rollFacilityBarrage`：单骰、设施表行、机场损伤与飞机损失线。
+static func roll_facility_barrage(table: Dictionary, column: int, rng_state: Dictionary, site: Dictionary,
+		probe: RefCounted) -> Dictionary:
+	var draw := Reroll.roll(probe, rng_state, site, 1)
+	if not draw.ok:
+		return draw
+	var die := int(draw.value.value.faces[0])
+	var matrix: Array = table.get("matrix", [])
+	var row: Array = matrix[die - 1] if die >= 1 and die <= matrix.size() else []
+	if column < 0 or column >= row.size():
+		return Result.failure("barrage_table", "设施炮击表行列越界")
+	var code := str(row[column])
+	var damage := 0
+	var aircraft_loss_at: Variant = null
+	var trainbusting := false
+	if code != "-":
+		var parsed := RegEx.create_from_string("^(?:([12]) )?(?:(S|\\*) )?\\(([3-6])\\)$").search(code)
+		if parsed == null:
+			return Result.failure("barrage_table", "设施炮击表结果码无效：%s" % code)
+		if parsed.get_string(1) != "":
+			damage = int(parsed.get_string(1))
+		trainbusting = parsed.get_string(2) != ""
+		aircraft_loss_at = int(parsed.get_string(3))
+	return Result.success({"roll": {"die": die, "code": code, "damage": damage,
+		"aircraftLossAt": aircraft_loss_at, "trainbusting": trainbusting}, "rng": draw.value.rng})
+
+
+static func _default_facility_table_path() -> String:
+	var base := ProjectSettings.globalize_path("res://").trim_suffix("/")
+	return (base + "/" + DEFAULT_FACILITY_TABLE_REL).simplify_path()
 
 
 # ---------- 内部辅助 ----------
