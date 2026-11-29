@@ -300,3 +300,15 @@ node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain
 - `tests/cases/dnieper_movement_cases.gd`：真实 `campaign-setup:1` 从 `D59.29` 走到 `D59.30`，校验突破收口、名册、二次移动拒绝、未加油履带拒绝、敌方战斗格阻挡、解冻禁行、错误席位、失败不改盘、真实会话点选走子与结束移动进入炮击准备；`dnieper_rebuild_cases.gd` 的旧“移动只读”断言改为突破入口。
 
 六参数 Godot 无头回归 **4431/4431**（较上一切片 +30），全仓 `npm run check` 通过，第三冬 TS **689/689**。堆叠/战略模式/浮桥/进格应答、机械化燃油支付、炮击与战斗仍未接。
+
+## 2026-11-29 剧本 01 单枚燃油
+
+机械化/轮式/履带单位现在能在移动阶段付 1T 离开出发格：
+
+- 新增 `works/third-winter/rules/dnieper_fuel.gd`。`fuel-campaign-unit` 只在本方 `movement` 阶段可用，校验地面战斗算子、非步行、未 `fueled`、未被编队/HQ 批量油覆盖；来源支持 `dump:<hex>` 与 `edge:<hex>`，前者从 `supplyDumps` 扣 1T，后者为无限边缘源；付油后写 `opening.units[id].fueled=true`。
+- `DnieperSupply.debit_dump()` 同步扣减 `supplyDumps` 与 `opening.dumps`，堆耗尽时同时删除两处记录，避免地图仍显示旧库存。
+- `dnieper_campaign.gd` 在 `movement` 分支优先分派燃油命令；`dnieper_view.gd` 在选中未加油机械化单位时逐条列出本方所有具象堆与边缘源，付油后该单位不再列油源，结束突破/移动入口保留。
+- `tests/cases/dnieper_fuel_cases.gd`：真实 `campaign-setup:8` 从 `D53.25` 具象堆付油后可通过 `D54.24` 移动校验；覆盖重复付油、步行拒绝、无效来源、失败不改盘、边缘源不扣堆、侧栏油源与真实会话提交。
+
+六参数 Godot 无头回归 **4454/4454**（较上一切片 +23），全仓 `npm run check` 通过，第三冬 TS **689/689**。堆叠/战略模式/浮桥/进格应答、编队/HQ 批量油、炮击与战斗仍未接。
+

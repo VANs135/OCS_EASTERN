@@ -138,6 +138,32 @@ static func credit_dump(state: Dictionary, side: String, hex: String, tokens: in
 		opening_dumps[dump_id] = {"side": side, "tokens": tokens, "location": "on-map", "hex": hex}
 
 
+## 从具象补给堆扣 T；不足时不改账。返回是否扣款成功。
+static func debit_dump(state: Dictionary, side: String, hex: String, tokens: int) -> bool:
+	if tokens <= 0:
+		return false
+	var dumps: Dictionary = state.get("supplyDumps", {})
+	var by_hex: Dictionary = dumps.get(side, {})
+	var have := int(by_hex.get(hex, 0))
+	if have < tokens:
+		return false
+	if have == tokens:
+		by_hex.erase(hex)
+	else:
+		by_hex[hex] = have - tokens
+	dumps[side] = by_hex
+	state["supplyDumps"] = dumps
+	var opening_dumps: Dictionary = state.get("opening", {}).get("dumps", {})
+	var dump_id := "supply:%s:%s" % [side, hex]
+	if opening_dumps.has(dump_id):
+		var left := int(opening_dumps[dump_id].get("tokens", 0)) - tokens
+		if left <= 0:
+			opening_dumps.erase(dump_id)
+		else:
+			opening_dumps[dump_id].tokens = left
+	return true
+
+
 ## 当前战役盘面的网络：初设以后移动/夺取的单位与控制必须进入 trace。
 static func network_for(state: Dictionary, data: Dictionary, side: String, ice := false) -> RefCounted:
 	return network(data, side, ice, state.get("opening", {}).get("units", {}),

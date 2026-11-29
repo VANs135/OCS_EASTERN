@@ -10,6 +10,7 @@ const Rng := preload("res://scripts/core/rng.gd")
 const CampaignWeather := preload("res://works/third-winter/rules/campaign_weather.gd")
 const DnieperReinforcement := preload("res://works/third-winter/rules/dnieper_reinforcement.gd")
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
+const DnieperFuel := preload("res://works/third-winter/rules/dnieper_fuel.gd")
 
 const DNEPER := "01-dnepr-battles"
 const SEAT := "soviet"
@@ -84,6 +85,8 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 			return DnieperReinforcement.apply(state, actor, action, data)
 		return _reinforcement(state, actor, kind)
 	if str(cursor.get("phase", "")) == "movement":
+		if kind == "fuel-campaign-unit":
+			return DnieperFuel.apply(state, actor, action, data)
 		return DnieperMovement.apply(state, actor, action, data)
 	if str(cursor.get("phase", "")) != "pre-turn":
 		return Result.failure("campaign_preturn_closed", "预回合已经结束")

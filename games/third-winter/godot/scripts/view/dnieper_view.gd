@@ -8,6 +8,7 @@ const ScorpionView := preload("res://scripts/view/scorpion_view.gd")
 const CampaignLayout := preload("res://scripts/view/campaign_layout.gd")
 const DnieperReinforcement := preload("res://works/third-winter/rules/dnieper_reinforcement.gd")
 const DnieperSupplyPhase := preload("res://works/third-winter/rules/dnieper_supply_phase.gd")
+const DnieperFuel := preload("res://works/third-winter/rules/dnieper_fuel.gd")
 
 
 static func project(record: Dictionary, selection: Dictionary, data: Dictionary, viewer: String) -> Dictionary:
@@ -46,12 +47,12 @@ static func project(record: Dictionary, selection: Dictionary, data: Dictionary,
 		"roster": roster, "stack": stack, "stacking": [], "unitId": unit_id if unit_id != "" else null,
 		"unitIds": [unit_id] if unit_id != "" else [], "hex": selected_hex if selected_hex != "" else null,
 		"route": [],
-		"actions": _actions(record, data), "menu": [], "ended": false,
+		"actions": _actions(record, data, selection), "menu": [], "ended": false,
 		"transportStock": [], "breakdownStock": [], "frame": frame,
 	}
 
 
-## 移动段只投影本方地面战斗算子；燃油尚未迁移，机械化单位仍列在名册里但走不动。
+## 移动段只投影本方地面战斗算子；机械化单位付油后才能离开出发格。
 static func _roster(state: Dictionary, data: Dictionary, viewer: String) -> Array:
 	var cursor: Dictionary = state.get("cursor", {})
 	if str(cursor.get("phase", "")) != "movement" or str(cursor.get("phasing", "")) != viewer:
@@ -117,7 +118,7 @@ static func _phase_label(cursor: Dictionary, state: Dictionary) -> String:
 	return phase
 
 
-static func _actions(record: Dictionary, data: Dictionary) -> Array:
+static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary = {}) -> Array:
 	var revision := int(record.get("revision", 0))
 	var state: Dictionary = record.state
 	var cursor: Dictionary = state.get("cursor", {})
@@ -183,13 +184,34 @@ static func _actions(record: Dictionary, data: Dictionary) -> Array:
 	if phase == "reinforcement" and str(state.get("reinforcement", {}).get("stage", "")) == "closing":
 		return [{"key": "action:%d:reinforcement-finish" % revision, "label": "结束增援阶段",
 			"actions": [{"type": "complete-campaign-reinforcement"}]}]
-	if phase == "movement" and str(state.get("movementSegment", "")) == "breakout":
-		return [{"key": "action:%d:breakout-close" % revision, "label": "结束突破段（6.0）",
-			"actions": [{"type": "complete-campaign-breakout"}]}]
-	if phase == "movement" and str(state.get("movementSegment", "")) == "movement":
-		return [{"key": "action:%d:movement-close" % revision, "label": "结束移动段（6.0）",
-			"actions": [{"type": "complete-campaign-ground-movement"}]}]
+	if phase == "movement":
+		var rows := _fuel_actions(state, data, str(cursor.get("phasing", "")), selection, revision)
+		if str(state.get("movementSegment", "")) == "breakout":
+			rows.append({"key": "action:%d:breakout-close" % revision, "label": "结束突破段（6.0）",
+				"actions": [{"type": "complete-campaign-breakout"}]})
+		elif str(state.get("movementSegment", "")) == "movement":
+			rows.append({"key": "action:%d:movement-close" % revision, "label": "结束移动段（6.0）",
+				"actions": [{"type": "complete-campaign-ground-movement"}]})
+		return rows
 	return []
+
+
+## 选中未加油的机械化单位时，列出本方所有可付油的具象堆与边缘源。
+static func _fuel_actions(state: Dictionary, data: Dictionary, side: String, selection: Dictionary,
+		revision: int) -> Array:
+	var unit_id := str(selection.get("unitId", ""))
+	if unit_id.is_empty():
+		return []
+	var unit: Dictionary = state.get("opening", {}).get("units", {}).get(unit_id, {})
+	if unit.is_empty() or str(unit.get("side", "")) != side or unit.get("combat") != true \
+			or str(unit.get("mobility", "leg")) == "leg" or unit.get("fueled") == true:
+		return []
+	var rows := []
+	for source: Dictionary in DnieperFuel.sources(state, data, side):
+		rows.append({"key": "action:%d:fuel:%s" % [revision, str(source.key)],
+			"label": "加油 · %s" % str(source.label),
+			"actions": [{"type": "fuel-campaign-unit", "unitId": unit_id, "sourceKey": str(source.key)}]})
+	return rows
 
 
 ## 点击命中：战役图只按实测格心，S08 的印刷网格公式不适用。
