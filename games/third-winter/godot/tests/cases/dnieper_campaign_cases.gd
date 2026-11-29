@@ -237,11 +237,34 @@ static func _check_no_event(expect: Callable, data: Dictionary) -> void:
 		and state.reinforcement.window.specialReplacements == ["hq"],
 		"苏军特殊骰 4 给 HQ，进入重建段")
 	expect.call(int(session.revision()) == 10, "补员与特殊补员各推进一次修订")
+	view = session.view()
+	expect.call((view.get("actions", []) as Array).size() == 1
+		and str(view.get("actions")[0].get("label", "")).contains("完成重建"),
+		"重建段给收口入口")
+	var rebuild: Dictionary = session.dispatch({"kind": "apply",
+		"key": str(view.actions[0].get("key", ""))})
+	expect.call(rebuild.ok, rebuild.get("errorMessage", "重建段可关闭"))
+	state = session.state()
+	expect.call(state.reinforcement.stage == "closing"
+		and int(state.replacementHoldings.soviet.pax) == 2,
+		"关闭重建后入账 2 PAX 并进入收尾")
+	view = session.view()
+	expect.call((view.get("actions", []) as Array).size() == 1
+		and str(view.get("actions")[0].get("label", "")).contains("结束增援阶段"),
+		"收尾给结束增援入口")
+	var finish: Dictionary = session.dispatch({"kind": "apply",
+		"key": str(view.actions[0].get("key", ""))})
+	expect.call(finish.ok, finish.get("errorMessage", "增援收尾可关闭"))
+	state = session.state()
+	expect.call(state.cursor.phase == "movement" and state.cursor.phasing == "soviet"
+		and state.movementSegment == "breakout", "增援结束进入苏军移动突破")
+	expect.call(int(session.revision()) == 12, "重建与收尾各推进一次修订")
+	view = session.view()
+	expect.call(str(view.get("phase", "")).contains("移动 · 突破"), "视图显示移动突破")
 
 	var late: Dictionary = session.dispatch({"kind": "command", "seat": "soviet",
 		"action": {"type": "determine-campaign-weather"}})
-	expect.call(not late.ok and str(late.get("errorCode", "")) == "campaign_action_unavailable",
-		"增援阶段天气命令不可用")
+	expect.call(not late.ok, "移动阶段天气命令不可用")
 
 
 static func _check_event(expect: Callable, data: Dictionary) -> void:

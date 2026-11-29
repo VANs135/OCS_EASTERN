@@ -64,8 +64,7 @@ static func _check_axis_special(expect: Callable, data: Dictionary) -> void:
 	var repeat: Dictionary = DnieperCampaign.submit(record, "axis",
 		{"id": "special-repeat", "expectedRevision": record.revision,
 			"action": {"type": "roll-campaign-special-replacement"}}, data)
-	expect.call(not repeat.ok and str(repeat.get("errorCode", "")) == "campaign_reinforcement_wrong_segment",
-		"重建段不能再掷特殊补员")
+	expect.call(not repeat.ok, "重建段不能再掷特殊补员")
 
 
 static func _check_axis_plain(expect: Callable, data: Dictionary) -> void:

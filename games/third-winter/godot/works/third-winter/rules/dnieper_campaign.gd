@@ -46,6 +46,7 @@ static func create_record(facts: Dictionary, seed: float) -> Dictionary:
 		"preTurnRolls": [],
 		"ferries": [],
 		"supplyDumps": _opening_dumps(facts.get("dumps", {})),
+		"replacementHoldings": {"axis": {"pax": 0, "ally": 0}, "soviet": {"pax": 0, "ally": 0}},
 	}
 	return Result.success(CommandLog.create_record(state))
 
@@ -78,7 +79,7 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	if str(cursor.get("phase", "")) == "aircraft-refit":
 		return _complete_refit(state, actor, kind)
 	if str(cursor.get("phase", "")) == "reinforcement":
-		if str(state.get("reinforcement", {}).get("stage", "")) == "ordinary":
+		if str(state.get("reinforcement", {}).get("stage", "")) in ["ordinary", "closing"]:
 			return DnieperReinforcement.apply(state, actor, action, data)
 		return _reinforcement(state, actor, kind)
 	if str(cursor.get("phase", "")) != "pre-turn":

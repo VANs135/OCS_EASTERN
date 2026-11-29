@@ -70,6 +70,8 @@ static func _phase_label(cursor: Dictionary, state: Dictionary) -> String:
 		return label
 	if phase == "ended":
 		return "对局结束"
+	if phase == "movement":
+		return "移动 · 突破" if str(state.get("movementSegment", "")) == "breakout" else "移动"
 	return phase
 
 
@@ -132,6 +134,13 @@ static func _actions(record: Dictionary, data: Dictionary) -> Array:
 			return [{"key": "action:%d:special-replacement-roll" % revision, "label": "掷特殊补员（1.7b）",
 				"actions": [{"type": "roll-campaign-special-replacement"}]}]
 		return []
+	if phase == "reinforcement" and str(state.get("reinforcement", {}).get("stage", "")) == "ordinary" \
+			and str(state.get("reinforcement", {}).get("window", {}).get("segment", "")) == "rebuild-consolidate":
+		return [{"key": "action:%d:rebuild-close" % revision, "label": "完成重建/合并（1.7d）",
+			"actions": [{"type": "complete-campaign-rebuilds"}]}]
+	if phase == "reinforcement" and str(state.get("reinforcement", {}).get("stage", "")) == "closing":
+		return [{"key": "action:%d:reinforcement-finish" % revision, "label": "结束增援阶段",
+			"actions": [{"type": "complete-campaign-reinforcement"}]}]
 	return []
 
 

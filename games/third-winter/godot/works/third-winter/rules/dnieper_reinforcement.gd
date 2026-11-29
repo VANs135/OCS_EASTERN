@@ -9,6 +9,7 @@ const Schedule := preload("res://works/third-winter/rules/reinforcement_schedule
 const Arrivals := preload("res://works/third-winter/rules/campaign_arrivals.gd")
 const SupplyPhase := preload("res://works/third-winter/rules/dnieper_supply_phase.gd")
 const ReplacementPhase := preload("res://works/third-winter/rules/dnieper_replacement_phase.gd")
+const RebuildPhase := preload("res://works/third-winter/rules/dnieper_rebuild_phase.gd")
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
 
 const HQ_CLASS := {
@@ -83,7 +84,8 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 		return Result.failure("campaign_reinforcement_opening_closed", "增援开局已经关闭")
 	if kind != "execute-scheduled-reinforcement" and kind != "complete-scheduled-reinforcements" \
 			and kind != "roll-campaign-supply" and kind != "place-campaign-supply" \
-			and kind != "roll-campaign-replacements" and kind != "roll-campaign-special-replacement":
+			and kind != "roll-campaign-replacements" and kind != "roll-campaign-special-replacement" \
+			and kind != "complete-campaign-rebuilds" and kind != "complete-campaign-reinforcement":
 		return Result.failure("campaign_action_unavailable", "这项增援操作尚未迁移")
 	var cursor: Dictionary = state.get("cursor", {})
 	if str(cursor.get("phase", "")) != "reinforcement":
@@ -91,7 +93,7 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	if str(cursor.get("phasing", "")) != actor:
 		return Result.failure("campaign_reinforcement_wrong_side", "只有当前行动方可以执行增援日程")
 	var reinforcement: Dictionary = state.get("reinforcement", {})
-	if str(reinforcement.get("stage", "")) != "ordinary":
+	if str(reinforcement.get("stage", "")) not in ["ordinary", "closing"]:
 		return Result.failure("campaign_reinforcement_not_due", "当前不是常规增援")
 	var window: Dictionary = reinforcement.get("window", {})
 	var segment := str(window.get("segment", ""))
@@ -99,6 +101,8 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 		return SupplyPhase.apply(state, actor, action, data)
 	if segment == "variable-replacements":
 		return ReplacementPhase.apply(state, actor, action, data)
+	if segment == "rebuild-consolidate" or str(reinforcement.get("stage", "")) == "closing":
+		return RebuildPhase.apply(state, actor, action, data)
 	if segment != "scheduled":
 		return Result.failure("campaign_reinforcement_wrong_segment", "当前不是增援日程段")
 	if kind == "complete-scheduled-reinforcements":
