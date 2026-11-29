@@ -1,11 +1,12 @@
 extends RefCounted
 
-## 剧本 01「第聂伯河战役」的原生盘面投影：初设盘面 + 首回合预回合的天气/事件入口。
+## 剧本 01「第聂伯河战役」的原生盘面投影：初设盘面 + 预回合 + 增援日程入口。
 ## 战役图用 A–D 合版扫描图与资料库实测格心，与 S08 的印刷网格分开。
-## 飞机整备及之后的增援/补给/移动仍未迁移，因此那些阶段只投影、不给操作。
+## 补给表及之后的移动仍未迁移，因此那些阶段只投影、不给操作。
 
 const ScorpionView := preload("res://scripts/view/scorpion_view.gd")
 const CampaignLayout := preload("res://scripts/view/campaign_layout.gd")
+const DnieperReinforcement := preload("res://works/third-winter/rules/dnieper_reinforcement.gd")
 
 
 static func project(record: Dictionary, selection: Dictionary, data: Dictionary, viewer: String) -> Dictionary:
@@ -34,7 +35,7 @@ static func project(record: Dictionary, selection: Dictionary, data: Dictionary,
 		"headline": "%s · 第 %d 回合 · %s · %s" % [str(scenario.get("title", "第聂伯河战役")), turn, date, label],
 		"phase": label, "phaseId": _phase_id(cursor),
 		"roster": [], "stack": [], "stacking": [], "unitId": null, "unitIds": [], "hex": null, "route": [],
-		"actions": _actions(record, cursor), "menu": [], "ended": false,
+		"actions": _actions(record, data), "menu": [], "ended": false,
 		"transportStock": [], "breakdownStock": [], "frame": frame,
 	}
 
@@ -59,14 +60,22 @@ static func _phase_label(cursor: Dictionary, state: Dictionary) -> String:
 	if phase == "reinforcement":
 		var stage := str(state.get("reinforcement", {}).get("stage", "opening"))
 		var names := {"opening": "开局", "ordinary": "常规", "closing": "收尾"}
-		return "增援 · %s" % str(names.get(stage, stage))
+		var label := "增援 · %s" % str(names.get(stage, stage))
+		if stage == "ordinary":
+			var segments := {"scheduled": "日程", "supply": "补给", "variable-replacements": "补员",
+				"rebuild-consolidate": "重建/合并"}
+			var segment := str(state.get("reinforcement", {}).get("window", {}).get("segment", ""))
+			label = "%s · %s" % [label, str(segments.get(segment, segment))]
+		return label
 	if phase == "ended":
 		return "对局结束"
 	return phase
 
 
-static func _actions(record: Dictionary, cursor: Dictionary) -> Array:
+static func _actions(record: Dictionary, data: Dictionary) -> Array:
 	var revision := int(record.get("revision", 0))
+	var state: Dictionary = record.state
+	var cursor: Dictionary = state.get("cursor", {})
 	var phase := str(cursor.get("phase", ""))
 	if phase == "pre-turn" and str(cursor.get("segment", "")) == "weather":
 		return [{"key": "action:%d:weather" % revision, "label": "确定天气（1.4b）",
@@ -80,6 +89,23 @@ static func _actions(record: Dictionary, cursor: Dictionary) -> Array:
 	if phase == "reinforcement" and str(record.state.get("reinforcement", {}).get("stage", "")) == "opening":
 		return [{"key": "action:%d:reinforcement-opening" % revision, "label": "完成增援开局（1.7）",
 			"actions": [{"type": "complete-campaign-reinforcement-opening"}]}]
+	if phase == "reinforcement" and str(state.get("reinforcement", {}).get("stage", "")) == "ordinary" \
+			and str(state.get("reinforcement", {}).get("window", {}).get("segment", "")) == "scheduled":
+		var side := str(cursor.get("phasing", ""))
+		var progress := DnieperReinforcement.progress(state, data, side)
+		var rows := []
+		for entry: Dictionary in progress:
+			if str(entry.get("status", "")) != "ready":
+				continue
+			var order_id := str(entry.get("id", ""))
+			rows.append({"key": "action:%d:reinforcement:%s" % [revision, order_id],
+				"label": "放置增援 · %s" % str(entry.get("ref", order_id)),
+				"actions": [{"type": "begin-reinforcement-placement", "orderId": order_id}]})
+		if rows.is_empty() and DnieperReinforcement.outstanding(progress).is_empty():
+			rows.append({"key": "action:%d:reinforcement-close" % revision,
+				"label": "完成增援日程（1.7）",
+				"actions": [{"type": "complete-scheduled-reinforcements"}]})
+		return rows
 	return []
 
 

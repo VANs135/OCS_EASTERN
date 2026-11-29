@@ -1,13 +1,14 @@
 extends RefCounted
 
-## 剧本 01 战役回合的原生状态机起点：首回合预回合的天气与随机事件。
+## 剧本 01 战役回合的原生状态机：预回合天气/事件、飞机整备关闭、增援开局与日程段。
 ## 对照 src/match/campaign-pre-turn.ts、src/ttw/campaign/random-events.ts 与 campaign-weather.ts。
-## 本切片只推进到 1.9 事件抽取；飞机整备及之后的增援/补给/移动仍未迁移。
+## 日程段之后的补给表/补员/移动仍未迁移。
 
 const CommandLog := preload("res://scripts/core/command_log.gd")
 const Result := preload("res://scripts/core/result.gd")
 const Rng := preload("res://scripts/core/rng.gd")
 const CampaignWeather := preload("res://works/third-winter/rules/campaign_weather.gd")
+const DnieperReinforcement := preload("res://works/third-winter/rules/dnieper_reinforcement.gd")
 
 const DNEPER := "01-dnepr-battles"
 const SEAT := "soviet"
@@ -44,24 +45,41 @@ static func create_record(facts: Dictionary, seed: float) -> Dictionary:
 		"weatherHistory": CampaignWeather.initial_history(),
 		"preTurnRolls": [],
 		"ferries": [],
-		"supplyDumps": {"axis": {}, "soviet": {}},
+		"supplyDumps": _opening_dumps(facts.get("dumps", {})),
 	}
 	return Result.success(CommandLog.create_record(state))
 
 
-static func submit(record: Dictionary, seat: String, command: Dictionary) -> Dictionary:
+## 初设补给堆与战役层 side→格→T 记账同源；空表会让后续补给规则看不到开局存量。
+static func _opening_dumps(dumps: Dictionary) -> Dictionary:
+	var result := {"axis": {}, "soviet": {}}
+	for _id: String in dumps:
+		var dump: Variant = dumps[_id]
+		if not dump is Dictionary:
+			continue
+		var side := str((dump as Dictionary).get("side", ""))
+		var hex := str((dump as Dictionary).get("hex", ""))
+		if (side != "axis" and side != "soviet") or hex == "":
+			continue
+		result[side][hex] = int(result[side].get(hex, 0)) + int((dump as Dictionary).get("tokens", 0))
+	return result
+
+
+static func submit(record: Dictionary, seat: String, command: Dictionary, data: Dictionary = {}) -> Dictionary:
 	return CommandLog.accept_command(record, seat, command,
 		func(state: Dictionary, actor: String, action: Dictionary) -> Dictionary:
-			return apply(state, actor, action))
+			return apply(state, actor, action, data))
 
 
-## 只接预回合、飞机整备关闭与增援开局关闭；后续日程/补给/移动仍未迁移。
-static func apply(state: Dictionary, actor: String, action: Dictionary) -> Dictionary:
+## 只接预回合、飞机整备关闭与增援；常规日程之后的分段仍未迁移。
+static func apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary = {}) -> Dictionary:
 	var kind := str(action.get("type", ""))
 	var cursor: Dictionary = state.get("cursor", {})
 	if str(cursor.get("phase", "")) == "aircraft-refit":
 		return _complete_refit(state, actor, kind)
 	if str(cursor.get("phase", "")) == "reinforcement":
+		if str(state.get("reinforcement", {}).get("stage", "")) == "ordinary":
+			return DnieperReinforcement.apply(state, actor, action, data)
 		return _reinforcement(state, actor, kind)
 	if str(cursor.get("phase", "")) != "pre-turn":
 		return Result.failure("campaign_preturn_closed", "预回合已经结束")
@@ -88,7 +106,7 @@ static func _complete_refit(state: Dictionary, actor: String, kind: String) -> D
 
 
 ## 01 的可选初设已由导出包按预设落盘，本版开局阶段没有待决义务。
-## 只关闭开局窗口进入常规增援的日程段；具体增援令仍未接。
+## 只关闭开局窗口进入常规增援；日程段由 DnieperReinforcement 接管。
 static func _reinforcement(state: Dictionary, actor: String, kind: String) -> Dictionary:
 	if kind != "complete-campaign-reinforcement-opening":
 		return Result.failure("campaign_action_unavailable", "这项战役操作尚未迁移")

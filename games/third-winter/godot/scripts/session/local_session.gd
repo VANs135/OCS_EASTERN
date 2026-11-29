@@ -12,6 +12,7 @@ const ScorpionOpening := preload("res://works/third-winter/scenarios/08-korsun-p
 const DnieperView := preload("res://scripts/view/dnieper_view.gd")
 const DnieperOpening := preload("res://works/third-winter/scenarios/01-dnepr-battles/opening.gd")
 const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaign.gd")
+const DnieperReinforcement := preload("res://works/third-winter/rules/dnieper_reinforcement.gd")
 const Result := preload("res://scripts/core/result.gd")
 const NativeStore := preload("res://scripts/session/native_store.gd")
 
@@ -183,6 +184,8 @@ func _board_left(request: Dictionary) -> Dictionary:
 	if hit.is_empty():
 		return Result.success(_shown)
 	if _is_dnieper_session():
+		if _selection.has("reinforcementOrder"):
+			return _place_reinforcement(str(hit.get("hex", "")))
 		# 只读盘面：选中格用于高亮，规则层还没有可提交的移动。
 		_selection = {} if str(hit.get("hex", "")).is_empty() else {"hex": hit.hex}
 		_shown = _render()
@@ -241,13 +244,16 @@ func _available(actions: Array) -> bool:
 ## seat_override 仅用于集成用例把待决窗口的应答方（守方/被炮击方）显式送入规则层；
 ## 缺省仍按视图席位 _actor() 解析。规则层自身的席位门禁不变。
 func _run(actions: Array, seat_override: String = "") -> Dictionary:
+	if _is_dnieper_session() and actions.size() == 1 and actions[0] is Dictionary \
+			and str(actions[0].get("type", "")) == "begin-reinforcement-placement":
+		return _begin_reinforcement(str(actions[0].get("orderId", "")))
 	var next := _record.duplicate(true)
 	for action: Dictionary in actions:
 		_command_count += 1
 		var seat := _actor() if seat_override == "" else seat_override
 		if _is_dnieper_session():
 			var dnieper := DnieperCampaign.submit(next, seat,
-				{"id": "native:%d" % _command_count, "expectedRevision": next.revision, "action": action})
+				{"id": "native:%d" % _command_count, "expectedRevision": next.revision, "action": action}, _data)
 			if not dnieper.ok:
 				return dnieper
 			next = dnieper.value.record
@@ -283,6 +289,43 @@ func _actions_of(control: Dictionary) -> Array:
 			return choice.actions
 		index += 1
 	return []
+
+
+## 增援到达是“先选令、再点格”的两步操作；本方法只进入放置态，不推进修订。
+func _begin_reinforcement(order_id: String) -> Dictionary:
+	var state: Dictionary = _record.state
+	var side := str(state.get("cursor", {}).get("phasing", ""))
+	for entry: Dictionary in DnieperReinforcement.progress(state, _data, side):
+		if str(entry.get("id", "")) != order_id:
+			continue
+		if str(entry.get("status", "")) != "ready":
+			return Result.failure("campaign_reinforcement_not_ready", "这条增援令尚不可执行")
+		_selection = {"reinforcementOrder": order_id}
+		_shown = _render()
+		return Result.success(_shown)
+	return Result.failure("campaign_reinforcement_not_due", "这条增援令不属于当前窗口")
+
+
+func _place_reinforcement(hex: String) -> Dictionary:
+	var order_id := str(_selection.get("reinforcementOrder", ""))
+	var state: Dictionary = _record.state
+	var side := str(state.get("cursor", {}).get("phasing", ""))
+	for entry: Dictionary in DnieperReinforcement.progress(state, _data, side):
+		if str(entry.get("id", "")) != order_id:
+			continue
+		var candidates: Dictionary = entry.get("candidates", {})
+		if not candidates.has(hex):
+			return Result.failure("campaign_reinforcement_bad_placement", "该格不是这条增援令的合法到达格")
+		var action := {"type": "execute-scheduled-reinforcement", "orderId": order_id}
+		if entry.has("supply"):
+			action["hex"] = hex
+		else:
+			var placements := []
+			for counter_id: String in entry.get("counterIds", []):
+				placements.append({"counterId": counter_id, "hex": hex})
+			action["placements"] = placements
+		return _run([action])
+	return Result.failure("campaign_reinforcement_not_due", "这条增援令不属于当前窗口")
 
 
 func _selected_id() -> Variant:

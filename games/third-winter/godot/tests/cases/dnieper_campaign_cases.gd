@@ -1,8 +1,8 @@
 extends RefCounted
 
-## 剧本 01 首回合预回合原生用例：1.4b 天气、1.9 随机事件、光标推进与拒绝原子性。
-## 对照 TS scenario-01-first-turn-flow.test.mjs 的前两步（seed 2 无事件）。
-## 飞机整备之后仍未迁移，本模块只验预回合边界。
+## 剧本 01 首回合预回合与首个日程到达：1.4b 天气、1.9 随机事件、光标推进、
+## 增援开局关闭、首条苏联增援落格与关闭日程。对照 TS scenario-01-first-turn-flow.test.mjs。
+## 补给表之后仍未迁移，本模块只验到补给段入口。
 
 const ScorpionData := preload("res://scripts/data/scorpion_opening_data.gd")
 const LocalSession := preload("res://scripts/session/local_session.gd")
@@ -160,13 +160,38 @@ static func _check_no_event(expect: Callable, data: Dictionary) -> void:
 	expect.call(state.reinforcement.stage == "ordinary"
 		and state.reinforcement.window.segment == "scheduled",
 		"关闭开局后进入常规增援日程段")
-	expect.call((view.get("actions", []) as Array).is_empty(), "日程段尚未迁移，不给操作")
+	var schedule_actions: Array = view.get("actions", [])
+	expect.call(schedule_actions.size() == 1
+		and str(schedule_actions[0].get("label", "")).contains("Sov 193 Rifle Div"),
+		"日程段只列当前方的到期增援令")
 	expect.call(int(session.revision()) == 4, "增援开局推进第四次修订")
 	var repeat: Dictionary = DnieperCampaign.submit(session.record(), "soviet",
 		{"id": "repeat-opening", "expectedRevision": 4,
 			"action": {"type": "complete-campaign-reinforcement-opening"}})
 	expect.call(not repeat.ok and str(repeat.get("errorCode", "")) == "campaign_reinforcement_opening_closed",
 		"增援开局不能重复关闭")
+
+	var begin: Dictionary = session.dispatch({"kind": "apply", "key": str(schedule_actions[0].get("key", ""))})
+	expect.call(begin.ok, begin.get("errorMessage", "增援令进入放置态"))
+	var center: Array = data.view.hexLayout.hexes.get("B16.28", [])
+	var landed: Dictionary = session.dispatch({"kind": "board-left", "x": float(center[0]), "y": float(center[1])})
+	expect.call(landed.ok, landed.get("errorMessage", "点击方面军司令部格完成到达"))
+	state = session.state()
+	expect.call(state.opening.units.has("campaign-reinforcement:3:1")
+		and str(state.opening.units["campaign-reinforcement:3:1"].hex) == "B16.28",
+		"193 步兵师落在 B16.28")
+	expect.call((state.reinforcement.window.settledOrders as Array).has("campaign-reinforcement:3:1"),
+		"到达后写入 settledOrders")
+	view = session.view()
+	expect.call((view.get("actions", []) as Array).size() == 1
+		and str(view.get("actions")[0].get("label", "")).contains("完成增援日程"),
+		"日程结算完给关闭入口")
+	var closed: Dictionary = session.dispatch({"kind": "apply",
+		"key": str(view.actions[0].get("key", ""))})
+	expect.call(closed.ok, closed.get("errorMessage", "增援日程可以关闭"))
+	state = session.state()
+	expect.call(state.reinforcement.window.segment == "supply", "关闭日程后进入补给段")
+	expect.call(int(session.revision()) == 6, "到达与关闭各推进一次修订")
 
 	var late: Dictionary = session.dispatch({"kind": "command", "seat": "soviet",
 		"action": {"type": "determine-campaign-weather"}})
