@@ -19,7 +19,9 @@
 
 ## 已通过核验
 
-- [x] 2026-11-29 08 空运补给：`AirTransport`（`air_transport.gd`）按 `scorpion-airlift.ts` 接 `supplySource` 装载、`normal / double-capacity / extended` 三档运力、航程与总运力校验、目标机场 `2 × max(1, level)` 卸载容量、留场运输机选择与同阶段已用容量；补给落地走 `SupplyDumps.credit`，报告记录 `airlift.unloading`。`08-air.json` 扩为 **8 接受 / 8 拒绝**，新增 Li.2 从 `s18.07` 运 1T 至 `s18.11` 的 `airliftSupply`，以及三架 Li.2 运 3T、触发目标卸载超容并留场一架的 `airliftLanding`；两者均从侧栏选中格真实提交、逐步比对。Godot 六参数 **3960/3960**，全仓检查通过，第三冬 TS **689/689**。地面单位空运、空投待接。
+- [x] 2026-11-29 08 空运补给：`AirTransport`（`air_transport.gd`）按 `scorpion-airlift.ts` 接 `supplySource` 装载、`normal / double-capacity / extended` 三档运力、航程与总运力校验、目标机场 `2 × max(1, level)` 卸载容量、留场运输机选择与同阶段已用容量；补给落地走 `SupplyDumps.credit`，报告记录 `airlift.unloading`。`08-air.json` 扩为 **8 接受 / 8 拒绝**，新增 Li.2 从 `s18.07` 运 1T 至 `s18.11` 的 `airliftSupply`，以及三架 Li.2 运 3T、触发目标卸载超容并留场一架的 `airliftLanding`；两者均从侧栏选中格真实提交、逐步比对。Godot 六参数 **3960/3960**，全仓检查通过，第三冬 TS **689/689**。空投待接。
+
+- [x] 2026-11-29 08 地面单位空运：新增 `GroundAirlift`（`ground_airlift.gd`）按 `scorpion-ground-airlift.ts` 校验移动面、步行 allowance ≤10、本段已用移动与 `airlifted`，以 `RE × 2/4` 运输当量装载；卸载落格、撤 `moved`、记入 `airlifted`，损失按 `CombatLosses` 剩余步数结算，空运后移动额度由既有 `GroundMove` 半额限制。`air_transport.gd` 支持补给/地面混装与 `choose-cargo`，侧栏新增“空运单位”行。`08-air.json` 扩为 **9 接受 / 8 拒绝**，`airliftGround` 两架 Li.2 从 `s18.07` 运 2T 步行单位至 `s18.11`，侧栏真实提交并比较新增 `ground` 快照。Godot 六参数 **4012/4012**，全仓检查通过，第三冬 TS **689/689**。空投仍待接。
 
 - [x] 2026-11-29 08 空军掷骰重掷窗口：`Reroll.apply`（`reroll.gd`）把 `launch-air-mission`、`respond-interception`、`choose-air-aborts`、`choose-air-combat-unit` 纳入 `OFFER_ACTIONS`，Flak、空战与机场/破路设施表骰统一走 `resolve-reroll`；新增 `08-reroll.json` 的 `air-flak` 与 `air-combat` 场景，验证首窗站点 `flak`/`air-combat`、持有方归属、保留后继续设施骰或损失骰与返航，比较扩展 `pieces / airMission / airHistory / trainbusting / airfieldCapacityChoice`。Godot 六参数 **3950/3950**，全仓检查通过，第三冬 TS **689/689**。
 
