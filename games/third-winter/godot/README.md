@@ -211,4 +211,16 @@ node --experimental-strip-types games/third-winter/scripts/godot-dnieper-opening
 node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain.mjs 'D:/war game/OCS各作数据库/OCS第三个冬天'
 ```
 
-伏尔加格边目前只核 TEC 基线：渡口、冰面与工程桥由 `ttwVolgaMovementCost` 单独定价，尚未原生迁移；01 的会话、投影、回合流程与铁路/工事等专规仍待接，`menu.gd` 里剧本 01 仍是 `bridge: fixture`。
+伏尔加格边目前只核 TEC 基线：渡口、冰面与工程桥由 `ttwVolgaMovementCost` 单独定价，尚未原生迁移；01 的回合流程与铁路/工事等专规仍待接。
+
+## 2026-11-29 剧本 01 初设盘面进入原生地图
+
+数据层之后，01 先接通「可进入、可看到印刷初设」这一段：
+
+- `godot-dnieper-opening-data.mjs` 的 `view` 增补 `model`（合版图 `4-Map-Composite-Final.png`，11815×7590）与 `hexLayout`（8680 个可玩格的实测 `center_px`，格距中位数 109.5，算子缩放 1.1799）。合版图底边半格行的格心落在图外（y=7639），`scripts/view/campaign_layout.gd` 与 08 的裁边行同法收进图内并缩小算子，命中判定复用同一锚点。
+- 新增 `scripts/view/dnieper_view.gd` 与 `works/third-winter/scenarios/01-dnepr-battles/opening.gd`：初设记录原样保留 units/pieces/dumps/airBases/hedgehogs/fortresses/rvgkMarkers/railheads/hexControl/weather，不抽警戒；投影只给 `frame.mapStacks` 与选中格，`phaseId` 为 `opening`。
+- `scorpion_view.map_stacks` 接受外部格心布局；补给堆优先读 `dump.hex`（01 的 id 形如 `supply:axis:D28.32`），初设工事从 `opening.hedgehogs` 数组实体化，08 的 `state.hedgehogs` 键表保持原行为。
+- `local_session.gd` 按 `scenarioId` 分派 01，初设阶段只允许选格；任何回合命令返回 `dnieper_rules_pending`，不推进修订。`menu.gd` 的 01 条目改为 `bridge: "view"`，进入时设置 `OCS_NATIVE_DATA`/`OCS_NATIVE_SAVE` 并打开 `main-native.tscn`；`native_bridge.gd` 按剧本选存档名并解析相对数据路径。
+- `tests/cases/dnieper_session_cases.gd` 从真实包开局，校验地图尺寸、每格格心、全部地面/指挥部算子与地图内飞机上盘、18 处工事、59 处机场强度、地图内补给堆落在自己的格，且所有叠层坐标在图内；再以 `D59.29` 格心点击命中、拒绝回合命令。
+
+当前六参数 Godot 无头回归 **4116/4116**，全仓 `npm run check` 通过，第三冬 TS **689/689**。01 仍是只读初设盘面：战役回合、补给 trace、铁路/换轨、VP、RVGK/STE/KG、伏尔加渡口与工事施工均未原生实现；RVGK/Railhead 依赖印刷图面，暂不另画算子。
