@@ -2418,6 +2418,24 @@ static func _append_air_pending_menu(state: Dictionary, side: String, data: Dict
 			menu.append({"label": "损失 %s" % _aircraft_name(state, id, data), "group": "高炮",
 				"actions": [{"type": "choose-flak-loss", "unitId": id}]})
 		return
+	if kind == "airlift-landing":
+		var candidates: Array = step.get("candidates", [])
+		if candidates.size() <= 4:
+			for mask in range(1 << candidates.size()):
+				var stay: Array = []
+				for index: int in candidates.size():
+					if mask & (1 << index):
+						stay.append(str(candidates[index]))
+				var label := "全部返航" if stay.is_empty() else "留场 %d 架" % stay.size()
+				menu.append({"label": "空运卸载 · %s" % label, "group": "空运",
+					"actions": [{"type": "choose-airlift-landing", "unitIds": stay}]})
+		else:
+			menu.append({"label": "空运卸载 · 全部返航", "group": "空运",
+				"actions": [{"type": "choose-airlift-landing", "unitIds": []}]})
+			for id: String in candidates:
+				menu.append({"label": "空运卸载 · 留场 %s" % _aircraft_name(state, id, data), "group": "空运",
+					"actions": [{"type": "choose-airlift-landing", "unitIds": [id]}]})
+		return
 	if kind == "return":
 		var rows := 0
 		for id: String in mission.get("returning", []):
@@ -2525,6 +2543,25 @@ static func _append_air_launch_menu(state: Dictionary, side: String, selection: 
 			if AirBases.at_base(other, target):
 				landing = str(other.get("kind", ""))
 				break
+		# 空运补给：从本机场装 T，飞到另一个本方机场卸载；当前先只开补给货载。
+		if not landing.is_empty() and str(target.get("kind", "")) == "hex":
+			var dump_id := "%s:hex:%s" % [side, origin_hex] if str(base.get("kind", "")) == "hex" else "%s:air-box" % side
+			var dump: Variant = state.get("dumps", {}).get(dump_id)
+			var available := int(dump.get("tokens", 0)) if dump is Dictionary else 0
+			if available > 0:
+				for piece: Dictionary in planes:
+					var profile := AirBases.profile_of(data, piece)
+					if int(profile.get("transport", 0)) <= 0:
+						continue
+					for tokens in range(1, mini(4, available) + 1):
+						if rows >= 12:
+							return
+						rows += 1
+						menu.append({"label": "空运补给 %dT %s → %s · %s" % [tokens, origin_hex if not origin_hex.is_empty() else "盒外", target_hex,
+							_aircraft_name(state, str(piece.get("id", "")), data)], "group": "空军任务",
+							"actions": [{"type": "launch-air-mission", "mission": "transport",
+								"unitIds": [str(piece.get("id", ""))], "target": target,
+								"supplyTokens": tokens, "supplySource": base}]})
 		if not landing.is_empty():
 			for piece: Dictionary in planes:
 				var profile := AirBases.profile_of(data, piece)

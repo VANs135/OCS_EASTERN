@@ -11,9 +11,9 @@ import { scorpionHexDistance } from '../src/import/hex-id.ts'
 import { createRngState } from '@ocs-eastern/series/rng'
 
 // 对照夹具：第三冬 08 空军任务（src/match/scorpion-air-operations.ts）。
-// 覆盖：战斗机扫荡的完整空战轮转、对地空中炮击、机场炮击、破路、盒外转场与机场超容选择，
+// 覆盖：战斗机扫荡的完整空战轮转、对地空中炮击、机场炮击、破路、空运补给、盒外转场与机场超容选择，
 // 以及阶段/天气/机群/航程/分区/贴地射击/目标类型的拒绝路径。
-// 不含：空运、空投、反坦克损失筛选（本切片未接入，夹具亦不取）。
+// 不含：地面单位空运、空投、反坦克损失筛选（本切片未接入，夹具亦不取）。
 const dist = fileURLToPath(new URL('../../../dist/', import.meta.url))
 const [root, output = join(dist, 'godot', '08-air.json'), tables = dist] = process.argv.slice(2)
 if (!root) throw new Error('请提供第三冬资料库目录，可另传输出路径和图表目录')
@@ -25,10 +25,12 @@ const opening = sampleScorpionOpening(data.setup, data.assets, seed)
 const base = JSON.parse(JSON.stringify(opening.started.state))
 
 const SOVIET_BASE = 's18.07'
+const SOVIET_BASE_2 = 's18.11'
 const AXIS_BASE = 's13.11'
 const BOMB_TARGET = 's13.05'
 const FIGHTER_ID = 'air-setup:aircraft:id:2553:1'   // Sov La.5 5th Air Army
 const BOMBER_ID = 'air-setup:aircraft:id:2557:1'    // Sov IL.2 5th Air Army
+const TRANSPORT_ID = 'air-setup:aircraft:id:2547:1' // Sov Li.2 transport
 const TRANSFER_ID = 'air-setup:aircraft:id:2543:1'  // Sov Yak.9
 const AXIS_FIGHTER = 'air-setup:aircraft:id:4165:1' // Ge Bf.109G
 
@@ -82,7 +84,7 @@ function snapshot(state) {
   for (const piece of state.pieces) {
     if (piece.kind === 'aircraft') pieces[piece.id] = slicePiece(piece)
   }
-  return { pieces, airMission: state.airMission ?? null, airHistory: state.airHistory ?? [],
+  return { pieces, dumps: state.dumps ?? {}, airMission: state.airMission ?? null, airHistory: state.airHistory ?? [],
     airfieldCapacityChoice: state.airfieldCapacityChoice ?? null, barrage: state.barrage ?? null,
     barrageHistory: state.barrageHistory ?? [], trainbusting: state.trainbusting ?? [],
     airBases: state.airBases.map(({ hex, side, level }) => ({ hex, side, level })), rng: state.rng }
@@ -126,6 +128,9 @@ function nextResponse(state) {
   }
   if (step.kind === 'flak-loss') {
     return { actor, action: { type: 'choose-flak-loss', unitId: step.candidates[0] } }
+  }
+  if (step.kind === 'airlift-landing') {
+    return { actor, action: { type: 'choose-airlift-landing', unitIds: [step.candidates[0]] } }
   }
   if (step.kind === 'return') {
     const id = mission.returning[0]
@@ -297,6 +302,64 @@ function rememberAircraft(state) {
   actors.push('soviet')
   rememberAircraft(state)
   cases.push({ id: 'baseTransfer', description: '盒外 Yak.9 转场 s18.07：落地保持 Active 并触发机场超额选择',
+    state, actions, steps, actors })
+}
+
+// 4b. 空运补给：Li.2 从 s18.07 装 1T，飞到 s18.11；目标机场等级 1，卸载容量 2。
+{
+  const state = forge(80, 'movement', (patched) => {
+    based(patched, TRANSPORT_ID, SOVIET_BASE)
+    if (!patched.airBases.some(({ hex, side }) => hex === SOVIET_BASE_2 && side === 'soviet')) {
+      patched.airBases.push({ hex: SOVIET_BASE_2, side: 'soviet', level: 1 })
+    }
+    patched.dumps['soviet:hex:s18.07'] = { side: 'soviet', tokens: 2, location: 'on-map' }
+  })
+  const action = { type: 'launch-air-mission', mission: 'transport',
+    target: { kind: 'hex', hex: SOVIET_BASE_2 }, unitIds: [TRANSPORT_ID],
+    supplyTokens: 1, supplySource: { kind: 'hex', hex: SOVIET_BASE } }
+  const actions = []
+  const steps = []
+  const actors = []
+  let next = launchScorpionAirMission(state, 'soviet', action, data.assets, board)
+  actions.push(action)
+  steps.push({ after: snapshot(next) })
+  actors.push('soviet')
+  run(next, 'soviet', actions, steps, actors)
+  rememberAircraft(state)
+  cases.push({ id: 'airliftSupply', description: '苏军 Li.2 空运 1T：装载、Flak、卸载、返航',
+    state, actions, steps, actors })
+}
+
+// 4c. 空运卸载容量：三架 Li.2 装 3T 到等级 1 机场（卸载上限 2），选择一架留场后放行。
+{
+  const state = forge(80, 'movement', (patched) => {
+    based(patched, TRANSPORT_ID, SOVIET_BASE)
+    for (const index of [2, 3]) {
+      const extra = JSON.parse(JSON.stringify(patched.pieces.find(({ id }) => id === TRANSPORT_ID)))
+      extra.id = `test:airlift:${index}`
+      extra.location = { kind: 'hex', hex: SOVIET_BASE }
+      extra.active = true
+      patched.pieces.push(extra)
+    }
+    if (!patched.airBases.some(({ hex, side }) => hex === SOVIET_BASE_2 && side === 'soviet')) {
+      patched.airBases.push({ hex: SOVIET_BASE_2, side: 'soviet', level: 1 })
+    }
+    patched.dumps['soviet:hex:s18.07'] = { side: 'soviet', tokens: 3, location: 'on-map' }
+  })
+  const ids = [TRANSPORT_ID, 'test:airlift:2', 'test:airlift:3']
+  const action = { type: 'launch-air-mission', mission: 'transport',
+    target: { kind: 'hex', hex: SOVIET_BASE_2 }, unitIds: ids,
+    supplyTokens: 3, supplySource: { kind: 'hex', hex: SOVIET_BASE } }
+  const actions = []
+  const steps = []
+  const actors = []
+  let next = launchScorpionAirMission(state, 'soviet', action, data.assets, board)
+  actions.push(action)
+  steps.push({ after: snapshot(next) })
+  actors.push('soviet')
+  run(next, 'soviet', actions, steps, actors)
+  rememberAircraft(state)
+  cases.push({ id: 'airliftLanding', description: '三架 Li.2 空运 3T：目标卸载超容后选择一架留场',
     state, actions, steps, actors })
 }
 

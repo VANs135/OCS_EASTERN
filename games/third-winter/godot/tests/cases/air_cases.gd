@@ -15,7 +15,8 @@ const ScorpionView := preload("res://scripts/view/scorpion_view.gd")
 
 const FIXTURE_REL := "../../../dist/godot/08-air.json"
 const AIR_TYPES := ["launch-air-mission", "respond-interception", "choose-air-aborts",
-	"choose-air-combat-unit", "choose-flak-loss", "return-aircraft", "settle-airfield-capacity"]
+	"choose-air-combat-unit", "choose-flak-loss", "return-aircraft", "settle-airfield-capacity",
+	"choose-airlift-landing"]
 const BARRAGE_TYPES := ["declare-artillery-barrage", "choose-barrage-terrain", "assign-barrage-loss"]
 
 
@@ -51,8 +52,11 @@ static func _check_menus(ctx: Dictionary, fixture: Dictionary, data: Dictionary)
 	var transfer_case: Dictionary = _case_of(cases, "baseTransfer")
 	var airfield_case: Dictionary = _case_of(cases, "airfieldBarrage")
 	var train_case: Dictionary = _case_of(cases, "trainbusting")
+	var airlift_case: Dictionary = _case_of(cases, "airliftSupply")
+	var airlift_landing_case: Dictionary = _case_of(cases, "airliftLanding")
 	if barrage_case.is_empty() or patrol_case.is_empty() or transfer_case.is_empty() \
-			or airfield_case.is_empty() or train_case.is_empty():
+			or airfield_case.is_empty() or train_case.is_empty() or airlift_case.is_empty() \
+			or airlift_landing_case.is_empty():
 		expect.call(false, "08 空军菜单探针缺少对照用例")
 		return
 	var target := {"kind": "hex", "hex": "s13.05"}
@@ -101,6 +105,31 @@ static func _check_menus(ctx: Dictionary, fixture: Dictionary, data: Dictionary)
 	var box_transfer: Variant = _action_with_unit_target(box_menu, "launch-air-mission",
 		"base-transfer", "air-setup:aircraft:id:2545:1", "off-map-air")
 	expect.call(box_transfer != null, "08 空军菜单 可转场到地图外空军盒")
+	var airlift_menu: Array = ScorpionView.menu_entries(airlift_case.state, "soviet",
+		{"hex": "s18.11"}, data)
+	var airlift_action: Variant = _action_with_unit_mission(airlift_menu, "launch-air-mission",
+		"transport", "air-setup:aircraft:id:2547:1")
+	expect.call(airlift_action != null, "08 空军菜单 空运补给行")
+	if airlift_action != null:
+		var airlift_submit: Dictionary = _submit_state(_direct_state(airlift_case.state),
+			airlift_action, "soviet", data)
+		expect.call(airlift_submit.ok, "08 空军菜单 空运能不提交 · %s" % str(airlift_submit.get(
+			"errorMessage", "")))
+		if airlift_submit.ok:
+			_compare_slice(ctx, airlift_submit.value.record.state, airlift_case.steps[0].after,
+				"08 空军菜单 空运装载提交")
+	var landing_state: Dictionary = _replay(airlift_landing_case, data, 1)
+	var landing_menu: Array = ScorpionView.menu_entries(landing_state, "soviet", {}, data)
+	var landing_action: Variant = _find_stay_action(landing_menu)
+	expect.call(landing_action != null, "08 空军菜单 空运卸载留场子集")
+	if landing_action != null:
+		var landing_submit: Dictionary = _submit_state(_direct_state(landing_state),
+			landing_action, "soviet", data)
+		expect.call(landing_submit.ok, "08 空军菜单 空运留场可提交 · %s" % str(landing_submit.get(
+			"errorMessage", "")))
+		if landing_submit.ok:
+			_compare_slice(ctx, landing_submit.value.record.state, airlift_landing_case.steps[1].after,
+				"08 空军菜单 空运留场提交")
 	var after_return: Dictionary = _replay(transfer_case, data, 1)
 	var capacity_menu: Array = ScorpionView.menu_entries(after_return, "soviet", {}, data)
 	var capacity: Variant = _find_action(capacity_menu, "settle-airfield-capacity", null)
@@ -207,6 +236,15 @@ static func _case_of(cases: Array, id: String) -> Dictionary:
 		if str(case.get("id", "")) == id:
 			return case
 	return {}
+
+
+static func _find_stay_action(menu: Array) -> Variant:
+	for entry: Dictionary in menu:
+		for action: Dictionary in entry.get("actions", []):
+			if str(action.get("type", "")) == "choose-airlift-landing" \
+					and (action.get("unitIds", []) as Array).size() == 1:
+				return action
+	return null
 
 
 static func _find_action(menu: Array, action_type: String, kind: Variant, null_unit: bool = false) -> Variant:
@@ -362,6 +400,7 @@ static func _snapshot(state: Dictionary) -> Dictionary:
 			"level": int(base.get("level", 0))})
 	return {
 		"pieces": pieces,
+		"dumps": state.get("dumps", {}),
 		"airMission": state.get("airMission"),
 		"airHistory": state.get("airHistory", []),
 		"airfieldCapacityChoice": state.get("airfieldCapacityChoice"),

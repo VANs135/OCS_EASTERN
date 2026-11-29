@@ -32,7 +32,8 @@ const AirOperations := preload("res://works/third-winter/rules/air_operations.gd
 
 ## 空军任务的宣告与应答命令（src/match/scorpion-air-actions.ts）。
 const AIR_COMMANDS := ["launch-air-mission", "respond-interception", "choose-air-aborts",
-	"choose-air-combat-unit", "choose-flak-loss", "return-aircraft", "settle-airfield-capacity"]
+	"choose-air-combat-unit", "choose-flak-loss", "return-aircraft", "settle-airfield-capacity",
+	"choose-airlift-landing"]
 
 
 static func submit(record: Dictionary, seat: String, command: Dictionary, data: Dictionary) -> Dictionary:
