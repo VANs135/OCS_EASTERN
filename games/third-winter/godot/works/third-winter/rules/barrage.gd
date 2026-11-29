@@ -13,6 +13,7 @@ const CombatTerrain := preload("res://works/third-winter/rules/combat_terrain.gd
 const SpPayment := preload("res://works/third-winter/rules/sp_payment.gd")
 const StepLoss := preload("res://scripts/rules/series/step_loss.gd")
 const Stacking := preload("res://works/third-winter/rules/stacking.gd")
+const GroundModeActions := preload("res://works/third-winter/rules/ground_mode_actions.gd")
 
 const DEFAULT_TABLE_REL := "../../../dist/ocs-v43-barrage.json"
 const DEFAULT_FACILITY_TABLE_REL := "../../../dist/ocs-v43-facility.json"
@@ -227,9 +228,12 @@ static func _settle_terrain(state: Dictionary, actor: String, barrage: Dictionar
 	var spotter := has_spotter(state, attacker, target, data)
 	var table := _table(data)
 	var category := CombatTerrain.combat_terrain_category(terrain)
+	var tank_buster: bool = barrage.get("air") is Dictionary \
+		and (barrage.get("air", {}) as Dictionary).get("tankBuster") == true
 	var rolled := _roll_ground_barrage(table, int(barrage.get("initialColumn", 0)), {
 		"density": density, "hedgehog": int(barrage.get("hedgehog", 0)), "terrain": category,
-		"spotter": spotter, "air": barrage.get("air"), "dieModifier": 0,
+		"spotter": spotter, "air": barrage.get("air"), "dieModifier": 1 if tank_buster else 0,
+		"resultOverrides": {"[1/2]": "1", "1/2": "1", "2": "1", "3": "1"} if tank_buster else null,
 	}, state.get("rng", {}), target, data.get("_reroll_probe"))
 	if not rolled.ok:
 		return rolled
@@ -244,6 +248,23 @@ static func _settle_terrain(state: Dictionary, actor: String, barrage: Dictionar
 	var result: Dictionary = barrage.duplicate(true)
 	result["roll"] = roll
 	result["lossesDue"] = losses_due
+	if tank_buster and losses_due > 0:
+		var strongest := -1
+		var candidates: Array = []
+		for entry: Array in defenders:
+			var unit: Dictionary = entry[1]
+			if str(unit.get("combatClass", "other")) == "other":
+				continue
+			var strength := _combat_mode_strength(unit, data)
+			if strength > strongest:
+				strongest = strength
+				candidates = [str(entry[0])]
+			elif strength == strongest:
+				candidates.append(str(entry[0]))
+		if not candidates.is_empty():
+			result["lossCandidates"] = candidates
+		else:
+			result["lossCandidates"] = []
 	# lossCandidates 仅空中 tank-buster 产生；地面炮击不筛选候选单位。
 	var cursor: Dictionary = state.get("cursor", {})
 	var history: Array = state.get("barrageHistory", []).duplicate()
@@ -276,11 +297,12 @@ static func _assign_loss(state: Dictionary, actor: String, barrage: Dictionary, 
 			return Result.failure("barrage_allocation", "同一单位不得重复分配")
 		ids[uid] = true
 		total += int(row.get("steps", 0))
-	if losses_due == null or total != int(losses_due):
+	if losses_due == null or int(losses_due) < 1 or total != int(losses_due):
 		return Result.failure("barrage_allocation", "须恰好分配强制炮击损失")
 	var defenders := {}
 	for entry: Array in target_units(state, actor, str(barrage.get("target", ""))):
 		defenders[entry[0]] = entry[1]
+	var loss_candidates: Variant = barrage.get("lossCandidates")
 	var allocation_map := {}
 	for row: Dictionary in allocation:
 		var uid := str(row.get("unitId", ""))
@@ -288,6 +310,8 @@ static func _assign_loss(state: Dictionary, actor: String, barrage: Dictionary, 
 		var unit: Dictionary = defenders.get(uid, {})
 		if unit.is_empty() or steps < 1 or steps > StepLoss.remaining(unit):
 			return Result.failure("barrage_allocation", "只能由目标格内的战斗单位承受炮击损失")
+		if loss_candidates is Array and not (loss_candidates as Array).has(uid):
+			return Result.failure("barrage_allocation", "反坦克损失须由最高战斗模式强度的合格单位承受")
 		allocation_map[uid] = steps
 	var settled := state.duplicate(true)
 	var applied := StepLoss.apply(settled, allocation_map, data)
@@ -300,6 +324,14 @@ static func _assign_loss(state: Dictionary, actor: String, barrage: Dictionary, 
 static func _finish_barrage(state: Dictionary) -> Dictionary:
 	state.barrage = null
 	return state
+
+
+## TS `scorpionModeFace(..., 'combat').strength`：候选强度取印刷战斗面，而不是当前朝向值。
+static func _combat_mode_strength(unit: Dictionary, data: Dictionary) -> int:
+	var projected: Variant = GroundModeActions.project_face(unit, str(unit.get("definition", "")),
+		"combat", data)
+	var combat: Dictionary = projected if projected is Dictionary else unit
+	return int(combat.get("strength", 0))
 
 
 # ---------- 炮击表（series/tables/barrage.ts） ----------

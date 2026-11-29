@@ -3,7 +3,7 @@ extends RefCounted
 ## 08 空中炮击（src/match/scorpion-air-barrage.ts）：对地单位、机场与破路三条路径。
 ## 对地单位交给 `Barrage.apply` 结算；机场炮击与破路在 Flak/返航前直接落设施表，
 ## 与 `settleScorpionAirfieldBarrage` / `settleScorpionTrainbusting` 同序。
-## 反坦克（tank-buster）损失筛选仍待后续切片（08 实库无 tank-buster 面）。
+## 反坦克（tank-buster）按 TTW 2.2f(D) 过滤炮击点、掷骰修正与损失候选。
 
 const Result := preload("res://scripts/core/result.gd")
 const Barrage := preload("res://works/third-winter/rules/barrage.gd")
@@ -34,18 +34,25 @@ static func prepare(state: Dictionary, actor: String, defender: String, target: 
 		target_exists = true
 	if not target_exists:
 		return Result.failure("air_barrage_target", "选择合法的空中炮击目标")
+	var table: Dictionary = Barrage.table_for(data) if target_kind == "units" \
+		else Barrage.facility_table_for(data)
+	if table.is_empty():
+		return Result.failure("air_barrage_table", "缺少 OCS v4.3 设施炮击表" if target_kind != "units" \
+			else "缺少 OCS v4.3 炮击表")
 	if hip_shoot and (profiles.size() != 1 or profiles[0].get("hipShoot") != true):
 		return Result.failure("air_barrage_hip", "贴地射击须由单架轴心 Ju.87 或 Hs.129 执行")
 	var tank_buster := false
 	for profile: Dictionary in profiles:
 		if profile.get("tankBuster") == true:
 			tank_buster = true
-	if tank_buster:
-		return Result.failure("air_barrage_unsupported", "反坦克损失筛选尚未接入本切片")
-	var bombing := 0
+	if tank_buster and target_kind != "units":
+		return Result.failure("air_barrage_tank", "反坦克空袭只能炮击地面单位")
+	var barrage_point := false
 	for profile: Dictionary in profiles:
-		bombing += int(profile.get("bombing", 0))
-	if bombing < 1:
+		var value := int(profile.get("bombing", 0))
+		if value >= 1 and (not tank_buster or profile.get("tankBuster") == true):
+			barrage_point = true
+	if not barrage_point:
 		return Result.failure("air_barrage_strength", "空中炮击至少要有一个轰炸点")
 	if (hip_shoot or tank_buster) and not Barrage.has_spotter(state, actor, target, data):
 		return Result.failure("air_barrage_spotter", "贴地射击需要邻格有本方战斗单位观察")
@@ -73,6 +80,14 @@ static func execute(state: Dictionary, plan: Dictionary, defender: String, targe
 		strength += int(profile.get("bombing", 0))
 	if strength < 1:
 		return Result.success(state)
+	if plan.get("tankBuster") == true:
+		var eligible_target := false
+		for entry: Array in Barrage.target_units(state, defender, target):
+			if str((entry[1] as Dictionary).get("combatClass", "other")) != "other":
+				eligible_target = true
+				break
+		if not eligible_target:
+			return Result.success(state)
 	var table: Dictionary = Barrage.table_for(data) if target_kind == "units" \
 		else Barrage.facility_table_for(data)
 	if table.is_empty():

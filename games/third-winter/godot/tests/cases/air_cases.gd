@@ -9,6 +9,7 @@ extends RefCounted
 
 const JsonFile := preload("res://scripts/data/json_file.gd")
 const AirOperations := preload("res://works/third-winter/rules/air_operations.gd")
+const AirBarrage := preload("res://works/third-winter/rules/air_barrage.gd")
 const AirTransport := preload("res://works/third-winter/rules/air_transport.gd")
 const Airdrop := preload("res://works/third-winter/rules/airdrop.gd")
 const Barrage := preload("res://works/third-winter/rules/barrage.gd")
@@ -44,6 +45,8 @@ static func run(ctx: Dictionary) -> void:
 			_check_accepted(ctx, state, data, actions, actors, case.get("steps", []), case_id)
 	_check_menus(ctx, fixture, data)
 	_check_tank_buster_flak(ctx, fixture, data)
+	_check_tank_buster_loss_allocation(ctx, fixture, data, "s18.09")
+	_check_tank_buster_terrain_rules(ctx, fixture, data, "s18.09")
 	_check_airlift_cargo_options(ctx, fixture, data)
 
 
@@ -393,12 +396,20 @@ static func _check_tank_buster_flak(ctx: Dictionary, fixture: Dictionary, data: 
 	state.units[target_id]["hex"] = target
 	state.units[target_id]["side"] = "soviet"
 	state.units[target_id]["combat"] = true
+	state.units[target_id]["combatClass"] = "armor"
+	state.units[target_id]["strength"] = 5
 	state.units["test:tank-spotter"] = {"kind": "land", "side": "axis", "hex": "s18.08",
-		"combat": true, "definition": "land:id:2102", "steps": 2}
+		"combat": true, "definition": "land:id:2102", "steps": 2, "printedRe": 1, "strength": 1,
+		"stepsLost": 0}
 	state.cursor = {"turn": 1, "first": "axis", "phasing": "axis", "phase": "combat", "retention": "axis"}
 	state.airMission = null
 	state.barrage = null
 	state.barrageHistory = []
+	var profiles: Array = [data.view.catalog.definitions[tb_def].air.normal,
+		data.view.catalog.definitions[bomber_def].air.normal]
+	var prepared: Dictionary = AirBarrage.prepare(state, "axis", "soviet", target, "units", false, profiles, data)
+	expect.call(prepared.ok and prepared.value.get("tankBuster") == true,
+		"08 空军反坦克空中炮击可准备 · " + str(prepared.get("errorMessage", "")))
 	var mission := {
 		"kind": "barrage", "side": "axis", "target": {"kind": "hex", "hex": target},
 		"flights": [{"id": "test:tankbuster", "origin": {"kind": "hex", "hex": "s13.11"}},
@@ -421,6 +432,95 @@ static func _check_tank_buster_flak(ctx: Dictionary, fixture: Dictionary, data: 
 			bomber = piece
 	expect.call(tankbuster.get("reduced") == true, "08 空军反坦克 Flak 只损失 tank-buster")
 	expect.call(bomber.get("reduced") != true, "08 空军反坦克 Flak 不损失普通轰炸机")
+	var barrage: Variant = next.get("barrage")
+	expect.call(barrage is Dictionary and (barrage as Dictionary).get("air", {}).get("tankBuster") == true,
+		"08 空军反坦克 Flak 后进入反坦克炮击结算")
+
+
+static func _check_tank_buster_loss_allocation(ctx: Dictionary, fixture: Dictionary, data: Dictionary,
+		target: String) -> void:
+	var expect: Callable = ctx.expect
+	var source_case: Dictionary = _case_of(fixture.get("cases", []), "airdropGround")
+	if source_case.is_empty():
+		expect.call(false, "08 空军反坦克损失分配探针缺少 airdropGround 状态")
+		return
+	var state: Dictionary = source_case.get("state", {}).duplicate(true)
+	var target_id := "setup:land:id:2102:1"
+	state.units[target_id]["hex"] = target
+	state.units[target_id]["side"] = "soviet"
+	state.units[target_id]["combat"] = true
+	state.units[target_id]["combatClass"] = "armor"
+	state.units[target_id]["strength"] = 5
+	state.units["test:tank-other"] = {"kind": "land", "side": "soviet", "hex": target,
+		"combat": true, "definition": "land:id:2102", "steps": 2, "printedRe": 1, "strength": 9,
+		"stepsLost": 0, "combatClass": "other"}
+	state.barrage = {"target": target, "defender": "soviet", "lossesDue": 1,
+		"lossCandidates": [target_id]}
+	var rejected: Dictionary = Barrage.apply(state.duplicate(true), "soviet",
+		{"type": "assign-barrage-loss", "allocation": [{"unitId": "test:tank-other", "steps": 1}]}, data)
+	expect.call(not rejected.ok and str(rejected.get("errorCode", "")) == "barrage_allocation",
+		"08 空军反坦克损失拒绝非最高战斗强度候选 · " + str(rejected.get("errorMessage", "")))
+	var accepted: Dictionary = Barrage.apply(state.duplicate(true), "soviet",
+		{"type": "assign-barrage-loss", "allocation": [{"unitId": target_id, "steps": 1}]}, data)
+	expect.call(accepted.ok, "08 空军反坦克损失接受最高战斗强度候选 · " + str(accepted.get("errorMessage", "")))
+	var menu: Array = []
+	var display: Dictionary = state.barrage.duplicate(true)
+	display["roll"] = {"code": "1", "loss": 1}
+	ScorpionView._append_barrage_reply_menu(state, "soviet", display, data, menu)
+	var menu_units: Array = []
+	for row: Dictionary in menu:
+		for entry: Dictionary in (row.get("actions", []) as Array):
+			for item: Dictionary in (entry.get("allocation", []) as Array):
+				menu_units.append(str(item.get("unitId", "")))
+	expect.call(menu.size() == 1 and menu_units.has(target_id) and not menu_units.has("test:tank-other"),
+		"08 空军反坦克侧栏损失菜单只列最高战斗强度候选")
+
+
+static func _check_tank_buster_terrain_rules(ctx: Dictionary, fixture: Dictionary, data: Dictionary,
+		target: String) -> void:
+	var expect: Callable = ctx.expect
+	var source_case: Dictionary = _case_of(fixture.get("cases", []), "airdropGround")
+	if source_case.is_empty():
+		expect.call(false, "08 空军反坦克炮击表探针缺少 airdropGround 状态")
+		return
+	var probe_data: Dictionary = data.duplicate(true)
+	# 全表 [1/2]：普通炮击要掷半损骰；tank-buster 的 resultOverrides 把它直接变成 1。
+	var matrix: Array = []
+	for _row in 11:
+		matrix.append(["[1/2]"])
+	probe_data["barrageTable"] = {"columns": ["c1"], "matrix": matrix}
+	var state: Dictionary = source_case.get("state", {}).duplicate(true)
+	var target_id := "setup:land:id:2102:1"
+	state.units[target_id]["hex"] = target
+	state.units[target_id]["side"] = "soviet"
+	state.units[target_id]["combat"] = true
+	state.units[target_id]["combatClass"] = "armor"
+	state.units[target_id]["strength"] = 5
+	state.units["test:tank-other"] = {"kind": "land", "side": "soviet", "hex": target,
+		"combat": true, "definition": "land:id:2102", "steps": 2, "printedRe": 1, "strength": 9,
+		"stepsLost": 0, "combatClass": "other"}
+	state.cursor = {"turn": 1, "first": "axis", "phasing": "axis", "phase": "combat", "retention": "axis"}
+	state.barrage = {"target": target, "defender": "soviet", "lossesDue": 1, "initialColumn": 0,
+		"hedgehog": 0, "air": {"tankBuster": true, "shortRange": true}}
+	state.barrageHistory = []
+	var terrains: Array = probe_data.view.get("mapGraph", {}).get("terrains", {}).get(target, [])
+	if terrains.is_empty():
+		expect.call(false, "08 空军反坦克炮击表探针缺少目标地形")
+		return
+	var terrain := str(terrains[0])
+	var settled: Dictionary = Barrage.apply(state, "soviet",
+		{"type": "choose-barrage-terrain", "terrain": terrain}, probe_data)
+	expect.call(settled.ok, "08 空军反坦克炮击表可结算 · " + str(settled.get("errorMessage", "")))
+	if not settled.ok:
+		return
+	var next: Dictionary = settled.value
+	var barrage: Dictionary = next.get("barrage", {})
+	expect.call(str(barrage.get("roll", {}).get("code", "")) == "1",
+		"08 空军反坦克把 [1/2] 结果覆盖为 1")
+	expect.call(barrage.get("roll", {}).get("halfDie") == null,
+		"08 空军反坦克覆盖结果后不再掷半损骰")
+	expect.call(barrage.get("lossCandidates") is Array and (barrage.get("lossCandidates") as Array).has(target_id),
+		"08 空军反坦克只把最高战斗强度的非 other 单位列入损失候选")
 
 
 static func _replay(case: Dictionary, data: Dictionary, steps: int) -> Dictionary:

@@ -2233,9 +2233,12 @@ static func _append_barrage_reply_menu(state: Dictionary, side: String, barrage:
 				"actions": [{"type": "choose-barrage-terrain", "terrain": terrain}]})
 		return
 	var candidates: Array = []
+	var loss_candidates: Variant = barrage.get("lossCandidates")
 	for id: String in state.get("units", {}):
 		var unit: Dictionary = state.get("units", {}).get(id, {})
 		if unit.get("combat") == true and str(unit.get("side", "")) == side and str(unit.get("hex", "")) == target:
+			if loss_candidates is Array and not (loss_candidates as Array).has(id):
+				continue
 			candidates.append(id)
 	var losses_due := int(barrage.get("lossesDue", 0))
 	for preferred: String in candidates:
