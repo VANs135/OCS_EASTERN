@@ -19,7 +19,9 @@
 
 ## 已通过核验
 
-- [x] 2026-11-29 08 原生机场炮击与破路：`Barrage` 新增设施表读取/单骰入口，`AirBarrage` 支持 `air-base` 与 `trainbusting`；机场损伤、驻机逐架损失骰与超容选择、破路标记去重均按 TS 同序结算。侧栏新增机场炮击与破路行；`08-air.json` 扩为 6 接受/8 拒绝，比较新增 `airBases`、`trainbusting` 与设施表结果。Godot 六参数 **3906/3906**，全仓检查通过，第三冬 TS **689/689**。空运/空投、反坦克筛选与空军重掷仍待接。
+- [x] 2026-11-29 08 空军掷骰重掷窗口：`Reroll.apply`（`reroll.gd`）把 `launch-air-mission`、`respond-interception`、`choose-air-aborts`、`choose-air-combat-unit` 纳入 `OFFER_ACTIONS`，Flak、空战与机场/破路设施表骰统一走 `resolve-reroll`；新增 `08-reroll.json` 的 `air-flak` 与 `air-combat` 场景，验证首窗站点 `flak`/`air-combat`、持有方归属、保留后继续设施骰或损失骰与返航，比较扩展 `pieces / airMission / airHistory / trainbusting / airfieldCapacityChoice`。Godot 六参数 **3950/3950**，全仓检查通过，第三冬 TS **689/689**。
+
+- [x] 2026-11-29 08 原生机场炮击与破路：`Barrage` 新增设施表读取/单骰入口，`AirBarrage` 支持 `air-base` 与 `trainbusting`；机场损伤、驻机逐架损失骰与超容选择、破路标记去重均按 TS 同序结算。侧栏新增机场炮击与破路行；`08-air.json` 扩为 6 接受/8 拒绝，比较新增 `airBases`、`trainbusting` 与设施表结果。Godot 六参数 **3906/3906**，全仓检查通过，第三冬 TS **689/689**。空运/空投、反坦克筛选待接；空军重掷已由下一批接入。
 
 - [x] 2026-11-29 08 空军 review 修复：侧栏起飞 action 改用规则层的 `mission` 键并走真实会话提交；`decision_side` 接 `AirOperations.pending_actor`/炮击 `barrage.defender`/超容归属，拦截与炮击守方可见且可应答；`barrage` 步骤只允许炮击应答，侧栏改为等待/结算行，普通阶段命令不再露出；盒外空军盒可作起飞 origin，也可作转场目的地；机场超容菜单枚举可换选子集；多轰炸机同基地仍给单机贴地射击。`air_cases.gd` 侧栏探针改为真实菜单提交、拦截归属、炮击锁盘、盒外转场、超容换选与贴地射击。Godot 六参数 **3890/3890**，全仓检查通过，第三冬 TS **689/689**。
 

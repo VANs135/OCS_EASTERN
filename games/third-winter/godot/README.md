@@ -163,11 +163,11 @@ godot --headless --path games/third-winter/godot --script res://tests/runner.gd 
 node --experimental-strip-types games/third-winter/scripts/godot-logistics.mjs 'D:/war game/OCS各作数据库/OCS第三个冬天'
 ```
 
-`tests/cases/logistics_cases.gd` 自动加载 `dist/godot/08-logistics.json`，检查同指纹、逐步盘面/货载/MP/库存/RNG/阶段义务、拒绝原子性、同 ID 重试、过期修订和真实菜单提交。当前完整 Godot 无头回归 **3906/3906**，全仓 `npm run check` 通过，第三冬 TS **689/689**。
+`tests/cases/logistics_cases.gd` 自动加载 `dist/godot/08-logistics.json`，检查同指纹、逐步盘面/货载/MP/库存/RNG/阶段义务、拒绝原子性、同 ID 重试、过期修订和真实菜单提交。当前完整 Godot 无头回归 **3950/3950**，全仓 `npm run check` 通过，第三冬 TS **689/689**。
 
 本轮发现实库与旧缓存指纹不同，已按当前资料重生成整套 08 对照，未改外部数据库。后续若数据指纹改变，应重生成初设与全部对应 oracle，保留指纹门禁。
 
-尚未迁移：空军任务/转场/减员恢复、重掷待决窗口、正式存档续档、延补队成形/翻回及其 08 数据。01/09 原生入口、独立导出、Linux 实机及 Android 仍按架构计划后续验收。此批验证在 Windows Godot 4.7.2 无头环境完成。
+尚未迁移：空运/空投、反坦克损失筛选、正式存档续档、延补队成形/翻回及其 08 数据。01/09 原生入口、独立导出、Linux 实机及 Android 仍按架构计划后续验收。此批验证在 Windows Godot 4.7.2 无头环境完成。
 
 ## 2026-11-28：战斗重掷窗口
 
@@ -189,4 +189,6 @@ node --experimental-strip-types games/third-winter/scripts/godot-logistics.mjs '
 node --experimental-strip-types games/third-winter/scripts/godot-air.mjs 'D:/war game/OCS各作数据库/OCS第三个冬天'
 ```
 
-当前六参数 Godot 无头回归 **3906/3906**，全仓 `npm run check` 通过，第三冬 TS **689/689**。未迁移：空运/空投、反坦克损失筛选、空军掷骰的重掷窗口；详见[空军任务切片](../docs/2026-11-29-08原生空军任务.md)。
+空军 Flak、空战与设施表骰已接入 `Reroll.apply`：`08-reroll.json` 新增 `air-flak` 与 `air-combat` 场景：前者先暂停在 `flak` 站点，确认持有方保留后继续走机场设施骰与返航；后者覆盖空战两骰与损失单骰。空军菜单对照提交使用无 `rerollHolder` 的直通状态，重掷路径由独立夹具覆盖。
+
+当前六参数 Godot 无头回归 **3950/3950**，全仓 `npm run check` 通过，第三冬 TS **689/689**。未迁移：空运/空投、反坦克损失筛选；详见[空军任务切片](../docs/2026-11-29-08原生空军任务.md)。
