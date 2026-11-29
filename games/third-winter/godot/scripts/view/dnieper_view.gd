@@ -21,7 +21,9 @@ static func project(record: Dictionary, selection: Dictionary, data: Dictionary,
 	if selected is String and not str(selected).is_empty():
 		var placement: Dictionary = layout.call(str(selected))
 		if not placement.is_empty():
-			frame.selectedHex = placement
+			var marked := placement.duplicate()
+			marked["hex"] = str(selected)
+			frame.selectedHex = marked
 	var scenario: Dictionary = data.view.get("scenario", {})
 	return {
 		"protocolVersion": 1, "revision": int(record.revision), "actor": viewer,

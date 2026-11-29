@@ -147,6 +147,8 @@ static func _check_click(ctx: Dictionary, data: Dictionary, session: RefCounted)
 	var selected: Variant = outcome.value.get("frame", {}).get("selectedHex")
 	expect.call(selected is Dictionary and is_equal_approx(float(selected.get("x", 0.0)), float(center[0])),
 		"01 点击 %s 命中实测格心" % CLICK_HEX)
+	expect.call(selected is Dictionary and str(selected.get("hex", "")) == CLICK_HEX,
+		"01 选中格带回格号供翻页")
 
 
 static func _check_refusal(ctx: Dictionary, session: RefCounted) -> void:

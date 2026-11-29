@@ -15,8 +15,11 @@ var _status: Label
 var _list: VBoxContainer
 var _panning := false
 var _request_pending := false
+## 01 初设里 Kiev/Poltava 有 9–11 枚同格算子，一页四枚；记住每格翻到第几页。
+var _page: Dictionary = {}
 
 const PANEL_WIDTH := 390.0
+const MIN_FIT_ZOOM := 0.32
 
 
 func _ready() -> void:
@@ -37,6 +40,7 @@ func _on_bootstrap(next_model: Dictionary, next_view: Dictionary) -> void:
 	_request_pending = false
 	model = next_model
 	view = next_view
+	_page.clear()
 	_load_map()
 	_fit_camera()
 	_refresh_ui()
@@ -81,8 +85,27 @@ func _fit_camera() -> void:
 	var viewport := get_viewport_rect().size
 	var usable_width := maxf(viewport.x - PANEL_WIDTH, 200.0)
 	var zoom := minf(usable_width / width, viewport.y / height) * 0.94
+	# 01 的 A–D 合版图拉到全图只有 7px 算子；初始至少给到能辨认印刷初设的倍率。
+	zoom = maxf(zoom, MIN_FIT_ZOOM)
 	camera.zoom = Vector2(zoom, zoom)
-	camera.position = Vector2(width * 0.5, height * 0.5)
+	camera.position = _focus_point(width, height)
+
+
+## 01 的算子集中在东岸，合版图几何中心落在空白的西岸；有盘面算子时以其重心开局。
+func _focus_point(width: float, height: float) -> Vector2:
+	var stacks: Array = view.get("frame", {}).get("mapStacks", [])
+	if stacks.size() < 20:
+		return Vector2(width * 0.5, height * 0.5)
+	var sum := Vector2.ZERO
+	var count := 0
+	for stack: Dictionary in stacks:
+		sum += Vector2(float(stack.get("x", 0.0)), float(stack.get("y", 0.0)))
+		count += 1
+	if count == 0:
+		return Vector2(width * 0.5, height * 0.5)
+	var point := sum / count
+	return Vector2(clampf(point.x, width * 0.25, width * 0.75),
+		clampf(point.y, height * 0.2, height * 0.8))
 
 
 func _draw() -> void:
@@ -118,7 +141,8 @@ func _draw_stacks(stacks: Array, selected: Array) -> void:
 		var pages: Array = stack.get("pages", [])
 		if pages.is_empty():
 			continue
-		var page: Array = pages[0]
+		var hex := str(stack.get("hex", ""))
+		var page: Array = pages[int(_page.get(hex, 0)) % pages.size()]
 		for counter in page:
 			if not (counter is Dictionary):
 				continue
@@ -251,8 +275,9 @@ func _refresh_ui() -> void:
 	var state := get_node_or_null("/root/AppState")
 	if _context != null and state != null:
 		_context.text = "%s  ·  %s" % [str(state.scenario_label), str(state.mode_label)]
-	_status.text = "%s\n修订 %s · 阶段 %s\n左键格/算子，右键动作菜单，中键拖动，滚轮缩放" % [
-		str(view.get("phase", "")), str(view.get("revision", 0)), str(view.get("phaseId", ""))]
+	_status.text = "%s\n修订 %s · 阶段 %s\n左键格/算子，右键动作菜单，中键拖动，滚轮缩放%s" % [
+		str(view.get("phase", "")), str(view.get("revision", 0)), str(view.get("phaseId", "")),
+		_page_hint()]
 	_clear_list()
 	var actions: Array = view.get("actions", [])
 	if not actions.is_empty():
@@ -331,6 +356,35 @@ func _on_unit_pressed(unit_id: String) -> void:
 	_send({"kind": "select-unit", "unitId": unit_id})
 
 
+func _page_hint() -> String:
+	var selected: Variant = view.get("frame", {}).get("selectedHex")
+	if not selected is Dictionary:
+		return ""
+	var hex := str((selected as Dictionary).get("hex", ""))
+	for stack in view.get("frame", {}).get("mapStacks", []):
+		if not (stack is Dictionary) or str(stack.get("hex", "")) != hex:
+			continue
+		var pages: Array = stack.get("pages", [])
+		if pages.size() > 1:
+			return "\n第 %d/%d 页 · 再点该格翻页" % [int(_page.get(hex, 0)) % pages.size() + 1,
+				pages.size()]
+	return ""
+
+
+func _stack_at(world: Vector2) -> Dictionary:
+	for stack in view.get("frame", {}).get("mapStacks", []):
+		if not (stack is Dictionary):
+			continue
+		var pages: Array = stack.get("pages", [])
+		if pages.is_empty() or not (pages[0] is Array) or (pages[0] as Array).is_empty():
+			continue
+		var size := float((pages[0] as Array)[0].get("size", 42))
+		var point := Vector2(float(stack.get("x", 0)), float(stack.get("y", 0)))
+		if point.distance_to(world) <= size * 0.75:
+			return stack
+	return {}
+
+
 func _counter_at(world: Vector2) -> String:
 	var frame: Dictionary = view.get("frame", {})
 	for stack in frame.get("mapStacks", []):
@@ -339,10 +393,11 @@ func _counter_at(world: Vector2) -> String:
 		var pages: Array = stack.get("pages", [])
 		if pages.is_empty():
 			continue
-		## 只检查当前显示的第一页；翻页按钮后续再接。
+		var hex := str(stack.get("hex", ""))
+		var page: Array = pages[int(_page.get(hex, 0)) % pages.size()]
 		var sx := float(stack.get("x", 0))
 		var sy := float(stack.get("y", 0))
-		for counter in pages[0]:
+		for counter in page:
 			if not (counter is Dictionary):
 				continue
 			var size := float(counter.get("size", 42))
@@ -373,6 +428,16 @@ func _input(event: InputEvent) -> void:
 			if event.position.x > viewport.x - PANEL_WIDTH:
 				return
 			var world := _screen_to_world(event.position)
+			var hit := _stack_at(world)
+			if not hit.is_empty() and not event.double_click:
+				var hex := str(hit.get("hex", ""))
+				var selected: Variant = view.get("frame", {}).get("selectedHex")
+				if selected is Dictionary and str((selected as Dictionary).get("hex", "")) == hex:
+					var pages: Array = hit.get("pages", [])
+					if pages.size() > 1:
+						_page[hex] = (int(_page.get(hex, 0)) + 1) % pages.size()
+						queue_redraw()
+						_refresh_ui()
 			var unit_id := _counter_at(world)
 			var request := {"kind": "board-left", "x": world.x, "y": world.y,
 				"revision": int(view.get("revision", 0))}
