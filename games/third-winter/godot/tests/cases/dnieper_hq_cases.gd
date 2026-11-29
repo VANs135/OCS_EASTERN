@@ -6,7 +6,9 @@ extends RefCounted
 
 const ScorpionData := preload("res://scripts/data/scorpion_opening_data.gd")
 const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaign.gd")
+const DnieperFuel := preload("res://works/third-winter/rules/dnieper_fuel.gd")
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
+const DnieperView := preload("res://scripts/view/dnieper_view.gd")
 
 const SCENARIO := "01-dnepr-battles"
 const BUNDLE_REL := "../../../dist/godot/01-opening-data.json"
@@ -21,6 +23,10 @@ const FAR_HEX := "D51.21"
 const THROUGH_DUMP := "D51.15"
 ## HQ 5 MP 拖不到的具象站。
 const OUT_OF_DRAW := "D53.25"
+## 直拖够不到、只能经 HQ 投递取油的履带单位与补给站。
+const FUEL_UNIT := "campaign-setup:8"
+const FUEL_HEX := "D55.25"
+const FUEL_DUMP := "D51.15"
 
 
 static func run(ctx: Dictionary) -> void:
@@ -32,6 +38,7 @@ static func run(ctx: Dictionary) -> void:
 	var data: Dictionary = bundle.value
 	_check_facts(expect, data)
 	_check_network(expect, data)
+	_check_fuel(expect, data)
 	_check_session(expect, data)
 
 
@@ -84,6 +91,31 @@ static func _check_network(expect: Callable, data: Dictionary) -> void:
 	expect.call(not strat.in_throw_range(HQ, HQ_HEX), "战略模式 HQ 连自身格都不投送")
 
 
+## 12.5c-C：具象站只能付油，但单位可在 HQ 投送范围内经 HQ 取油。
+static func _check_fuel(expect: Callable, data: Dictionary) -> void:
+	var fresh := _record(data)
+	var net := DnieperSupply.network_for(fresh.state, data, "soviet")
+	expect.call(not net.can_draw_dump(FUEL_HEX, FUEL_DUMP, "track"),
+		"%s 不在 %s 的 5 MP 直拖内" % [FUEL_DUMP, FUEL_HEX])
+	var sources := DnieperFuel.sources(fresh.state, data, "soviet", FUEL_UNIT)
+	expect.call(_source_has(sources, "dump:%s" % FUEL_DUMP),
+		"经 HQ 投递，%s 成为可付油来源" % FUEL_DUMP)
+	var before := int(fresh.state.supplyDumps.soviet[FUEL_DUMP])
+	var paid: Dictionary = DnieperCampaign.submit(fresh, "soviet",
+		{"id": "hq-fuel", "expectedRevision": fresh.revision,
+			"action": {"type": "fuel-campaign-unit", "unitId": FUEL_UNIT,
+				"sourceKey": "dump:%s" % FUEL_DUMP}}, data)
+	expect.call(paid.ok, paid.get("errorMessage", "HQ 投递的具象站可付油"))
+	if not paid.ok:
+		return
+	var after: Dictionary = paid.value.record
+	expect.call(int(after.state.supplyDumps.soviet[FUEL_DUMP]) == before - 1,
+		"经 HQ 取油从补给堆扣 1T")
+	expect.call(after.state.opening.units[FUEL_UNIT].fueled == true, "经 HQ 取油后标记 fueled")
+	var view := DnieperView.project(fresh, {"unitId": FUEL_UNIT}, data, "soviet")
+	expect.call(_has_fuel_key(view, "dump:%s" % FUEL_DUMP), "侧栏列出经 HQ 投递的补给站")
+
+
 static func _check_session(expect: Callable, data: Dictionary) -> void:
 	var record := _record(data)
 	expect.call(DnieperSupply.network_for(record.state, data, "soviet")
@@ -100,6 +132,24 @@ static func _check_session(expect: Callable, data: Dictionary) -> void:
 	expect.call(not net.in_throw_range(HQ, FAR_HEX), "切面后会话投送范围同步收窄")
 	expect.call(not net.can_use_dump_via(HQ, FAR_HEX, THROUGH_DUMP),
 		"切面后远处单位失去该 HQ 的投递")
+
+
+static func _source_has(sources: Array, key: String) -> bool:
+	for row: Dictionary in sources:
+		if str(row.get("key", "")) == key:
+			return true
+	return false
+
+
+static func _has_fuel_key(view: Dictionary, key: String) -> bool:
+	for row: Dictionary in view.get("actions", []):
+		var actions: Array = row.get("actions", [])
+		if actions.is_empty():
+			continue
+		var action: Dictionary = actions[0]
+		if str(action.get("type", "")) == "fuel-campaign-unit" and str(action.get("sourceKey", "")) == key:
+			return true
+	return false
 
 
 static func _facts_with_mode(data: Dictionary, id: String, mode: String) -> Dictionary:
