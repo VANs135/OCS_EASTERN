@@ -13,6 +13,7 @@ const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movemen
 const DnieperFuel := preload("res://works/third-winter/rules/dnieper_fuel.gd")
 const DnieperSupplyStage := preload("res://works/third-winter/rules/dnieper_supply_stage.gd")
 const DnieperReaction := preload("res://works/third-winter/rules/dnieper_reaction.gd")
+const DnieperCombat := preload("res://works/third-winter/rules/dnieper_combat.gd")
 
 const DNEPER := "01-dnepr-battles"
 const SEAT := "soviet"
@@ -94,6 +95,8 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 		return DnieperSupplyStage.apply(state, actor, action, data)
 	if str(cursor.get("phase", "")) == "reaction":
 		return DnieperReaction.apply(state, actor, action, data)
+	if str(cursor.get("phase", "")) in ["combat", "exploitation"]:
+		return DnieperCombat.apply(state, actor, action, data)
 	if str(cursor.get("phase", "")) != "pre-turn":
 		return Result.failure("campaign_preturn_closed", "预回合已经结束")
 	match kind:

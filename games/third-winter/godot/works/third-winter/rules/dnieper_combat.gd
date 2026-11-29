@@ -1,0 +1,670 @@
+extends RefCounted
+
+## 剧本 01 战斗阶段（OCS 2.2 F）：射击段的地面炮击 + 地面战斗 + 收口进进击段。
+## 对照 campaign-barrage.ts、campaign-combat.ts、campaign-combat-losses.ts 与 08 的七步状态机。
+## 本版口径：
+## - 炮击只接地面火炮（定义 combatStats/moveStats.barrage），费用从单个具象堆直取；
+## - 地面战斗沿用 08 的 CRT 掷骰（surprise→shift→combat），守方补给按有补给处理，
+##   战斗选项（o）一律按额外步损结算，撤退窗口尚未迁移；
+## - 损失经 dnieper_combat_losses 落账（4.6 折算、HQ VP/恢复掷骰）。
+
+const Result := preload("res://scripts/core/result.gd")
+const Crt := preload("res://scripts/rules/series/crt.gd")
+const CombatRolls := preload("res://works/third-winter/rules/combat_rolls.gd")
+const CombatResult := preload("res://works/third-winter/rules/combat_result.gd")
+const CombatTerrain := preload("res://works/third-winter/rules/combat_terrain.gd")
+const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
+const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
+const Losses := preload("res://works/third-winter/rules/dnieper_combat_losses.gd")
+
+const TYPE_SEGMENT := "complete-campaign-late-segment"
+const TYPE_END := "complete-campaign-combat"
+const TYPE_BARRAGE := "declare-campaign-barrage"
+const TYPE_BARRAGE_TERRAIN := "choose-campaign-barrage-terrain"
+const TYPE_BARRAGE_LOSS := "assign-campaign-barrage-loss"
+const TYPE_DECLARE := "declare-campaign-combat"
+const TYPE_RESOLVE := "resolve-campaign-combat"
+const TYPE_ADVANCE := "advance-campaign-combat"
+
+const SEGMENTS := {
+	"combat": ["shooting", "ground-combat"],
+	"exploitation": ["movement", "shooting", "ground-combat"],
+}
+const BARRAGE_PHASES := ["reaction", "combat", "exploitation"]
+
+
+static func apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary = {}) -> Dictionary:
+	var kind := str(action.get("type", ""))
+	match kind:
+		TYPE_SEGMENT:
+			return _complete_segment(state, actor, action)
+		TYPE_END:
+			return _complete_phase(state, actor)
+		TYPE_BARRAGE:
+			return _declare_barrage(state, actor, action, data)
+		TYPE_BARRAGE_TERRAIN:
+			return _barrage_terrain(state, actor, action, data)
+		TYPE_BARRAGE_LOSS:
+			return _barrage_loss(state, actor, action)
+		TYPE_DECLARE:
+			return _declare_combat(state, actor, action, data)
+		TYPE_RESOLVE:
+			return _resolve_combat(state, actor, action)
+		TYPE_ADVANCE:
+			return _advance_combat(state, actor)
+		_:
+			return Result.failure("campaign_action_unavailable", "这项战斗阶段操作尚未迁移")
+
+
+## 图表 p1：射击段结束进入地面战斗段；战斗阶段收口推进到进击。
+static func _complete_segment(state: Dictionary, actor: String, action: Dictionary) -> Dictionary:
+	var cursor: Dictionary = state.get("cursor", {})
+	var phase := str(cursor.get("phase", ""))
+	if not SEGMENTS.has(phase):
+		return Result.failure("campaign_segment_phase", "当前阶段没有战斗环节")
+	if DnieperMovement.acting_side(cursor) != actor:
+		return Result.failure("campaign_segment_wrong_side", "该方不能推进当前战斗环节")
+	var segment := str(action.get("segment", ""))
+	var sequence: Array = SEGMENTS[phase]
+	var index := sequence.find(str(state.get("lateTurnSegment", ""))) + 1
+	if index <= 0 or index >= sequence.size() or sequence[index] != segment:
+		return Result.failure("campaign_segment_order", "战斗环节顺序不合法")
+	if state.get("barrage") != null or state.get("combat") != null:
+		return Result.failure("campaign_segment_pending", "先结算待决的炮击或战斗")
+	var next: Dictionary = state.duplicate(true)
+	next.lateTurnSegment = segment
+	return Result.success(next)
+
+
+static func _complete_phase(state: Dictionary, actor: String) -> Dictionary:
+	var cursor: Dictionary = state.get("cursor", {})
+	if str(cursor.get("phase", "")) != "combat":
+		return Result.failure("campaign_combat_closed", "当前不是战斗阶段")
+	if str(cursor.get("phasing", "")) != actor:
+		return Result.failure("campaign_combat_wrong_side", "只有行动方可以结束战斗阶段")
+	if str(state.get("lateTurnSegment", "")) != "ground-combat":
+		return Result.failure("campaign_combat_segment_open", "先结束射击段")
+	if state.get("barrage") != null or state.get("combat") != null:
+		return Result.failure("campaign_combat_pending", "先结算待决的炮击或战斗")
+	var next: Dictionary = state.duplicate(true)
+	next.erase("combatTargets")
+	next.erase("combatAttackers")
+	next.erase("barrageHistory")
+	next.erase("groundMovement")
+	next.lateTurnSegment = "movement"
+	next.cursor = {"first": str(cursor.get("first", actor)), "phasing": actor, "phase": "exploitation"}
+	return Result.success(next)
+
+
+# ── 地面炮击（OCS 10.0） ──────────────────────────────────────────
+
+static func _declare_barrage(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
+	var cursor: Dictionary = state.get("cursor", {})
+	if not BARRAGE_PHASES.has(str(cursor.get("phase", ""))) or DnieperMovement.acting_side(cursor) != actor:
+		return Result.failure("barrage_phase", "当前阶段不能炮击")
+	if str(state.get("lateTurnSegment", "")) != "shooting":
+		return Result.failure("barrage_segment", "炮击只在射击段进行")
+	if state.get("barrage") != null or state.get("combat") != null:
+		return Result.failure("barrage_pending", "先结算当前炮击")
+	var target := str(action.get("target", ""))
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	var defender := _opponent(actor)
+	var defenders := []
+	for id: String in units:
+		var unit: Dictionary = units[id]
+		if str(unit.get("side", "")) == defender and unit.get("combat") == true and str(unit.get("hex", "")) == target:
+			defenders.append(id)
+	if target == "" or defenders.is_empty():
+		return Result.failure("barrage_target", "目标格没有敌方战斗单位")
+	if _phase_barraged(state, target):
+		return Result.failure("barrage_target_used", "该格本阶段已经炮击过")
+	var raw_batteries: Variant = action.get("batteries")
+	if not raw_batteries is Array or (raw_batteries as Array).is_empty():
+		return Result.failure("barrage_battery", "至少选择一门火炮")
+	var neighbors: Dictionary = data.get("view", {}).get("mapGraph", {}).get("neighbors", {})
+	var spotter := _has_spotter(state, actor, target, neighbors)
+	if not spotter:
+		return Result.failure("barrage_spotter", "目标格相邻需要友方战斗单位观察")
+	var definitions: Dictionary = data.get("view", {}).get("catalog", {}).get("definitions", {})
+	var batteries := []
+	var seen := {}
+	var volley := 0.0
+	for raw: Variant in raw_batteries:
+		if not raw is Dictionary:
+			return Result.failure("barrage_battery", "火炮格式不正确")
+		var battery: Dictionary = raw
+		var unit_id := str(battery.get("unitId", ""))
+		if unit_id == "" or seen.has(unit_id):
+			return Result.failure("barrage_battery", "火炮不能重复或为空")
+		seen[unit_id] = true
+		var unit: Dictionary = units.get(unit_id, {})
+		if unit.is_empty() or str(unit.get("side", "")) != actor or unit.get("combat") != true:
+			return Result.failure("barrage_battery", "火炮必须是本方地面单位：%s" % unit_id)
+		var face := _face_stats(unit, definitions)
+		var raw_strength: Variant = face.get("barrage")
+		if not (raw_strength is int or raw_strength is float):
+			return Result.failure("barrage_battery", "该单位没有炮击值：%s" % unit_id)
+		var strength := float(raw_strength)
+		var printed_range := int(face.get("range", -1))
+		var hex := str(unit.get("hex", ""))
+		if strength < 1 or printed_range < 0 or str(unit.get("mode", "combat")) == "strat":
+			return Result.failure("barrage_battery", "该单位当前不能炮击：%s" % unit_id)
+		if hex == "" or _distance(neighbors, hex, target, printed_range) > printed_range:
+			return Result.failure("barrage_range", "目标超出射程：%s" % unit_id)
+		var printed_re := maxi(1, int(unit.get("printedRe", 1)))
+		var independent := str(unit.get("side", "")) == "soviet" and printed_re > 1
+		var used := _used_re(state, unit_id)
+		var available := (int(unit.get("printedSteps", 1)) - int(unit.get("stepsLost", 0))) if independent else 1
+		available -= used
+		var firing := int(battery.get("re", available))
+		if firing < 1 or firing > available:
+			return Result.failure("barrage_re", "可用发射 RE 不足：%s" % unit_id)
+		volley += strength * float(firing) / float(printed_re if independent else 1)
+		batteries.append({"unitId": unit_id, "re": firing})
+	var table_res := _load_table("ocs-v43-barrage.json")
+	if not table_res.get("ok", false):
+		return table_res
+	var table: Dictionary = table_res.value
+	var column := _barrage_column(table, roundi(volley))
+	if column < 0:
+		return Result.failure("barrage_column", "炮击强度越界")
+	var cost := int((table.get("costs", []) as Array)[column])
+	var supply: Variant = action.get("supply")
+	if not supply is Dictionary:
+		return Result.failure("barrage_supply", "炮击必须支付初始列费用")
+	var source: Dictionary = (supply as Dictionary).get("source", {})
+	var dump_hex := str(source.get("hex", ""))
+	if str(source.get("kind", "")) != "dump" or dump_hex == "":
+		return Result.failure("barrage_supply", "本版只支持从具象补给堆直取炮击费用")
+	var network := DnieperSupply.network_for(state, data, actor)
+	for battery: Dictionary in batteries:
+		var unit: Dictionary = units[str(battery.unitId)]
+		var mobility := str(unit.get("mobility", "leg"))
+		if not network.can_use_dump(str(unit.get("hex", "")), dump_hex, mobility):
+			return Result.failure("barrage_supply", "有火炮 trace 不到该补给堆")
+	if not DnieperSupply.debit_dump(state, actor, dump_hex, cost):
+		return Result.failure("barrage_supply", "补给堆不足以支付 %d T" % cost)
+	state["barrage"] = {"target": target, "defender": defender, "batteries": batteries,
+		"strength": volley, "initialColumn": column, "cost": cost, "hedgehog": 0}
+	return Result.success(state)
+
+
+static func _barrage_terrain(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
+	var barrage: Variant = state.get("barrage")
+	if not barrage is Dictionary:
+		return Result.failure("barrage_missing", "当前没有待结算的炮击")
+	var current: Dictionary = barrage
+	if str(current.get("defender", "")) != actor or current.has("roll"):
+		return Result.failure("barrage_terrain_order", "只有被炮击方选择地形")
+	var target := str(current.get("target", ""))
+	var terrains: Array = data.get("view", {}).get("mapGraph", {}).get("terrains", {}).get(target, [])
+	var terrain := str(action.get("terrain", ""))
+	if not terrains.has(terrain):
+		return Result.failure("barrage_terrain", "该格没有此地形：%s" % terrain)
+	var table_res := _load_table("ocs-v43-barrage.json")
+	if not table_res.get("ok", false):
+		return table_res
+	var table: Dictionary = table_res.value
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	var defender := str(current.get("defender", ""))
+	var defenders := []
+	var re_total := 0.0
+	var formations := {}
+	for id: String in units:
+		var unit: Dictionary = units[id]
+		if str(unit.get("side", "")) != defender or unit.get("combat") != true or str(unit.get("hex", "")) != target:
+			continue
+		defenders.append(id)
+		var re := float(unit.get("currentRe", unit.get("printedRe", 1)))
+		var formation := str(unit.get("formation", ""))
+		if formation == "":
+			re_total += minf(re, 3.0)
+		else:
+			formations[formation] = float(formations.get(formation, 0.0)) + re
+	for formation: String in formations:
+		re_total += minf(float(formations[formation]), 3.0)
+	var neighbors: Dictionary = data.get("view", {}).get("mapGraph", {}).get("neighbors", {})
+	var spotter := _has_spotter(state, _opponent(defender), target, neighbors)
+	var shifts := _barrage_shifts(re_total, terrain, int(current.get("hedgehog", 0)), spotter)
+	var rolls := CombatRolls.new(state.get("rng", {}), {})
+	var dice := rolls.two({"kind": "barrage"})
+	if rolls.failed():
+		return rolls.error
+	if dice.size() != 2:
+		return Result.failure("barrage_dice", "炮击须掷两骰")
+	var adjusted := clampi(int(dice[0]) + int(dice[1]), 2, 12)
+	var column := clampi(int(current.get("initialColumn", 0)) + shifts, 0,
+		(table.get("columns", []) as Array).size() - 1)
+	var code := _cell(table, adjusted - 2, column)
+	var half_die := 0
+	if code == "1/2" or code == "[1/2]":
+		half_die = rolls.one({"kind": "barrage-half"})
+		if rolls.failed():
+			return rolls.error
+	var loss := 0
+	if code == "1/2" or code == "[1/2]":
+		loss = 1 if half_die >= 4 else 0
+	elif code in ["1", "2", "3"]:
+		loss = int(code)
+	var disorganize := code != "-"
+	var next: Dictionary = state.duplicate(true)
+	if disorganize:
+		for id: String in defenders:
+			next.opening.units[id]["disorganized"] = true
+	var steps_total := 0
+	for id: String in defenders:
+		steps_total += Losses.remaining(next.opening.units[id])
+	var losses_due := mini(loss, steps_total)
+	var settled_barrage: Dictionary = (current as Dictionary).duplicate(true)
+	settled_barrage["roll"] = {"code": code, "column": column, "dice": dice, "shift": shifts,
+		"halfDie": half_die, "loss": loss, "disorganize": disorganize}
+	settled_barrage["lossesDue"] = losses_due
+	next["rng"] = rolls.rng
+	var history: Array = (next.get("barrageHistory", []) as Array).duplicate(true)
+	history.append({"turn": int(next.get("turn", 1)),
+		"phasing": str(next.get("cursor", {}).get("phasing", "")),
+		"phase": str(next.get("cursor", {}).get("phase", "")),
+		"target": target, "batteries": (current.get("batteries", []) as Array).duplicate(true),
+		"roll": settled_barrage.roll})
+	next["barrageHistory"] = history
+	if losses_due > 0:
+		next["barrage"] = settled_barrage
+	else:
+		next.erase("barrage")
+	return Result.success(next)
+
+
+## OCS 9.11c：炮击损失由被炮击方自由分配到目标格内战斗单位，必须恰好分配。
+static func _barrage_loss(state: Dictionary, actor: String, action: Dictionary) -> Dictionary:
+	var barrage: Variant = state.get("barrage")
+	if not barrage is Dictionary:
+		return Result.failure("barrage_missing", "当前没有待分配的炮击损失")
+	var current: Dictionary = barrage
+	if str(current.get("defender", "")) != actor:
+		return Result.failure("barrage_loss_side", "只有被炮击方分配损失")
+	var allocation: Variant = action.get("allocation")
+	if not allocation is Array or (allocation as Array).is_empty():
+		return Result.failure("barrage_loss", "必须给出损失分配")
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	var target := str(current.get("target", ""))
+	var mapped := {}
+	var total := 0
+	for raw: Variant in allocation:
+		if not raw is Dictionary:
+			return Result.failure("barrage_loss", "损失分配格式不正确")
+		var item: Dictionary = raw
+		var unit_id := str(item.get("unitId", ""))
+		var steps := int(item.get("steps", 0))
+		var unit: Dictionary = units.get(unit_id, {})
+		if unit.is_empty() or str(unit.get("side", "")) != actor or str(unit.get("hex", "")) != target:
+			return Result.failure("barrage_loss", "只能分配目标格内本方单位：%s" % unit_id)
+		if mapped.has(unit_id) or steps < 1 or steps > Losses.remaining(unit):
+			return Result.failure("barrage_loss", "损失分配不合法：%s" % unit_id)
+		mapped[unit_id] = steps
+		total += steps
+	if total != int(current.get("lossesDue", 0)):
+		return Result.failure("barrage_loss", "必须恰好分配 %d 步损失" % int(current.get("lossesDue", 0)))
+	var settled := Losses.apply(state, mapped)
+	if not settled.ok:
+		return settled
+	var next: Dictionary = settled.value
+	next.erase("barrage")
+	return Result.success(next)
+
+
+# ── 地面战斗（OCS 9.5–9.13；复用 08 的 CRT 掷骰） ─────────────────
+
+static func _declare_combat(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
+	var cursor: Dictionary = state.get("cursor", {})
+	var phase := str(cursor.get("phase", ""))
+	if not (phase in ["combat", "exploitation"]) or DnieperMovement.acting_side(cursor) != actor:
+		return Result.failure("combat_phase", "当前阶段不能宣告战斗")
+	if str(state.get("lateTurnSegment", "")) != "ground-combat":
+		return Result.failure("combat_segment", "地面战斗只在 ground-combat 段进行")
+	if state.get("combat") != null or state.get("barrage") != null:
+		return Result.failure("combat_pending", "先结算待决的炮击或战斗")
+	var target := str(action.get("target", ""))
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	var defenders := []
+	for id: String in units:
+		var unit: Dictionary = units[id]
+		if str(unit.get("side", "")) != actor and unit.get("combat") == true and str(unit.get("hex", "")) == target:
+			defenders.append(id)
+	if target == "" or defenders.is_empty():
+		return Result.failure("combat_defender_empty", "目标格没有敌方战斗单位")
+	if (state.get("combatTargets", []) as Array).has(target):
+		return Result.failure("combat_target_used", "该格本阶段已被攻击")
+	var raw_attackers: Variant = action.get("attackers")
+	if not raw_attackers is Array or (raw_attackers as Array).is_empty():
+		return Result.failure("combat_attacker_empty", "战斗至少需要一枚攻方单位")
+	var neighbors: Dictionary = data.get("view", {}).get("mapGraph", {}).get("neighbors", {})
+	var definitions: Dictionary = data.get("view", {}).get("catalog", {}).get("definitions", {})
+	var attackers := []
+	var seen := {}
+	for raw: Variant in raw_attackers:
+		var unit_id := str(raw)
+		if unit_id == "" or seen.has(unit_id):
+			return Result.failure("combat_attacker", "攻方名单重复或为空")
+		seen[unit_id] = true
+		var unit: Dictionary = units.get(unit_id, {})
+		if unit.is_empty() or str(unit.get("side", "")) != actor or unit.get("attackCapable") != true:
+			return Result.failure("combat_attacker", "攻方单位资格不符：%s" % unit_id)
+		if (state.get("combatAttackers", []) as Array).has(unit_id):
+			return Result.failure("combat_attacker", "该单位本阶段已经参战：%s" % unit_id)
+		var hex := str(unit.get("hex", ""))
+		if hex == "" or not (target in (neighbors.get(hex, []) as Array)):
+			return Result.failure("combat_attacker", "攻方单位必须与目标格相邻：%s" % unit_id)
+		attackers.append(unit_id)
+	var terrains: Array = data.get("view", {}).get("mapGraph", {}).get("terrains", {}).get(target, [])
+	var terrain := str(action.get("terrain", ""))
+	if terrain == "" and not terrains.is_empty():
+		terrain = str(terrains[0])
+	if not terrains.has(terrain):
+		return Result.failure("combat_terrain", "该格没有此地形：%s" % terrain)
+	var attacking_terrain: Variant = action.get("attackingTerrain")
+	var weather: Dictionary = state.get("weather", {})
+	var frozen := str(weather.get("ground", "dry")) == "freeze"
+	var attack := 0.0
+	for id: String in attackers:
+		var unit: Dictionary = units[id]
+		var origin := str(unit.get("hex", ""))
+		var side_terrain := terrain
+		if attacking_terrain is Dictionary and (attacking_terrain as Dictionary).has(origin):
+			side_terrain = str(attacking_terrain[origin])
+		attack += CombatTerrain.combat_strength(_facts(unit, definitions, true, side_terrain, frozen, true))
+	var defend := 0.0
+	for id: String in defenders:
+		var unit: Dictionary = units[id]
+		defend += CombatTerrain.combat_strength(_facts(unit, definitions, false, terrain, frozen, true))
+	var attacker_leader := _leader(attackers, units)
+	var defender_leader := _leader(defenders, units)
+	var modifier := CombatTerrain.combat_rating(units[attacker_leader]) \
+		- CombatTerrain.combat_rating(units[defender_leader])
+	var table_res := Crt.load_table("")
+	if not table_res.get("ok", false):
+		return table_res
+	var rolls := CombatRolls.new(state.get("rng", {}), {})
+	var roll: Dictionary = CombatResult.roll_combat(table_res.value,
+		CombatTerrain.combat_terrain_category(terrain), attack, defend, modifier, 0, rolls)
+	if not roll.ok:
+		return roll
+	var next: Dictionary = state.duplicate(true)
+	next["rng"] = rolls.rng
+	next["combat"] = {"target": target, "attacker": actor, "attackers": attackers,
+		"defenders": defenders, "step": "attacker-result", "roll": roll.value,
+		"attackerLeader": attacker_leader, "defenderLeader": defender_leader, "terrain": terrain}
+	var targets: Array = (next.get("combatTargets", []) as Array).duplicate()
+	targets.append(target)
+	next["combatTargets"] = targets
+	var attacked: Array = (next.get("combatAttackers", []) as Array).duplicate()
+	attacked.append_array(attackers)
+	next["combatAttackers"] = attacked
+	return Result.success(next)
+
+
+## 攻方先结算：选项（o）按额外步损处理；守方损失由引擎按剩余步数均摊（撤退窗口尚未迁移）。
+static func _resolve_combat(state: Dictionary, actor: String, action: Dictionary) -> Dictionary:
+	var combat: Variant = state.get("combat")
+	if not combat is Dictionary:
+		return Result.failure("combat_missing", "当前没有进行中的战斗")
+	var current: Dictionary = combat
+	if str(current.get("step", "")) != "attacker-result" or str(current.get("attacker", "")) != actor:
+		return Result.failure("combat_resolve_order", "须由攻方结算本次战斗")
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	var roll: Dictionary = current.get("roll", {})
+	var attacker_available := 0
+	for id: String in current.get("attackers", []):
+		attacker_available += Losses.remaining(units.get(id, {}))
+	var defender_available := 0
+	for id: String in current.get("defenders", []):
+		defender_available += Losses.remaining(units.get(id, {}))
+	# OCS 9.11：结果要求的步损以在场步数为上限，多出的部分不再追加。
+	var required_attacker := mini(int(roll.get("attacker", {}).get("loss", 0)) \
+		+ int(roll.get("attacker", {}).get("option", 0)), attacker_available)
+	var required_defender := mini(int(roll.get("defender", {}).get("loss", 0)) \
+		+ int(roll.get("defender", {}).get("option", 0)), defender_available)
+	var allocation := {}
+	var raw: Variant = action.get("allocation")
+	if raw is Array:
+		for item: Variant in raw:
+			if not item is Dictionary:
+				return Result.failure("combat_loss", "损失分配格式不正确")
+			allocation[str((item as Dictionary).get("unitId", ""))] = int((item as Dictionary).get("steps", 0))
+	if _sum(allocation) != required_attacker:
+		return Result.failure("combat_loss", "攻方须恰好承受 %d 步损失" % required_attacker)
+	for id: String in allocation:
+		if not (current.get("attackers", []) as Array).has(id):
+			return Result.failure("combat_loss", "只能分配攻方参战单位：%s" % id)
+		if int(allocation[id]) < 1 or int(allocation[id]) > Losses.remaining(units.get(id, {})):
+			return Result.failure("combat_loss", "攻方损失步数不合法：%s" % id)
+	var defender_losses := _spread(required_defender, current.get("defenders", []), units)
+	if defender_losses.ok:
+		pass
+	elif required_defender > 0:
+		return defender_losses
+	var combined: Dictionary = allocation.duplicate()
+	if defender_losses.get("ok", false):
+		for id: String in (defender_losses.value as Dictionary):
+			combined[id] = int(combined.get(id, 0)) + int(defender_losses.value[id])
+	var settled := Losses.apply(state, combined)
+	if not settled.ok:
+		return settled
+	var next: Dictionary = settled.value
+	var survivors := []
+	for id: String in current.get("attackers", []):
+		if next.opening.units.has(id) and str(next.opening.units[id].get("hex", "")) != "":
+			survivors.append(id)
+	var empty := true
+	for id: String in current.get("defenders", []):
+		if next.opening.units.has(id) and str(next.opening.units[id].get("hex", "")) == str(current.get("target", "")):
+			empty = false
+			break
+	if bool(roll.get("disorganize", false)):
+		for id: String in current.get("defenders", []):
+			if next.opening.units.has(id) and str(next.opening.units[id].get("hex", "")) == str(current.get("target", "")):
+				next.opening.units[id]["disorganized"] = true
+	if empty and not survivors.is_empty():
+		var pending: Dictionary = (current as Dictionary).duplicate(true)
+		pending["step"] = "advance"
+		next["combat"] = pending
+	else:
+		next.erase("combat")
+	return Result.success(next)
+
+
+## 进击：攻方幸存单位进入目标格，夺取控制键。
+static func _advance_combat(state: Dictionary, actor: String) -> Dictionary:
+	var combat: Variant = state.get("combat")
+	if not combat is Dictionary:
+		return Result.failure("combat_missing", "当前没有进行中的战斗")
+	var current: Dictionary = combat
+	if str(current.get("step", "")) != "advance" or str(current.get("attacker", "")) != actor:
+		return Result.failure("combat_advance_order", "当前不是进击窗口")
+	var next: Dictionary = state.duplicate(true)
+	var target := str(current.get("target", ""))
+	for id: String in current.get("attackers", []):
+		if not next.opening.units.has(id):
+			continue
+		var unit: Dictionary = next.opening.units[id]
+		if str(unit.get("hex", "")) == "":
+			continue
+		unit["hex"] = target
+	var controls: Dictionary = next.opening.get("hexControl", {})
+	if controls.has(target):
+		controls[target] = actor
+		next.opening.hexControl = controls
+	next.erase("combat")
+	return Result.success(next)
+
+
+# ── 事实与工具 ───────────────────────────────────────────────────
+
+static func _facts(unit: Dictionary, definitions: Dictionary, attacking: bool, terrain: String,
+		frozen: bool, supplied: bool) -> Dictionary:
+	var face := _face_stats(unit, definitions)
+	return {"attacking": attacking, "terrain": terrain, "frozen": frozen, "supplied": supplied,
+		"enemyAntiTank": 0, "combatClass": str(unit.get("combatClass", "other")),
+		"strength": int(face.get("attack", unit.get("strength", 0))),
+		"printedRe": int(unit.get("printedRe", 0)), "stepsLost": int(unit.get("stepsLost", 0)),
+		"antiTank": int(unit.get("antiTank", 0)), "outOfSupply": unit.get("outOfSupply", false) == true,
+		"artilleryDivision": false, "attackFactor": 1.0, "defenseFactor": 1.0}
+
+
+static func _face_stats(unit: Dictionary, definitions: Dictionary) -> Dictionary:
+	var definition: Dictionary = definitions.get(str(unit.get("definition", "")), {})
+	var key := "moveStats" if str(unit.get("mode", "combat")) != "combat" else "combatStats"
+	var stats: Variant = definition.get(key)
+	if not stats is Dictionary:
+		stats = definition.get("combatStats")
+	return stats if stats is Dictionary else {}
+
+
+static func _leader(ids: Array, units: Dictionary) -> String:
+	var best := ""
+	var rating := -1
+	for id: String in ids:
+		var unit: Dictionary = units.get(id, {})
+		var value := int(unit.get("actionRating", 0))
+		if value > rating:
+			rating = value
+			best = id
+	return best
+
+
+static func _spread(total: int, ids: Array, units: Dictionary) -> Dictionary:
+	var remaining := {}
+	for id: String in ids:
+		remaining[id] = Losses.remaining(units.get(id, {}))
+	var allocation := {}
+	var left := total
+	while left > 0:
+		var placed := false
+		for id: String in ids:
+			if int(allocation.get(id, 0)) >= int(remaining[id]):
+				continue
+			allocation[id] = int(allocation.get(id, 0)) + 1
+			left -= 1
+			placed = true
+			if left == 0:
+				break
+		if not placed:
+			return Result.failure("combat_loss", "守方剩余步数不足 %d 步" % total)
+	return Result.success(allocation)
+
+
+static func _sum(allocation: Dictionary) -> int:
+	var total := 0
+	for key: String in allocation:
+		total += int(allocation[key])
+	return total
+
+
+static func _has_spotter(state: Dictionary, side: String, target: String, neighbors: Dictionary) -> bool:
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	for id: String in units:
+		var unit: Dictionary = units[id]
+		if str(unit.get("side", "")) != side or unit.get("combat") != true:
+			continue
+		if str(unit.get("hex", "")) in (neighbors.get(target, []) as Array):
+			return true
+	return false
+
+
+static func _phase_barraged(state: Dictionary, target: String) -> bool:
+	var cursor: Dictionary = state.get("cursor", {})
+	for record: Dictionary in state.get("barrageHistory", []):
+		if int(record.get("turn", 0)) == int(state.get("turn", 1)) \
+				and str(record.get("phasing", "")) == str(cursor.get("phasing", "")) \
+				and str(record.get("phase", "")) == str(cursor.get("phase", "")) \
+				and str(record.get("target", "")) == target:
+			return true
+	return false
+
+
+static func _used_re(state: Dictionary, unit_id: String) -> int:
+	var cursor: Dictionary = state.get("cursor", {})
+	var total := 0
+	for record: Dictionary in state.get("barrageHistory", []):
+		if int(record.get("turn", 0)) != int(state.get("turn", 1)) \
+				or str(record.get("phasing", "")) != str(cursor.get("phasing", "")) \
+				or str(record.get("phase", "")) != str(cursor.get("phase", "")):
+			continue
+		for battery: Dictionary in record.get("batteries", []):
+			if str(battery.get("unitId", "")) == unit_id:
+				total += int(battery.get("re", 1))
+	return total
+
+
+static func _distance(neighbors: Dictionary, from: String, to: String, limit: int) -> int:
+	if from == to:
+		return 0
+	var queue := [[from, 0]]
+	var seen := {from: true}
+	while not queue.is_empty():
+		var head: Array = queue.pop_front()
+		var hex := str(head[0])
+		var depth := int(head[1])
+		if depth >= limit:
+			continue
+		for raw: Variant in neighbors.get(hex, []):
+			var next := str(raw)
+			if next == to:
+				return depth + 1
+			if seen.has(next):
+				continue
+			seen[next] = true
+			queue.append([next, depth + 1])
+	return limit + 1
+
+
+static func _barrage_column(table: Dictionary, strength: int) -> int:
+	var columns: Array = table.get("columns", [])
+	for index: int in columns.size():
+		var range := _range(str(columns[index]))
+		if not range.is_empty() and strength >= int(range.min) and strength <= int(range.max):
+			return index
+	return columns.size() - 1
+
+
+static func _range(label: String) -> Dictionary:
+	var plain := RegEx.create_from_string("^(\\d+)$").search(label)
+	if plain:
+		var value := int(plain.get_string(1))
+		return {"min": value, "max": value}
+	var span := RegEx.create_from_string("^(\\d+)-(\\d+)$").search(label)
+	if span:
+		return {"min": int(span.get_string(1)), "max": int(span.get_string(2))}
+	var more := RegEx.create_from_string("^(\\d+)\\+$").search(label)
+	if more:
+		return {"min": int(more.get_string(1)), "max": 999999}
+	var less := RegEx.create_from_string("^(\\d+) or less$").search(label)
+	if less:
+		return {"min": -1, "max": int(less.get_string(1))}
+	return {}
+
+
+static func _barrage_shifts(density: float, terrain: String, hedgehog: int, spotter: bool) -> int:
+	var density_shift := -1 if density <= 1.0 else (0 if density <= 3.0 else mini(ceili(density) - 3, 4))
+	var category := CombatTerrain.combat_terrain_category(terrain)
+	var terrain_shift := 0 if category == "Open" else (-2 if category == "Extr Close" else -1)
+	return density_shift + terrain_shift + (-1 if hedgehog > 0 else 0) + (0 if spotter else -3)
+
+
+static func _cell(table: Dictionary, row: int, column: int) -> String:
+	var matrix: Array = table.get("matrix", [])
+	if row < 0 or row >= matrix.size():
+		return "-"
+	var line: Array = matrix[row]
+	if column < 0 or column >= line.size():
+		return "-"
+	return str(line[column])
+
+
+static func _load_table(file_name: String) -> Dictionary:
+	var base := ProjectSettings.globalize_path("res://").trim_suffix("/")
+	var path := (base + "/../../../dist/" + file_name).simplify_path()
+	return Crt.load_table(path)
+
+
+static func _opponent(side: String) -> String:
+	return "soviet" if side == "axis" else "axis"

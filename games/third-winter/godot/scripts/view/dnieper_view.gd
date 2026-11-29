@@ -58,7 +58,7 @@ static func project(record: Dictionary, selection: Dictionary, data: Dictionary,
 static func _roster(state: Dictionary, data: Dictionary, viewer: String) -> Array:
 	var cursor: Dictionary = state.get("cursor", {})
 	var phase := str(cursor.get("phase", ""))
-	if phase != "movement" and phase != "reaction":
+	if not (phase in ["movement", "reaction", "combat", "exploitation"]):
 		return []
 	if DnieperMovement.acting_side(cursor) != viewer:
 		return []
@@ -249,6 +249,27 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 				"label": "结束反应阶段（进入战斗）",
 				"actions": [{"type": "complete-campaign-reaction"}]})
 		return reaction_rows
+	if phase == "combat" or phase == "exploitation":
+		var side := DnieperMovement.acting_side(cursor)
+		if viewer != "" and side != viewer:
+			return []
+		if state.get("combat") != null or state.get("barrage") != null:
+			return []
+		var late_rows := []
+		var segment := str(state.get("lateTurnSegment", ""))
+		if segment == "movement" and phase == "exploitation":
+			late_rows.append({"key": "action:%d:late-shooting" % revision,
+				"label": "结束进击移动（进入射击）",
+				"actions": [{"type": "complete-campaign-late-segment", "segment": "shooting"}]})
+		elif segment == "shooting":
+			late_rows.append({"key": "action:%d:late-combat" % revision,
+				"label": "结束射击段（进入地面战斗）",
+				"actions": [{"type": "complete-campaign-late-segment", "segment": "ground-combat"}]})
+		if phase == "combat" and segment == "ground-combat":
+			late_rows.append({"key": "action:%d:combat-close" % revision,
+				"label": "结束战斗阶段（进入进击）",
+				"actions": [{"type": "complete-campaign-combat"}]})
+		return late_rows
 	return []
 
 
