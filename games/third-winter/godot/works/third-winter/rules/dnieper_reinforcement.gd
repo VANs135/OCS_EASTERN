@@ -8,6 +8,7 @@ const Result := preload("res://scripts/core/result.gd")
 const Schedule := preload("res://works/third-winter/rules/reinforcement_schedule.gd")
 const Arrivals := preload("res://works/third-winter/rules/campaign_arrivals.gd")
 const SupplyPhase := preload("res://works/third-winter/rules/dnieper_supply_phase.gd")
+const ReplacementPhase := preload("res://works/third-winter/rules/dnieper_replacement_phase.gd")
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
 
 const HQ_CLASS := {
@@ -81,7 +82,8 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	if kind == "complete-campaign-reinforcement-opening":
 		return Result.failure("campaign_reinforcement_opening_closed", "增援开局已经关闭")
 	if kind != "execute-scheduled-reinforcement" and kind != "complete-scheduled-reinforcements" \
-			and kind != "roll-campaign-supply" and kind != "place-campaign-supply":
+			and kind != "roll-campaign-supply" and kind != "place-campaign-supply" \
+			and kind != "roll-campaign-replacements" and kind != "roll-campaign-special-replacement":
 		return Result.failure("campaign_action_unavailable", "这项增援操作尚未迁移")
 	var cursor: Dictionary = state.get("cursor", {})
 	if str(cursor.get("phase", "")) != "reinforcement":
@@ -95,6 +97,8 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	var segment := str(window.get("segment", ""))
 	if segment == "supply":
 		return SupplyPhase.apply(state, actor, action, data)
+	if segment == "variable-replacements":
+		return ReplacementPhase.apply(state, actor, action, data)
 	if segment != "scheduled":
 		return Result.failure("campaign_reinforcement_wrong_segment", "当前不是增援日程段")
 	if kind == "complete-scheduled-reinforcements":
@@ -176,6 +180,7 @@ static func _complete(state: Dictionary, actor: String, data: Dictionary, window
 			"增援日程仍有 %d 条未结算" % outstanding.size())
 	var next: Dictionary = state.duplicate(true)
 	next.reinforcement.window = {"settledOrders": [], "segment": "supply", "supplyAward": null,
+		"replacementAward": null, "specialReplacements": [],
 		"rolls": (window.get("rolls", []) as Array).duplicate()}
 	return Result.success(next)
 

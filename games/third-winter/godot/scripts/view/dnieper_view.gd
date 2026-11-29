@@ -120,6 +120,18 @@ static func _actions(record: Dictionary, data: Dictionary) -> Array:
 				return [{"key": "action:%d:supply-place" % revision, "label": "按配额放置补给（1.7c）",
 					"actions": [{"type": "place-campaign-supply", "placements": placements}]}]
 		return []
+	if phase == "reinforcement" and str(state.get("reinforcement", {}).get("stage", "")) == "ordinary" \
+			and str(state.get("reinforcement", {}).get("window", {}).get("segment", "")) == "variable-replacements":
+		var window: Dictionary = state.get("reinforcement", {}).get("window", {})
+		var award: Variant = window.get("replacementAward")
+		if award == null:
+			return [{"key": "action:%d:replacement-roll" % revision, "label": "掷补员表（1.7a）",
+				"actions": [{"type": "roll-campaign-replacements"}]}]
+		if award is Dictionary and bool((award as Dictionary).get("special", false)) \
+				and (window.get("specialReplacements", []) as Array).is_empty():
+			return [{"key": "action:%d:special-replacement-roll" % revision, "label": "掷特殊补员（1.7b）",
+				"actions": [{"type": "roll-campaign-special-replacement"}]}]
+		return []
 	return []
 
 

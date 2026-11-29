@@ -214,6 +214,29 @@ static func _check_no_event(expect: Callable, data: Dictionary) -> void:
 	expect.call(state.reinforcement.window.segment == "variable-replacements",
 		"补给落完进入补员段")
 	expect.call(int(session.revision()) == 8, "掷表与落点各推进一次修订")
+	view = session.view()
+	expect.call((view.get("actions", []) as Array).size() == 1
+		and str(view.get("actions")[0].get("label", "")).contains("掷补员表"),
+		"补员段先给掷表入口")
+	var replacement: Dictionary = session.dispatch({"kind": "apply",
+		"key": str(view.actions[0].get("key", ""))})
+	expect.call(replacement.ok, replacement.get("errorMessage", "补员表可掷"))
+	state = session.state()
+	expect.call(state.reinforcement.window.replacementAward != null
+		and bool(state.reinforcement.window.replacementAward.special),
+		"seed 2 补员表开出特殊补员")
+	view = session.view()
+	expect.call((view.get("actions", []) as Array).size() == 1
+		and str(view.get("actions")[0].get("label", "")).contains("掷特殊补员"),
+		"特殊补员入口可用")
+	var special: Dictionary = session.dispatch({"kind": "apply",
+		"key": str(view.actions[0].get("key", ""))})
+	expect.call(special.ok, special.get("errorMessage", "特殊补员可掷"))
+	state = session.state()
+	expect.call(state.reinforcement.window.segment == "rebuild-consolidate"
+		and state.reinforcement.window.specialReplacements == ["hq"],
+		"苏军特殊骰 4 给 HQ，进入重建段")
+	expect.call(int(session.revision()) == 10, "补员与特殊补员各推进一次修订")
 
 	var late: Dictionary = session.dispatch({"kind": "command", "seat": "soviet",
 		"action": {"type": "determine-campaign-weather"}})
