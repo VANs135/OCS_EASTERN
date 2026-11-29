@@ -222,5 +222,6 @@ node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain
 - `scorpion_view.map_stacks` 接受外部格心布局；补给堆优先读 `dump.hex`（01 的 id 形如 `supply:axis:D28.32`），初设工事从 `opening.hedgehogs` 数组实体化，08 的 `state.hedgehogs` 键表保持原行为。
 - `local_session.gd` 按 `scenarioId` 分派 01，初设阶段只允许选格；任何回合命令返回 `dnieper_rules_pending`，不推进修订。`menu.gd` 的 01 条目改为 `bridge: "view"`，进入时设置 `OCS_NATIVE_DATA`/`OCS_NATIVE_SAVE` 并打开 `main-native.tscn`；`native_bridge.gd` 按剧本选存档名并解析相对数据路径。
 - `tests/cases/dnieper_session_cases.gd` 从真实包开局，校验地图尺寸、每格格心、全部地面/指挥部算子与地图内飞机上盘、18 处工事、59 处机场强度、地图内补给堆落在自己的格，且所有叠层坐标在图内；再以 `D59.29` 格心点击命中、拒绝回合命令。
+- 地图初始倍率给到 0.32 并把镜头落在盘面算子重心（合版图几何中心是空白的西岸）；同格超过四枚算子时点击该格翻页，侧栏显示当前页。08 的适配倍率高于该下限，行为不变。
 
-当前六参数 Godot 无头回归 **4116/4116**，全仓 `npm run check` 通过，第三冬 TS **689/689**。01 仍是只读初设盘面：战役回合、补给 trace、铁路/换轨、VP、RVGK/STE/KG、伏尔加渡口与工事施工均未原生实现；RVGK/Railhead 依赖印刷图面，暂不另画算子。
+当前六参数 Godot 无头回归 **4117/4117**，全仓 `npm run check` 通过，第三冬 TS **689/689**。01 仍是只读初设盘面：战役回合、补给 trace、铁路/换轨、VP、RVGK/STE/KG、伏尔加渡口与工事施工均未原生实现；RVGK/Railhead 依赖印刷图面，暂不另画算子。
