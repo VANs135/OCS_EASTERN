@@ -9,6 +9,7 @@ extends RefCounted
 
 const JsonFile := preload("res://scripts/data/json_file.gd")
 const AirOperations := preload("res://works/third-winter/rules/air_operations.gd")
+const Airdrop := preload("res://works/third-winter/rules/airdrop.gd")
 const Barrage := preload("res://works/third-winter/rules/barrage.gd")
 const ScorpionMatch := preload("res://works/third-winter/scenarios/08-korsun-pocket/scorpion_match.gd")
 const ScorpionView := preload("res://scripts/view/scorpion_view.gd")
@@ -16,7 +17,8 @@ const ScorpionView := preload("res://scripts/view/scorpion_view.gd")
 const FIXTURE_REL := "../../../dist/godot/08-air.json"
 const AIR_TYPES := ["launch-air-mission", "respond-interception", "choose-air-aborts",
 	"choose-air-combat-unit", "choose-flak-loss", "return-aircraft", "settle-airfield-capacity",
-	"choose-airlift-landing", "choose-airlift-cargo"]
+	"choose-airlift-landing", "choose-airlift-cargo", "choose-airdrop-cargo",
+	"plan-air-drop", "delay-air-drop", "cancel-air-drop"]
 const BARRAGE_TYPES := ["declare-artillery-barrage", "choose-barrage-terrain", "assign-barrage-loss"]
 
 
@@ -55,9 +57,14 @@ static func _check_menus(ctx: Dictionary, fixture: Dictionary, data: Dictionary)
 	var airlift_case: Dictionary = _case_of(cases, "airliftSupply")
 	var airlift_landing_case: Dictionary = _case_of(cases, "airliftLanding")
 	var airlift_ground_case: Dictionary = _case_of(cases, "airliftGround")
+	var airdrop_case: Dictionary = _case_of(cases, "airdropGround")
+	var airdrop_supply_case: Dictionary = _case_of(cases, "airdropSupply")
+	var airdrop_plan_case: Dictionary = _case_of(cases, "airdropPlanLifecycle")
 	if barrage_case.is_empty() or patrol_case.is_empty() or transfer_case.is_empty() \
 			or airfield_case.is_empty() or train_case.is_empty() or airlift_case.is_empty() \
-			or airlift_landing_case.is_empty() or airlift_ground_case.is_empty():
+			or airlift_landing_case.is_empty() or airlift_ground_case.is_empty() \
+			or airdrop_case.is_empty() or airdrop_supply_case.is_empty() \
+			or airdrop_plan_case.is_empty():
 		expect.call(false, "08 空军菜单探针缺少对照用例")
 		return
 	var target := {"kind": "hex", "hex": "s13.05"}
@@ -144,6 +151,80 @@ static func _check_menus(ctx: Dictionary, fixture: Dictionary, data: Dictionary)
 		if ground_submit.ok:
 			_compare_slice(ctx, ground_submit.value.record.state, airlift_ground_case.steps[0].after,
 				"08 空军菜单 地面单位空运提交")
+	var airdrop_menu: Array = ScorpionView.menu_entries(airdrop_case.state, "soviet",
+		{"hex": "s18.09"}, data)
+	var airdrop_action: Variant = _find_airdrop_action(airdrop_menu, "airdropGround")
+	expect.call(airdrop_action != null and not (airdrop_action.get("cargoUnitIds", []) as Array).is_empty(),
+		"08 空军菜单 地面空投行")
+	if airdrop_action != null:
+		var airdrop_submit: Dictionary = _submit_state(_direct_state(airdrop_case.state),
+			airdrop_action, "soviet", data)
+		expect.call(airdrop_submit.ok, "08 空军菜单 地面空投可提交 · %s" % str(airdrop_submit.get(
+			"errorMessage", "")))
+		if airdrop_submit.ok:
+			_compare_slice(ctx, airdrop_submit.value.record.state, airdrop_case.steps[0].after,
+				"08 空军菜单 地面空投提交")
+	var supply_menu: Array = ScorpionView.menu_entries(airdrop_supply_case.state, "soviet",
+		{"hex": "s18.09"}, data)
+	var supply_action: Variant = _find_airdrop_supply_action(supply_menu, 2)
+	expect.call(supply_action != null, "08 空军菜单 补给空投行")
+	if supply_action != null:
+		var supply_submit: Dictionary = _submit_state(_direct_state(airdrop_supply_case.state),
+			supply_action, "soviet", data)
+		expect.call(supply_submit.ok, "08 空军菜单 补给空投可提交 · %s" % str(supply_submit.get(
+			"errorMessage", "")))
+		if supply_submit.ok:
+			_compare_slice(ctx, supply_submit.value.record.state, airdrop_supply_case.steps[0].after,
+				"08 空军菜单 补给空投提交")
+	var plan_menu: Array = ScorpionView.menu_entries(airdrop_plan_case.state, "soviet",
+		{"hex": "s18.09"}, data)
+	var plan_action: Variant = _find_typed_action(plan_menu, "plan-air-drop")
+	expect.call(plan_action != null, "08 空军菜单 空投计划行")
+	if plan_action != null:
+		var plan_submit: Dictionary = _submit_state(_direct_state(airdrop_plan_case.state),
+			plan_action, "soviet", data)
+		expect.call(plan_submit.ok, "08 空军菜单 空投计划可提交 · %s" % str(plan_submit.get(
+			"errorMessage", "")))
+		if plan_submit.ok:
+			_compare_slice(ctx, plan_submit.value.record.state, airdrop_plan_case.steps[0].after,
+				"08 空军菜单 空投计划提交")
+	var probe: Dictionary = airdrop_case.state.duplicate(true)
+	var probe_mission: Dictionary = airdrop_case.steps[0].after.airMission.duplicate(true)
+	probe["airMission"] = probe_mission
+	var probe_airlift: Dictionary = probe_mission.airlift.duplicate(true)
+	var active_carriers: Array = probe_airlift.get("carriers", [])
+	var probe_pieces: Array = []
+	for piece: Dictionary in (probe.get("pieces", []) as Array):
+		var copy: Dictionary = piece.duplicate(true)
+		if active_carriers.has(str(copy.get("id", ""))):
+			copy["location"] = {"kind": "hex", "hex": "s18.09"}
+			copy["active"] = true
+		probe_pieces.append(copy)
+	probe["pieces"] = probe_pieces
+	for index in 2:
+		var inactive_id := "test:airdrop:inactive:%d" % (index + 1)
+		probe.pieces.append({"id": inactive_id, "side": "soviet", "kind": "aircraft",
+			"definition": "aircraft:id:2547", "location": {"kind": "hex", "hex": "s18.09"},
+			"reduced": false, "active": false})
+		probe_airlift.carriers.append(inactive_id)
+	probe_mission["airlift"] = probe_airlift
+	var settled: Dictionary = Airdrop.settle(probe, "soviet", {"kind": "hex", "hex": "s18.09"},
+		probe_mission.drop, probe_airlift, data)
+	expect.call(settled.ok and str(settled.value.get("kind", "")) == "choose-cargo",
+		"08 空投 处置窗口 · %s" % str(settled.get("errorMessage", "")))
+	if settled.ok and str(settled.value.get("kind", "")) == "choose-cargo":
+		var pending: Dictionary = probe.duplicate(true)
+		pending["airMission"] = {"kind": "air-drop", "side": "soviet", "step": {
+			"kind": "airdrop-cargo", "actor": "soviet", "unitId": str(settled.value.get("unitId", "")),
+			"options": settled.value.get("options", [])}}
+		var pending_menu: Array = ScorpionView.menu_entries(pending, "soviet",
+			{"hex": "s18.09"}, data)
+		var has_rows := false
+		for entry: Dictionary in pending_menu:
+			if str(entry.get("label", "")).begins_with("空投处置"):
+				has_rows = true
+				break
+		expect.call(has_rows, "08 空军菜单 空投处置窗口")
 	var after_return: Dictionary = _replay(transfer_case, data, 1)
 	var capacity_menu: Array = ScorpionView.menu_entries(after_return, "soviet", {}, data)
 	var capacity: Variant = _find_action(capacity_menu, "settle-airfield-capacity", null)
@@ -271,6 +352,35 @@ static func _find_cargo_action(menu: Array) -> Variant:
 	return null
 
 
+static func _find_airdrop_action(menu: Array, _case_id: String) -> Variant:
+	for entry: Dictionary in menu:
+		for action: Dictionary in entry.get("actions", []):
+			if str(action.get("type", "")) == "launch-air-mission" \
+					and str(action.get("mission", "")) == "air-drop" \
+					and not (action.get("cargoUnitIds", []) as Array).is_empty():
+				return action
+	return null
+
+
+static func _find_airdrop_supply_action(menu: Array, tokens: int) -> Variant:
+	for entry: Dictionary in menu:
+		for action: Dictionary in entry.get("actions", []):
+			if str(action.get("type", "")) == "launch-air-mission" \
+					and str(action.get("mission", "")) == "air-drop" \
+					and int(action.get("supplyTokens", 0)) == tokens \
+					and (action.get("cargoUnitIds", []) as Array).is_empty():
+				return action
+	return null
+
+
+static func _find_typed_action(menu: Array, action_type: String) -> Variant:
+	for entry: Dictionary in menu:
+		for action: Dictionary in entry.get("actions", []):
+			if str(action.get("type", "")) == action_type:
+				return action
+	return null
+
+
 static func _find_action(menu: Array, action_type: String, kind: Variant, null_unit: bool = false) -> Variant:
 	for entry: Dictionary in menu:
 		var actions: Array = entry.get("actions", [])
@@ -358,7 +468,8 @@ static func _build_data(fixture: Dictionary) -> Dictionary:
 	var view: Dictionary = slice.get("view", {})
 	return {
 		"view": {"mapGraph": view.get("mapGraph", {}), "catalog": view.get("catalog", {}),
-			"supplySources": view.get("supplySources", {}), "arrivals": view.get("arrivals", []),
+			"supplySources": view.get("supplySources", {}), "dates": view.get("dates", []),
+			"arrivals": view.get("arrivals", []),
 			"firstTurn": view.get("firstTurn", {"ground": "freeze", "flight": "normal", "vp": 0})},
 		"deployment": slice.get("deployment", {}),
 		"barrageTable": fixture.get("barrageTable", {}),
@@ -434,6 +545,8 @@ static func _snapshot(state: Dictionary) -> Dictionary:
 		"airMission": state.get("airMission"),
 		"airHistory": state.get("airHistory", []),
 		"ground": ground,
+		"dropPlan": state.get("dropPlan"),
+		"dropTrace": state.get("dropTrace"),
 		"airfieldCapacityChoice": state.get("airfieldCapacityChoice"),
 		"barrage": state.get("barrage"),
 		"barrageHistory": state.get("barrageHistory", []),

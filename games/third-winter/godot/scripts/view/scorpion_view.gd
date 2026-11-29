@@ -28,6 +28,7 @@ const Breakdown := preload("res://works/third-winter/rules/breakdown.gd")
 const Extender := preload("res://works/third-winter/rules/extender.gd")
 const AirBases := preload("res://works/third-winter/rules/air_bases.gd")
 const AirOperations := preload("res://works/third-winter/rules/air_operations.gd")
+const DropPlan := preload("res://works/third-winter/rules/drop_plan.gd")
 const GroundModeActions := preload("res://works/third-winter/rules/ground_mode_actions.gd")
 const GroundActivity := preload("res://works/third-winter/rules/ground_activity.gd")
 
@@ -1205,7 +1206,7 @@ static func menu_entries(state: Dictionary, side: String, selection: Dictionary,
 		if not menu.is_empty():
 			return menu
 	_append_unit_menu(state, side, selection, data, menu)
-	_append_air_refit_menu(state, side, data, menu)
+	_append_air_refit_menu(state, side, selection, data, menu)
 	_append_move_menu(state, side, selection, data, menu)
 	_append_breakdown_menu(state, side, selection, data, menu)
 	_append_extender_menu(state, side, selection, data, menu)
@@ -1337,13 +1338,44 @@ static func _append_breakdown_absorb_menu(state: Dictionary, side: String, data:
 
 ## OCS v4.3 §2.2 / §14.2 — 飞机整备阶段逐架列出本方机场的 Inactive 飞机；首架带 1T 机场费，
 ## 同一机场再整备则免费。机场被敌方 ZOC 封锁或名额已满时不出行。
-static func _append_air_refit_menu(state: Dictionary, side: String, data: Dictionary, menu: Array) -> void:
+static func _append_air_refit_menu(state: Dictionary, side: String, selection: Dictionary,
+		data: Dictionary, menu: Array) -> void:
 	if str(state.get("cursor", {}).get("phase", "")) != "aircraft-refit":
 		return
 	for option: Dictionary in AirRefit.base_options(state, side, data):
 		menu.append({"label": "整备 %s · %s%s" % [str(option.hex), _tail(str(option.id)),
 			"" if option.paid else " · 1T"], "group": "飞机整备",
 			"actions": [{"type": "refit-aircraft", "id": str(option.id), "hex": str(option.hex)}]})
+	if side != "soviet":
+		return
+	var plan_value: Variant = state.get("dropPlan")
+	var plan: Dictionary = plan_value if plan_value is Dictionary else {}
+	if not plan.is_empty():
+		var dates: Array = data.get("view", {}).get("dates", [])
+		menu.append({"label": "取消空投计划 %s → %s" % [_unit_name(state, str(plan.get("unitId", "")), data),
+			str(plan.get("target", ""))], "group": "空投计划",
+			"actions": [{"type": "cancel-air-drop"}]})
+		if int(plan.get("turn", 0)) < dates.size():
+			menu.append({"label": "延后空投至 T%d" % (int(plan.get("turn", 0)) + 1), "group": "空投计划",
+				"actions": [{"type": "delay-air-drop"}]})
+		return
+	var target_hex := str(selection.get("hex", ""))
+	var terrains: Dictionary = data.get("view", {}).get("mapGraph", {}).get("terrains", {})
+	var axis_sources: Array = data.get("view", {}).get("supplySources", {}).get("axis", [])
+	var dates: Array = data.get("view", {}).get("dates", [])
+	var earliest := int(state.get("cursor", {}).get("turn", 0)) + 2
+	if target_hex.is_empty() or not terrains.has(target_hex) or axis_sources.has(target_hex) \
+			or earliest > dates.size():
+		return
+	for unit_id: String in (state.get("units", {}) as Dictionary):
+		var unit: Dictionary = state.get("units", {}).get(unit_id, {})
+		if str(unit.get("side", "")) != side or not DropPlan.eligible_unit(unit, data):
+			continue
+		menu.append({"label": "计划空投 %s → %s · T%d" % [_unit_name(state, unit_id, data),
+			target_hex, earliest], "group": "空投计划",
+			"actions": [{"type": "plan-air-drop", "unitId": unit_id, "target": target_hex,
+				"turn": earliest}]})
+		return
 
 
 ## OCS 6.1 — the move rows of desktop `moveChoices`: the clicked hex (or an explicit path) is offered
@@ -2435,6 +2467,15 @@ static func _append_air_pending_menu(state: Dictionary, side: String, data: Dict
 			"group": "空运", "actions": [{"type": "choose-airlift-cargo",
 				"cargo": {"unitIds": kept, "tokens": kept_tokens}}]})
 		return
+	if kind == "airdrop-cargo":
+		var unit_name := _unit_name(state, str(step.get("unitId", "")), data)
+		for option: Dictionary in step.get("options", []):
+			var choice := str(option.get("choice", ""))
+			var label: String = {"drop": "投放", "abort": "带回", "lose": "损失"}.get(choice, choice)
+			menu.append({"label": "空投处置 %s · %s（投 %dT / 留 %dT）" % [unit_name, label,
+				int(option.get("attempts", 0)), int(option.get("saved", 0))], "group": "空投",
+				"actions": [{"type": "choose-airdrop-cargo", "disposition": choice}]})
+		return
 	if kind == "airlift-landing":
 		var candidates: Array = step.get("candidates", [])
 		if candidates.size() <= 4:
@@ -2605,6 +2646,48 @@ static func _append_air_launch_menu(state: Dictionary, side: String, selection: 
 						"actions": [{"type": "launch-air-mission", "mission": "transport",
 							"unitIds": ground_planes.slice(0, 4), "target": target,
 							"supplyTokens": 0, "supplySource": base, "cargoUnitIds": [unit_id]}]})
+		# 空投：地面单位只列本回合计划格；补给空投按出发机场现有 T 逐点列出。
+		if str(target.get("kind", "")) == "hex":
+			var drop_planes: Array = []
+			var drop_capacity := 0
+			for piece: Dictionary in planes:
+				var profile := AirBases.profile_of(data, piece)
+				if int(profile.get("transport", 0)) <= 0 \
+						or not AirBases.in_range(base, target, int(profile.get("range", 0))):
+					continue
+				drop_planes.append(str(piece.get("id", "")))
+				drop_capacity += int(profile.get("transport", 0))
+			var plan_value: Variant = state.get("dropPlan")
+			var plan: Dictionary = plan_value if plan_value is Dictionary else {}
+			if side == "soviet" and phase == "movement" and not plan.is_empty() \
+					and str(plan.get("target", "")) == target_hex \
+					and int(plan.get("turn", -1)) == int(cursor.get("turn", -2)):
+				var drop_unit: Dictionary = (state.get("units", {}) as Dictionary).get(
+					str(plan.get("unitId", "")), {})
+				var drop_id := str(plan.get("unitId", ""))
+				if not drop_unit.is_empty() and str(drop_unit.get("hex", "")) == origin_hex \
+						and DropPlan.eligible_unit(drop_unit, data):
+					var needed := _ground_cargo_tokens(state, side, drop_id, drop_unit, data)
+					if needed > 0 and needed <= drop_capacity and rows < 12:
+						rows += 1
+						menu.append({"label": "空投单位 %s → %s · %d 架" % [
+							_unit_name(state, drop_id, data), target_hex, mini(4, drop_planes.size())],
+							"group": "空军任务", "actions": [{"type": "launch-air-mission", "mission": "air-drop",
+								"unitIds": drop_planes.slice(0, 4), "target": target, "supplyTokens": 0,
+								"supplySource": base, "cargoUnitIds": [drop_id]}]})
+			var dump_id := "%s:hex:%s" % [side, origin_hex] if str(base.get("kind", "")) == "hex" else "%s:air-box" % side
+			var dump: Variant = state.get("dumps", {}).get(dump_id)
+			var available := int(dump.get("tokens", 0)) if dump is Dictionary else 0
+			if available > 0 and not drop_planes.is_empty():
+				for tokens in range(1, mini(4, available) + 1):
+					if rows >= 12:
+						return
+					rows += 1
+					menu.append({"label": "空投补给 %dT → %s · %d 架" % [tokens, target_hex,
+						mini(4, drop_planes.size())], "group": "空军任务",
+						"actions": [{"type": "launch-air-mission", "mission": "air-drop",
+							"unitIds": drop_planes.slice(0, 4), "target": target,
+							"supplyTokens": tokens, "supplySource": base}]})
 		if not landing.is_empty():
 			for piece: Dictionary in planes:
 				var profile := AirBases.profile_of(data, piece)

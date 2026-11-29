@@ -103,6 +103,7 @@ const definitions = Object.fromEntries([...definitionIds].map((id) => {
   const artillery = scorpionArtillery(definition, 'combat')
   const artilleryMove = scorpionArtillery(definition, 'move')
   return [id, { name: source.name, side: source.side, kind: definition.kind, re: source.re,
+    sourceId: definition.sourceId,
     abilities: source.abilities ?? [],
     transport: typeof source.faces.combat?.stats?.transport === 'number' ? source.faces.combat.stats.transport : null,
     // Legacy printed combat-face profile; transport stock buckets by these printed values.

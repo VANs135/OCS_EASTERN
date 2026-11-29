@@ -1,10 +1,9 @@
 extends RefCounted
 
 ## 08 空军任务状态机（src/match/scorpion-air-operations.ts，OCS v4.3 §14.2f 七步）。
-## 本切片覆盖：宣告机型（fighter-sweep / barrage / trainbusting / hip-shoot / base-transfer / transport）、
+## 本切片覆盖：宣告机型（fighter-sweep / barrage / trainbusting / hip-shoot / base-transfer / transport / air-drop）、
 ## 飞向目标、拦截应答、空战（弃机 / 选攻方 / 选守方 / 空战掷骰）、Flak、对地轰炸、空运补给与地面单位卸载、
-## 转场与返航、机场超容选择。**不含**空投（scorpion-air-drop.ts）；机场炮击与破路由 AirBarrage 设施表路径结算；
-## **不含**反坦克损失筛选。
+## 空投、转场与返航、机场超容选择。**不含**反坦克损失筛选。
 ## 回合顺序：空战 → 拦截 → Flak → 任务结算 → 返航；每一步都把 `step` 写回 `airMission`，
 ## 由会话层按 `step.actor` 决定由谁应答。
 
@@ -16,6 +15,8 @@ const AirBases := preload("res://works/third-winter/rules/air_bases.gd")
 const AirTransport := preload("res://works/third-winter/rules/air_transport.gd")
 const AirBarrage := preload("res://works/third-winter/rules/air_barrage.gd")
 const Barrage := preload("res://works/third-winter/rules/barrage.gd")
+const Airdrop := preload("res://works/third-winter/rules/airdrop.gd")
+const DropPlan := preload("res://works/third-winter/rules/drop_plan.gd")
 
 ## 14.2a：单次任务最多四架。
 const MAX_AIRCRAFT := 4
@@ -24,20 +25,23 @@ const AIR_PHASES := ["movement", "reaction", "exploitation"]
 ## 14.2e：任务归属段。`barrage` 与 `trainbusting` 属炮击段，其余属移动段。
 const MISSION_SEGMENTS := {"barrage": "barrage", "trainbusting": "barrage", "hip-shoot": "movement",
 	"fighter-sweep": "movement", "base-transfer": "movement", "transport": "movement", "air-drop": "movement"}
-const LAUNCHABLE := ["barrage", "trainbusting", "hip-shoot", "fighter-sweep", "base-transfer", "transport"]
-const CARGO_MISSIONS := ["air-drop"]
+const LAUNCHABLE := ["barrage", "trainbusting", "hip-shoot", "fighter-sweep", "base-transfer", "transport", "air-drop"]
+const CARGO_MISSIONS := ["transport", "air-drop"]
 
 
 # ---------- 公开入口 ----------
 
 static func apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
 	var action_type := str(action.get("type", ""))
+	if action_type in ["plan-air-drop", "delay-air-drop", "cancel-air-drop"]:
+		return DropPlan.apply(state.duplicate(true), actor, action, data)
 	if state.get("kind") != "playing":
 		return Result.failure("match_not_started", "请先开始 08 对局")
 	if action_type == "launch-air-mission":
 		return _launch(state.duplicate(true), actor, action, data)
 	if action_type in ["respond-interception", "choose-air-aborts", "choose-air-combat-unit",
-			"choose-flak-loss", "return-aircraft", "choose-airlift-landing", "choose-airlift-cargo"]:
+			"choose-flak-loss", "return-aircraft", "choose-airlift-landing", "choose-airlift-cargo",
+			"choose-airdrop-cargo"]:
 		return _respond(state.duplicate(true), actor, action, data)
 	if action_type == "settle-airfield-capacity":
 		return _settle_capacity(state.duplicate(true), actor, action, data)
@@ -92,10 +96,8 @@ static func _launch(state: Dictionary, actor: String, action: Dictionary, data: 
 	var phase := str(cursor.get("phase", ""))
 	var kind := str(action.get("mission", ""))
 	var unit_ids: Array = action.get("unitIds", [])
-	if not (action.get("cargoUnitIds", []) as Array).is_empty() and kind != "transport":
-		return Result.failure("air_cargo_units", "地面单位空运只能用于空运任务")
-	if CARGO_MISSIONS.has(kind):
-		return Result.failure("air_cargo_unsupported", "空投尚未接入本切片")
+	if not (action.get("cargoUnitIds", []) as Array).is_empty() and kind not in CARGO_MISSIONS:
+		return Result.failure("air_cargo_units", "地面单位只能用于空运或空投任务")
 	if not LAUNCHABLE.has(kind):
 		return Result.failure("air_mission_kind", "选择合法的任务类型")
 	var barrage_segment: bool = str(MISSION_SEGMENTS.get(kind, "")) == "barrage"
@@ -112,7 +114,8 @@ static func _launch(state: Dictionary, actor: String, action: Dictionary, data: 
 	if flight_weather == "limited" and (phase != "movement" or kind == "hip-shoot"):
 		return Result.failure("air_weather", "有限飞行只能在本方移动阶段执行普通任务")
 	var is_strike: bool = barrage_segment or kind == "hip-shoot"
-	var is_cargo: bool = kind == "transport"
+	var is_cargo: bool = kind == "transport" or kind == "air-drop"
+	var is_airdrop: bool = kind == "air-drop"
 	var ids := {}
 	for id: Variant in unit_ids:
 		ids[str(id)] = true
@@ -146,6 +149,9 @@ static func _launch(state: Dictionary, actor: String, action: Dictionary, data: 
 				break
 		if not landing_ok:
 			return Result.failure("air_transfer_target", "转场目的地须为本方机场")
+	elif kind == "air-drop":
+		if str(target.get("kind", "")) != "hex":
+			return Result.failure("airdrop_target", "空投目标须为地图格")
 	elif is_cargo:
 		var destination_ok := false
 		for base: Dictionary in AirBases.friendly_bases(state, actor):
@@ -154,6 +160,16 @@ static func _launch(state: Dictionary, actor: String, action: Dictionary, data: 
 				break
 		if not destination_ok or str(target.get("kind", "")) != "hex":
 			return Result.failure("air_cargo_target", "空运目的地须为本方地图机场")
+	var drop: Variant = null
+	if is_airdrop:
+		var prepared := Airdrop.prepare(state, actor, target, action.get("cargoUnitIds", []), data)
+		if not prepared.ok:
+			return prepared
+		drop = prepared.value
+		if (action.get("flightModes", []) as Array).any(func(entry: Variant) -> bool:
+				return entry is Dictionary and str(entry.get("mode", "")) == "extended") \
+				and not _friendly_base_at(state, actor, target):
+			return Result.failure("airdrop_extended", "双倍航程的空投机必须落在本方目标机场")
 	var modes := AirTransport.modes_from_action(action)
 	if not (action.get("flightModes", []) as Array).is_empty() and modes.is_empty():
 		return Result.failure("air_cargo_mode", "空运运力模式无效")
@@ -222,6 +238,8 @@ static func _launch(state: Dictionary, actor: String, action: Dictionary, data: 
 		mission["strike"] = strike
 	if airlift != null:
 		mission["airlift"] = airlift
+	if drop != null:
+		mission["drop"] = drop
 	# OCS 6.1g：起飞空军任务会结束被打断的地面移动。
 	var launched: Dictionary = state.duplicate(true)
 	launched["overrunMarch"] = null
@@ -231,7 +249,7 @@ static func _launch(state: Dictionary, actor: String, action: Dictionary, data: 
 		launched["units"] = cargo_units
 	for flight: Dictionary in flights:
 		launched = _move_piece(launched, str(flight.get("id", "")), target)
-	var opposing: Array = AirBases.active_at(launched, enemy, target) if is_strike else []
+	var opposing: Array = AirBases.active_at(launched, enemy, target) if is_strike or drop != null else []
 	var any_fighter := false
 	for profile: Dictionary in profiles:
 		if profile.get("fighter") == true:
@@ -293,6 +311,8 @@ static func _respond(state: Dictionary, actor: String, action: Dictionary, data:
 		return _unload_airlift(state, mission, data, {"stay": action.get("unitIds", [])})
 	if action_type == "choose-airlift-cargo" and step_kind == "airlift-cargo":
 		return _unload_airlift(state, mission, data, {"cargo": action.get("cargo", {})})
+	if action_type == "choose-airdrop-cargo" and step_kind == "airdrop-cargo":
+		return _unload_airdrop(state, mission, data, str(action.get("disposition", "")))
 	if action_type == "respond-interception" and step_kind == "interception":
 		var offered: Array = step.get("candidates", [])
 		if action.get("unitId") == null:
@@ -461,7 +481,7 @@ static func _next_air_round(state: Dictionary, mission: Dictionary, initiator: S
 
 
 static func _after_air_combat(state: Dictionary, mission: Dictionary, data: Dictionary) -> Dictionary:
-	var striking: bool = mission.get("strike") != null
+	var striking: bool = mission.get("strike") != null or mission.get("drop") != null
 	if striking and mission.get("interceptor") == null:
 		return _offer_interception(state, mission, data)
 	return _resolve_air_mission(state, mission, data)
@@ -567,6 +587,8 @@ static func _apply_flak_loss(state: Dictionary, mission: Dictionary, id: String,
 
 
 static func _settle_air_action(state: Dictionary, mission: Dictionary, data: Dictionary) -> Dictionary:
+	if mission.get("drop") != null:
+		return _unload_airdrop(state, mission, data, "")
 	var airlift: Variant = mission.get("airlift")
 	if airlift is Dictionary:
 		return _unload_airlift(state, mission, data, {})
@@ -594,6 +616,31 @@ static func _settle_air_action(state: Dictionary, mission: Dictionary, data: Dic
 		next["airMission"] = waiting
 		return Result.success(next)
 	return _return_survivors(next, mission)
+
+
+static func _unload_airdrop(state: Dictionary, mission: Dictionary, data: Dictionary,
+		disposition: String) -> Dictionary:
+	var target: Dictionary = mission.get("target", {})
+	if mission.get("airlift") == null or mission.get("drop") == null:
+		return Result.failure("airdrop_mission", "空投任务缺少货载或空投前置")
+	var settled := Airdrop.settle(state, str(mission.get("side", "")), target,
+		mission.get("drop", {}), mission.get("airlift", {}), data, disposition)
+	if not settled.ok:
+		return settled
+	var value: Dictionary = settled.value
+	if str(value.get("kind", "")) == "choose-cargo":
+		var waiting: Dictionary = mission.duplicate(true)
+		waiting["step"] = {"kind": "airdrop-cargo", "actor": str(mission.get("side", "")),
+			"unitId": str(value.get("unitId", "")), "options": value.get("options", [])}
+		var pending: Dictionary = state.duplicate(true)
+		pending["airMission"] = waiting
+		return Result.success(pending)
+	var next: Dictionary = value.get("state", state)
+	var carried: Dictionary = mission.duplicate(true)
+	carried["drop"] = value.get("drop", mission.get("drop", {}))
+	if next.get("victory") != null:
+		return _close_air_mission(next, carried)
+	return _return_survivors(next, carried)
 
 
 static func _unload_airlift(state: Dictionary, mission: Dictionary, data: Dictionary, decision: Dictionary) -> Dictionary:
@@ -680,6 +727,8 @@ static func _close_air_mission(state: Dictionary, mission: Dictionary) -> Dictio
 		report["strike"] = mission.get("strike")
 	if mission.get("airlift") != null:
 		report["airlift"] = mission.get("airlift")
+	if mission.get("drop") != null:
+		report["drop"] = mission.get("drop")
 	next["airMission"] = null
 	var history: Array = (state.get("airHistory", []) as Array).duplicate(true)
 	history.append(report)
@@ -814,6 +863,13 @@ static func _regular_targets(state: Dictionary) -> Dictionary:
 static func _enemy_base(state: Dictionary, side: String, hex: String) -> bool:
 	for base: Dictionary in (state.get("airBases", []) as Array):
 		if str(base.get("side", "")) == side and str(base.get("hex", "")) == hex:
+			return true
+	return false
+
+
+static func _friendly_base_at(state: Dictionary, side: String, target: Dictionary) -> bool:
+	for base: Dictionary in AirBases.friendly_bases(state, side):
+		if AirBases.at_base(base, target):
 			return true
 	return false
 

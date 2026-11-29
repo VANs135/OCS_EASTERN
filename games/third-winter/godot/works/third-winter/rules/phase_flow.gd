@@ -3,6 +3,7 @@ extends RefCounted
 const Result := preload("res://scripts/core/result.gd")
 const Round := preload("res://works/third-winter/rules/round.gd")
 const Stacking := preload("res://works/third-winter/rules/stacking.gd")
+const PhaseOccupancy := preload("res://works/third-winter/rules/phase_occupancy.gd")
 
 const PHASES := ["aircraft-refit", "reinforcement", "movement", "supply", "reaction", "combat",
 	"exploitation", "cleanup"]
@@ -69,6 +70,7 @@ static func _complete_cleanup(state: Dictionary, actor: String, data: Dictionary
 	state.combatAttackers = []
 	state.overrunMarch = null
 	state.groundCaptureMove = null
+	state.phaseOccupancy = PhaseOccupancy.current(state)
 	return Result.success(state)
 
 
@@ -91,6 +93,7 @@ static func _complete_phase(state: Dictionary, actor: String) -> Dictionary:
 	state.combatAttackers = []
 	state.overrunMarch = null
 	state.groundCaptureMove = null
+	state.phaseOccupancy = PhaseOccupancy.current(state)
 	return Result.success(state)
 
 

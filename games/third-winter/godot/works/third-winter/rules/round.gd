@@ -7,6 +7,7 @@ extends RefCounted
 const Result := preload("res://scripts/core/result.gd")
 const Rng := preload("res://scripts/core/rng.gd")
 const PhaseFlow := preload("res://works/third-winter/rules/phase_flow.gd")
+const PhaseOccupancy := preload("res://works/third-winter/rules/phase_occupancy.gd")
 
 const FREEZE_CEILINGS := [6, 6, 5, 4, 3, 2, 1, 0]
 const DNE_PR_HEX := "s22.08"
@@ -53,6 +54,7 @@ static func complete_cleanup(state: Dictionary, actor: String, data: Dictionary)
 	state.groundCaptureMove = null
 	if str(state.turn.step.get("kind")) == "ended":
 		state.victory = state.turn.step.get("result")
+	state.phaseOccupancy = PhaseOccupancy.current(state)
 	return Result.success(state)
 
 

@@ -7,13 +7,16 @@ import { finishScorpionAirBarrage, launchScorpionAirMission, respondScorpionAirM
   scorpionAirReturnOptions } from '../src/match/scorpion-air-operations.ts'
 import { applyScorpionBarrage } from '../src/match/scorpion-barrage.ts'
 import { settleScorpionAirfieldCapacity } from '../src/match/scorpion-airfield-barrage.ts'
+import { applyScorpionDropPlan } from '../src/match/scorpion-drop-plan.ts'
+import { deployScorpionGroundCounter } from '../src/import/scorpion-deployment.ts'
+import { scorpionModeFace } from '../src/import/scorpion-mode-face.ts'
 import { scorpionHexDistance } from '../src/import/hex-id.ts'
 import { createRngState } from '@ocs-eastern/series/rng'
 
 // 对照夹具：第三冬 08 空军任务（src/match/scorpion-air-operations.ts）。
-// 覆盖：战斗机扫荡的完整空战轮转、对地空中炮击、机场炮击、破路、空运补给与地面单位空运、盒外转场与机场超容选择，
-// 以及阶段/天气/机群/航程/分区/贴地射击/目标类型的拒绝路径。
-// 不含：空投、反坦克损失筛选（本切片未接入，夹具亦不取）。
+// 覆盖：战斗机扫荡的完整空战轮转、对地空中炮击、机场炮击、破路、空运补给与地面单位空运、
+// 地面/补给空投、盒外转场与机场超容选择，以及阶段/天气/机群/航程/分区/贴地射击/目标类型的拒绝路径。
+// 不含：反坦克损失筛选（本切片未接入，夹具亦不取）。
 const dist = fileURLToPath(new URL('../../../dist/', import.meta.url))
 const [root, output = join(dist, 'godot', '08-air.json'), tables = dist] = process.argv.slice(2)
 if (!root) throw new Error('请提供第三冬资料库目录，可另传输出路径和图表目录')
@@ -32,6 +35,9 @@ const FIGHTER_ID = 'air-setup:aircraft:id:2553:1'   // Sov La.5 5th Air Army
 const BOMBER_ID = 'air-setup:aircraft:id:2557:1'    // Sov IL.2 5th Air Army
 const TRANSPORT_ID = 'air-setup:aircraft:id:2547:1' // Sov Li.2 transport
 const GROUND_ID = 'setup:land:id:2102:1'           // Sov 步行单位，移动面实际运输当量 2T
+const DROP_ID = 'test:airdrop:4301:1'              // Sov 1 Gd Abn Bde，空投探针（RE1、移动面 2T）
+const DROP_DEFINITION = 'land:id:4301'
+const DROP_TARGET = 's18.09'                       // 开阔、无守军、非敌方初始补给源
 const TRANSFER_ID = 'air-setup:aircraft:id:2543:1'  // Sov Yak.9
 const AXIS_FIGHTER = 'air-setup:aircraft:id:4165:1' // Ge Bf.109G
 
@@ -87,6 +93,7 @@ function snapshot(state) {
   }
   return { pieces, dumps: state.dumps ?? {}, airMission: state.airMission ?? null, airHistory: state.airHistory ?? [],
     ground: (state.groundActivity?.airlifted ?? []).map((id) => ({ id, hex: state.units?.[id]?.hex ?? null })),
+    dropPlan: state.dropPlan ?? null, dropTrace: state.dropTrace ?? null,
     airfieldCapacityChoice: state.airfieldCapacityChoice ?? null, barrage: state.barrage ?? null,
     barrageHistory: state.barrageHistory ?? [], trainbusting: state.trainbusting ?? [],
     airBases: state.airBases.map(({ hex, side, level }) => ({ hex, side, level })), rng: state.rng }
@@ -133,6 +140,10 @@ function nextResponse(state) {
   }
   if (step.kind === 'airlift-landing') {
     return { actor, action: { type: 'choose-airlift-landing', unitIds: [step.candidates[0]] } }
+  }
+  if (step.kind === 'airdrop-cargo') {
+    const drop = step.options.find(({ choice }) => choice === 'drop') ?? step.options[0]
+    return { actor, action: { type: 'choose-airdrop-cargo', disposition: drop.choice } }
   }
   if (step.kind === 'return') {
     const id = mission.returning[0]
@@ -201,6 +212,9 @@ function rejectCode(message) {
   if (/Different Soviet Air Armies/.test(message)) return 'ttw:3.2d'
   if (/Hip Shoot requires/.test(message)) return 'air_barrage_hip'
   if (/An air barrage needs at least one barrage point/.test(message)) return 'air_barrage_strength'
+  if (/Choose a scenario turn at least two turns ahead/.test(message)) return 'airdrop_plan_turn'
+  if (/Choose a legal on-map drop hex/.test(message)) return 'airdrop_target'
+  if (/Ground air drop requires the eligible unmoved brigade/.test(message)) return 'airdrop_unit'
   if (/requires an adjacent friendly combat spotter/.test(message)) return 'air_barrage_spotter'
   if (/Choose a valid on-map air barrage target/.test(message)) return 'air_barrage_target'
   if (/Invalid air barrage target kind/.test(message)) return 'air_barrage_target'
@@ -211,6 +225,22 @@ const cases = []
 const aircraftDefinitions = {}
 const cargoDefinition = base.units[GROUND_ID]?.definition
 const cargoFaces = cargoDefinition ? { [cargoDefinition]: bundle.view.catalog.faces[cargoDefinition] } : {}
+const dropDefinition = data.assets.catalog.definitions.get(DROP_DEFINITION)
+if (!dropDefinition) throw new Error(`Missing drop definition ${DROP_DEFINITION}`)
+const dropCombat = deployScorpionGroundCounter(dropDefinition, SOVIET_BASE, 0)
+dropCombat.side = 'soviet'
+const dropMove = scorpionModeFace(dropCombat, dropDefinition, 'move')
+dropMove.side = 'soviet'
+const dropFaces = { [DROP_DEFINITION]: { combat: dropCombat, move: dropMove } }
+const dropPacketDefinition = {
+  name: dropDefinition.source.name, side: 'soviet', kind: 'land', re: dropDefinition.source.re,
+  sourceId: '4301', abilities: dropDefinition.source.abilities ?? [],
+  moveProfile: dropCombat.mobility ? { mobility: dropCombat.mobility, allowance: dropCombat.allowance } : null,
+  moveFaceProfile: dropMove.mobility ? { mobility: dropMove.mobility, allowance: dropMove.allowance } : null,
+  artillery: null, artilleryMove: null, category: dropDefinition.source.category ?? null,
+  railOnly: null, mustBeCity: null, hqKind: null, range: null, rangeMove: null, air: null,
+  faces: { combat: null, move: null },
+}
 
 function rememberAircraft(state) {
   for (const piece of state.pieces) {
@@ -565,6 +595,115 @@ function rememberAircraft(state) {
   cases.push({ id: 'trainbustingTargetKind', description: '破路任务不接受 targetKind', state, actions: [action], steps: [], reject: rejected })
 }
 
+// 15. 地面单位空投：苏军 1 近卫空降旅按计划投到 s18.09，两架 Li.2 运 2T；
+//     先出“投放/带回/损失”处置，再由苏方选投放并逐单位/逐 T 掷跳伞表。
+{
+  const state = forge(91, 'movement', (patched) => {
+    based(patched, TRANSPORT_ID, SOVIET_BASE)
+    patched.pieces.push({ id: 'test:airdrop:transport:2', side: 'soviet', kind: 'aircraft',
+      definition: 'aircraft:id:2547', location: { kind: 'hex', hex: SOVIET_BASE },
+      reduced: false, active: true })
+    patched.units[DROP_ID] = JSON.parse(JSON.stringify(dropCombat))
+    patched.dropPlan = { unitId: DROP_ID, target: DROP_TARGET, turn: 1 }
+  })
+  const action = { type: 'launch-air-mission', mission: 'air-drop',
+    target: { kind: 'hex', hex: DROP_TARGET }, unitIds: [TRANSPORT_ID, 'test:airdrop:transport:2'],
+    supplyTokens: 0, supplySource: { kind: 'hex', hex: SOVIET_BASE }, cargoUnitIds: [DROP_ID] }
+  const actions = []
+  const steps = []
+  const actors = []
+  let next = launchScorpionAirMission(state, 'soviet', action, data.assets, board)
+  actions.push(action)
+  steps.push({ after: snapshot(next) })
+  actors.push('soviet')
+  run(next, 'soviet', actions, steps, actors)
+  rememberAircraft(state)
+  cases.push({ id: 'airdropGround', description: '苏军空降旅在计划格空投：处置选择、跳伞表、落地与计划清除',
+    state, actions, steps, actors })
+}
+
+// 16. 补给空投：两架 Li.2 从 s18.07 装 2T 投到 s18.09；没有地面单位时只有损失档，
+//     两枚补给各自掷跳伞表，落点无守军/设施即可落地。
+{
+  const state = forge(92, 'movement', (patched) => {
+    based(patched, TRANSPORT_ID, SOVIET_BASE)
+    patched.pieces.push({ id: 'test:airdrop:transport:2', side: 'soviet', kind: 'aircraft',
+      definition: 'aircraft:id:2547', location: { kind: 'hex', hex: SOVIET_BASE },
+      reduced: false, active: true })
+    patched.dumps['soviet:hex:s18.07'] = { side: 'soviet', tokens: 4, location: 'on-map' }
+  })
+  const action = { type: 'launch-air-mission', mission: 'air-drop',
+    target: { kind: 'hex', hex: DROP_TARGET }, unitIds: [TRANSPORT_ID, 'test:airdrop:transport:2'],
+    supplyTokens: 2, supplySource: { kind: 'hex', hex: SOVIET_BASE } }
+  const actions = []
+  const steps = []
+  const actors = []
+  let next = launchScorpionAirMission(state, 'soviet', action, data.assets, board)
+  actions.push(action)
+  steps.push({ after: snapshot(next) })
+  actors.push('soviet')
+  run(next, 'soviet', actions, steps, actors)
+  rememberAircraft(state)
+  cases.push({ id: 'airdropSupply', description: '苏军 Li.2×2 空投 2T：无地面单位、逐 T 跳伞与落点补给',
+    state, actions, steps, actors })
+}
+
+// 17. 拒绝：地面空投计划格与目标不符。
+{
+  const state = forge(93, 'movement', (patched) => {
+    based(patched, TRANSPORT_ID, SOVIET_BASE)
+    patched.units[DROP_ID] = JSON.parse(JSON.stringify(dropCombat))
+    patched.dropPlan = { unitId: DROP_ID, target: 's18.08', turn: 1 }
+  })
+  const action = { type: 'launch-air-mission', mission: 'air-drop',
+    target: { kind: 'hex', hex: DROP_TARGET }, unitIds: [TRANSPORT_ID],
+    supplyTokens: 0, supplySource: { kind: 'hex', hex: SOVIET_BASE }, cargoUnitIds: [DROP_ID] }
+  let rejected = null
+  try {
+    launchScorpionAirMission(state, 'soviet', action, data.assets, board)
+  } catch (error) {
+    rejected = { code: rejectCode(error.message), message: error.message }
+  }
+  cases.push({ id: 'airdropPlanTarget', description: '地面空投目标须与本回合计划格一致',
+    state, actions: [action], steps: [], reject: rejected })
+}
+
+// 18. 空投计划生命周期：整备阶段规划 T3 → 延后到 T4 → 取消。
+{
+  const state = forge(94, 'aircraft-refit', (patched) => {
+    patched.units[DROP_ID] = JSON.parse(JSON.stringify(dropCombat))
+  })
+  const actions = [
+    { type: 'plan-air-drop', unitId: DROP_ID, target: DROP_TARGET, turn: 3 },
+    { type: 'delay-air-drop' },
+    { type: 'cancel-air-drop' },
+  ]
+  let next = state
+  const steps = []
+  for (const action of actions) {
+    next = applyScorpionDropPlan(next, 'soviet', action, data.assets, board)
+    steps.push({ after: snapshot(next) })
+  }
+  cases.push({ id: 'airdropPlanLifecycle', description: '苏军整备阶段规划/延后/取消 1 近卫空降旅空投',
+    state, actions, steps, actors: ['soviet', 'soviet', 'soviet'] })
+}
+
+// 19. 拒绝：空投计划不足两回合提前量。
+{
+  const state = forge(95, 'aircraft-refit', (patched) => {
+    patched.units[DROP_ID] = JSON.parse(JSON.stringify(dropCombat))
+  })
+  const action = { type: 'plan-air-drop', unitId: DROP_ID, target: DROP_TARGET, turn: 1 }
+  let rejected = null
+  try {
+    applyScorpionDropPlan(state, 'soviet', action, data.assets, board)
+  } catch (error) {
+    rejected = { code: rejectCode(error.message), message: error.message }
+  }
+  cases.push({ id: 'airdropPlanTurn', description: '空投计划至少提前两回合',
+    state, actions: [action], steps: [], reject: rejected })
+}
+
 const fixture = {
   version: 1, scenarioId: '08-korsun-pocket', seed, fingerprint: data.fingerprint,
   barrageTable: { columns: data.board.barrage.columns, costs: data.board.barrage.costs,
@@ -572,7 +711,9 @@ const fixture = {
   facilityBarrageTable: { columns: data.board.facilityBarrage.columns, costs: data.board.facilityBarrage.costs,
     matrix: data.board.facilityBarrage.matrix },
   data: {
-    view: { mapGraph: bundle.view.mapGraph, catalog: { definitions: aircraftDefinitions, faces: cargoFaces } },
+    view: { mapGraph: bundle.view.mapGraph, dates: bundle.view.dates, catalog: {
+      definitions: { ...aircraftDefinitions, [DROP_DEFINITION]: dropPacketDefinition },
+      faces: { ...cargoFaces, ...dropFaces } } },
     deployment: { airBases: bundle.deployment.airBases, controlSites: bundle.deployment.controlSites ?? {},
       frontControl: bundle.deployment.frontControl ?? {} },
   },

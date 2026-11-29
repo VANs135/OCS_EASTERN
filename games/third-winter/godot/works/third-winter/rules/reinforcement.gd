@@ -4,6 +4,7 @@ const Board := preload("res://works/third-winter/rules/reinforcement_board.gd")
 const Result := preload("res://scripts/core/result.gd")
 const Reroll := preload("res://works/third-winter/rules/reroll.gd")
 const Rng := preload("res://scripts/core/rng.gd")
+const PhaseOccupancy := preload("res://works/third-winter/rules/phase_occupancy.gd")
 
 ## OCS v4.3 §2.2 — the player-turn phase order.
 const PHASES := ["aircraft-refit", "reinforcement", "movement", "supply",
@@ -27,6 +28,7 @@ static func enter(state: Dictionary, actor: String, data: Dictionary) -> Diction
 		"fixedDestinations": fixed.get("destinations", []).duplicate(), "pendingAlert": null,
 		"stage": "scheduled",
 	}
+	state.phaseOccupancy = PhaseOccupancy.current(state)
 	return Result.success(state)
 
 
@@ -283,6 +285,7 @@ static func _complete(state: Dictionary, actor: String) -> Dictionary:
 		return Result.failure("reinforcement_transition", "无法进入移动阶段")
 	state.cursor = next
 	state.window = null
+	state.phaseOccupancy = PhaseOccupancy.current(state)
 	return Result.success(state)
 
 
