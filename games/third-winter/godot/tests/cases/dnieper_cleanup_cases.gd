@@ -28,7 +28,7 @@ static func run(ctx: Dictionary) -> void:
 	expect.call(not wrong.ok and wrong.errorCode == "campaign_exploitation_wrong_side",
 		"非行动方不能结束进击")
 
-	var probe := _first_unit(record.state)
+	var probe := _first_unit(record.state, "soviet")
 	record.state.opening.units[probe]["disorganized"] = true
 	record.state.opening.units[probe]["fueled"] = true
 	var closed := _submit(record, data, "soviet", {"type": "complete-campaign-exploitation"})
@@ -52,20 +52,11 @@ static func run(ctx: Dictionary) -> void:
 	if not advanced.ok:
 		return
 	record = advanced.value.record
-	expect.call(str(record.state.cursor.phase) == "movement", "换手回到移动阶段")
-	expect.call(str(record.state.get("movementSegment", "")) == "movement", "新玩家回合普通移动段已开")
+	expect.call(str(record.state.cursor.phase) == "aircraft-refit", "换手从第二玩家飞机整备开始")
 	expect.call(str(record.state.cursor.phasing) == "axis", "苏军先手后轮到轴心")
 	expect.call(int(record.state.turn) == 1, "同一回合内不翻回合")
-	expect.call(not record.state.opening.units[probe].has("fueled"), "清整清掉油料标记")
-	expect.call(not record.state.opening.units[probe].has("disorganized"), "清整解除 DG")
-
-	# 换手后的移动阶段必须真的能走一格，证明整条回合链没有断在收口。
-	var pick := _find_axis_move(record.state, data)
-	expect.call(not pick.is_empty(), "换手后轴心仍有可移动单位")
-	if not pick.is_empty():
-		var checked := DnieperMovement.check(record.state, "axis", str(pick.unitId),
-			[str(pick.hex)], data)
-		expect.call(checked.ok, checked.get("message", "换手后轴心单位按移动阶段口径可走一格"))
+	expect.call(not record.state.opening.units[probe].has("fueled"), "清整清掉本方油料标记")
+	expect.call(not record.state.opening.units[probe].has("disorganized"), "清整解除本方 DG")
 
 	record.state.cursor = {"first": "soviet", "phasing": "axis", "phase": "cleanup"}
 	var next_turn := _submit(record, data, "axis", {"type": "complete-campaign-cleanup"})
@@ -74,7 +65,8 @@ static func run(ctx: Dictionary) -> void:
 		record = next_turn.value.record
 		expect.call(int(record.state.turn) == 2, "轴心后手收口翻到第 2 回合")
 		expect.call(str(record.state.cursor.phasing) == "soviet", "新回合仍由苏军先手")
-		expect.call(str(record.state.cursor.phase) == "movement", "新回合从移动阶段开始")
+		expect.call(str(record.state.cursor.phase) == "pre-turn"
+			and str(record.state.cursor.segment) == "weather", "新回合从天气判定开始")
 
 
 static func _record(data: Dictionary) -> Dictionary:
@@ -86,9 +78,10 @@ static func _record(data: Dictionary) -> Dictionary:
 	return record
 
 
-static func _first_unit(state: Dictionary) -> String:
+static func _first_unit(state: Dictionary, side: String) -> String:
 	for id: String in state.opening.units:
-		if str(state.opening.units[id].get("hex", "")) != "":
+		if str(state.opening.units[id].get("hex", "")) != "" \
+				and str(state.opening.units[id].get("side", "")) == side:
 			return id
 	return ""
 
