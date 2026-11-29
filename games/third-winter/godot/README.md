@@ -163,7 +163,7 @@ godot --headless --path games/third-winter/godot --script res://tests/runner.gd 
 node --experimental-strip-types games/third-winter/scripts/godot-logistics.mjs 'D:/war game/OCS各作数据库/OCS第三个冬天'
 ```
 
-`tests/cases/logistics_cases.gd` 自动加载 `dist/godot/08-logistics.json`，检查同指纹、逐步盘面/货载/MP/库存/RNG/阶段义务、拒绝原子性、同 ID 重试、过期修订和真实菜单提交。当前完整 Godot 无头回归 **3889/3889**，全仓 `npm run check` 通过，第三冬 TS **689/689**。
+`tests/cases/logistics_cases.gd` 自动加载 `dist/godot/08-logistics.json`，检查同指纹、逐步盘面/货载/MP/库存/RNG/阶段义务、拒绝原子性、同 ID 重试、过期修订和真实菜单提交。当前完整 Godot 无头回归 **3890/3890**，全仓 `npm run check` 通过，第三冬 TS **689/689**。
 
 本轮发现实库与旧缓存指纹不同，已按当前资料重生成整套 08 对照，未改外部数据库。后续若数据指纹改变，应重生成初设与全部对应 oracle，保留指纹门禁。
 
@@ -189,4 +189,4 @@ node --experimental-strip-types games/third-winter/scripts/godot-logistics.mjs '
 node --experimental-strip-types games/third-winter/scripts/godot-air.mjs 'D:/war game/OCS各作数据库/OCS第三个冬天'
 ```
 
-当前六参数 Godot 无头回归 **3889/3889**，全仓 `npm run check` 通过，第三冬 TS **689/689**。未迁移：空运/空投、机场炮击与破路、反坦克损失筛选、空军掷骰的重掷窗口；详见[空军任务切片](../docs/2026-11-29-08原生空军任务.md)。
+当前六参数 Godot 无头回归 **3890/3890**，全仓 `npm run check` 通过，第三冬 TS **689/689**。未迁移：空运/空投、机场炮击与破路、反坦克损失筛选、空军掷骰的重掷窗口；详见[空军任务切片](../docs/2026-11-29-08原生空军任务.md)。
