@@ -25,6 +25,8 @@ const TYPE_BARRAGE_LOSS := "assign-campaign-barrage-loss"
 const TYPE_DECLARE := "declare-campaign-combat"
 const TYPE_RESOLVE := "resolve-campaign-combat"
 const TYPE_ADVANCE := "advance-campaign-combat"
+const TYPE_EXPLOIT_END := "complete-campaign-exploitation"
+const TYPE_CLEANUP_END := "complete-campaign-cleanup"
 
 const SEGMENTS := {
 	"combat": ["shooting", "ground-combat"],
@@ -52,6 +54,10 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 			return _resolve_combat(state, actor, action)
 		TYPE_ADVANCE:
 			return _advance_combat(state, actor)
+		TYPE_EXPLOIT_END:
+			return _complete_exploitation(state, actor)
+		TYPE_CLEANUP_END:
+			return _complete_cleanup(state, actor)
 		_:
 			return Result.failure("campaign_action_unavailable", "这项战斗阶段操作尚未迁移")
 
@@ -93,6 +99,55 @@ static func _complete_phase(state: Dictionary, actor: String) -> Dictionary:
 	next.erase("groundMovement")
 	next.lateTurnSegment = "movement"
 	next.cursor = {"first": str(cursor.get("first", actor)), "phasing": actor, "phase": "exploitation"}
+	return Result.success(next)
+
+
+## 进击段收口：进击没有可移动单位时也可直接结束（exploit 标记尚未由战斗结果产生）。
+static func _complete_exploitation(state: Dictionary, actor: String) -> Dictionary:
+	var cursor: Dictionary = state.get("cursor", {})
+	if str(cursor.get("phase", "")) != "exploitation":
+		return Result.failure("campaign_exploitation_closed", "当前不是进击阶段")
+	if str(cursor.get("phasing", "")) != actor:
+		return Result.failure("campaign_exploitation_wrong_side", "只有行动方可以结束进击阶段")
+	if str(state.get("lateTurnSegment", "")) != "ground-combat":
+		return Result.failure("campaign_exploitation_segment_open", "先进击射击/地面战斗段")
+	if state.get("combat") != null or state.get("barrage") != null:
+		return Result.failure("campaign_exploitation_pending", "先结算待决的炮击或战斗")
+	var next: Dictionary = state.duplicate(true)
+	next.erase("combatTargets")
+	next.erase("combatAttackers")
+	next.erase("barrageHistory")
+	next.erase("groundMovement")
+	next.erase("lateTurnSegment")
+	next.cursor = {"first": str(cursor.get("first", actor)), "phasing": actor, "phase": "cleanup"}
+	return Result.success(next)
+
+
+## 清整（OCS 13.8/12.5b）：解除 DG、清油料与阶段账本，然后换手或进下一回合。
+static func _complete_cleanup(state: Dictionary, actor: String) -> Dictionary:
+	var cursor: Dictionary = state.get("cursor", {})
+	if str(cursor.get("phase", "")) != "cleanup":
+		return Result.failure("campaign_cleanup_closed", "当前不是清整阶段")
+	if str(cursor.get("phasing", "")) != actor:
+		return Result.failure("campaign_cleanup_wrong_side", "只有行动方可以结束清整阶段")
+	var next: Dictionary = state.duplicate(true)
+	for id: String in next.get("opening", {}).get("units", {}):
+		var unit: Dictionary = next.opening.units[id]
+		unit.erase("disorganized")
+		unit.erase("fueled")
+	next.erase("combatTargets")
+	next.erase("combatAttackers")
+	next.erase("barrageHistory")
+	next.erase("groundMovement")
+	next.erase("movementSegment")
+	next.erase("lateTurnSegment")
+	var first := str(cursor.get("first", "soviet"))
+	var phasing := str(cursor.get("phasing", first))
+	if phasing == first:
+		next.cursor = {"first": first, "phasing": _opponent(first), "phase": "movement"}
+	else:
+		next["turn"] = int(next.get("turn", 1)) + 1
+		next.cursor = {"first": first, "phasing": first, "phase": "movement"}
 	return Result.success(next)
 
 

@@ -121,7 +121,15 @@ static func _phase_label(cursor: Dictionary, state: Dictionary) -> String:
 			return "反应 · 炮击"
 		return "反应 · 移动"
 	if phase == "combat":
+		if str(state.get("lateTurnSegment", "")) == "ground-combat":
+			return "战斗 · 地面"
 		return "战斗 · 炮击" if str(state.get("lateTurnSegment", "")) == "shooting" else "战斗"
+	if phase == "exploitation":
+		if str(state.get("lateTurnSegment", "")) == "ground-combat":
+			return "进击 · 地面"
+		return "进击 · 炮击" if str(state.get("lateTurnSegment", "")) == "shooting" else "进击 · 移动"
+	if phase == "cleanup":
+		return "清整"
 	if phase == "movement":
 		if str(state.get("movementSegment", "")) == "breakout":
 			return "移动 · 突破"
@@ -269,7 +277,17 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 			late_rows.append({"key": "action:%d:combat-close" % revision,
 				"label": "结束战斗阶段（进入进击）",
 				"actions": [{"type": "complete-campaign-combat"}]})
+		if phase == "exploitation" and segment == "ground-combat":
+			late_rows.append({"key": "action:%d:exploit-close" % revision,
+				"label": "结束进击阶段（进入清整）",
+				"actions": [{"type": "complete-campaign-exploitation"}]})
 		return late_rows
+	if phase == "cleanup":
+		if viewer != "" and str(cursor.get("phasing", "")) != viewer:
+			return []
+		return [{"key": "action:%d:cleanup-close" % revision,
+			"label": "结束清整（换手/下一回合）",
+			"actions": [{"type": "complete-campaign-cleanup"}]}]
 	return []
 
 

@@ -95,7 +95,7 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 		return DnieperSupplyStage.apply(state, actor, action, data)
 	if str(cursor.get("phase", "")) == "reaction":
 		return DnieperReaction.apply(state, actor, action, data)
-	if str(cursor.get("phase", "")) in ["combat", "exploitation"]:
+	if str(cursor.get("phase", "")) in ["combat", "exploitation", "cleanup"]:
 		return DnieperCombat.apply(state, actor, action, data)
 	if str(cursor.get("phase", "")) != "pre-turn":
 		return Result.failure("campaign_preturn_closed", "预回合已经结束")
