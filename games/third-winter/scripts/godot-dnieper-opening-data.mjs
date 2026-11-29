@@ -325,6 +325,9 @@ for (const side of ['axis', 'soviet']) {
 }
 const reinforcementView = { groups: reinforcement.groups, schedule, counts: reinforcementCounts,
   bindings, supplyOrders, formationHeadings: reinforcement.formationHeadings,
+  // TTW Axis Player Booklet p.2: these four named cities carry the Axis city supply pool.
+  axisSupplyCities: geometry.cities.filter(({ city }) => ['Vinnitsa', 'Uman', 'Lvov', 'Odessa'].includes(city))
+    .map(({ city, hexes }) => ({ city, hexes })),
   firstTurn: { sites: firstTurnSites, candidates: firstTurnCandidates } }
 
 const opening = {
