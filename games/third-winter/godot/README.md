@@ -367,3 +367,14 @@ node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain
 六参数 Godot 无头回归 **4553/4553**（较上一切片 +39），全仓 `npm run check` 通过，第三冬 TS **689/689**。
 
 
+
+## 2026-11-29 剧本 01 印刷步数与当前 RE 折算
+
+上一节把“缺 13.5a 折算表”写成了阻塞，这个判断已更正：**OCS 4.3「4.6 团级当量」正文就给了折算口径**——「一个多军力单位每损失 1 点军力，其 RE 规模便减一（9.11）。所有其他战斗单位在承受军力损失时，都视为只有 1 点军力」。所以损失后的 RE 是整数递减，不是按剩余步比例折算。
+
+- 导出器 `godot-dnieper-opening-data.mjs` 新增 `printedSteps`（`source.faces.move` 非空即 2 步，与 `kirovograd-air-strike-board.ts` 同口径）与 `currentRe = max(0, printedRe - stepsLost)`。01 实测：743 枚双面多步、81 枚单面单步（含 `air-army-hq`/`luftflotte-hq` 两类无步数的盒内指挥标记）；41 枚已有步损，例如 `campaign-setup:459` 4 RE / 2 步 / 损 2 → 当前 2 RE。
+- `dnieper_supply.gd` 新增 `current_re(unit, extra_losses)`：在数据包的当前 RE 上继续按 4.6 递减，减到 0 表示不再保有 RE（应进 Dead Pile）；单步单位损失即整枚消灭。
+- `tests/cases/dnieper_steps_cases.gd`：全量校验 `printedSteps ∈ {1,2}` 且与定义 move 面一致、所有步损单位都是多步、`currentRe` 全量等于 `printedRe - stepsLost`，并用 `campaign-setup:38/131/459` 与 `current_re` 的 0/1/2 递减作锚点。
+- 口径边界：TTW 两本玩家手册里的 Rebuild Chart（`TTW_Soviet_Booklet.pdf` p3、`TTW_Axis_Booklet.pdf` p3）给的是 **Pax/Eq 重建成本（per step）**，例如步兵师 2x Pax per step、坦克营 1x Eq；它管 13.5 重建，不能拿来当 RE 折算。RE 折算唯一依据是通规 4.6 / 9.11。
+
+六参数 Godot 无头回归 **4570/4570**（较上一切片 +6），全仓 `npm run check` 通过（TS 689/689、Godot 向量一致）。

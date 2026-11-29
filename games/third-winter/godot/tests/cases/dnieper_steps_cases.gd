@@ -5,6 +5,7 @@ extends RefCounted
 ## 事实，而 TS 战役层从未导出它，所以这里守住数据包口径。
 
 const ScorpionData := preload("res://scripts/data/scorpion_opening_data.gd")
+const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
 
 const SCENARIO := "01-dnepr-battles"
 const BUNDLE_REL := "../../../dist/godot/01-opening-data.json"
@@ -26,6 +27,7 @@ static func run(ctx: Dictionary) -> void:
 	var missing := []
 	var mismatched := []
 	var lost_without_two := []
+	var re_mismatched := []
 	for id: String in units:
 		var unit: Dictionary = units[id]
 		var steps: Variant = unit.get("printedSteps")
@@ -49,11 +51,16 @@ static func run(ctx: Dictionary) -> void:
 			mismatched.append(id)
 		if int(unit.get("stepsLost", 0)) > 0 and printed != 2:
 			lost_without_two.append(id)
+		var printed_re := int(unit.get("printedRe", 0)) if unit.get("printedRe") != null else 0
+		if int(unit.get("currentRe", -1)) != maxi(0, printed_re - int(unit.get("stepsLost", 0))):
+			re_mismatched.append(id)
 	expect.call(missing.is_empty(), "每枚地面算子都带 printedSteps")
 	expect.call(mismatched.is_empty(),
 		"printedSteps 与定义 faces.move 全量一致：%s" % [mismatched.slice(0, 5)])
 	expect.call(lost_without_two.is_empty(),
 		"已有步损的算子都必须是多步单位：%s" % [lost_without_two.slice(0, 5)])
+	expect.call(re_mismatched.is_empty(),
+		"当前 RE 按 4.6「每损 1 步减 1」全量成立：%s" % [re_mismatched.slice(0, 5)])
 	expect.call(multiple == 743, "双面（多步）算子 743 枚，实为 %d" % multiple)
 	expect.call(single == 81, "单面算子 81 枚，实为 %d" % single)
 
@@ -66,8 +73,12 @@ static func run(ctx: Dictionary) -> void:
 		"campaign-setup:131 是已损 1 步的 2 步单位")
 	var corps: Dictionary = units.get("campaign-setup:459", {})
 	expect.call(int(corps.get("printedSteps", 0)) == 2 and int(corps.get("printedRe", 0)) == 4
-		and int(corps.get("stepsLost", 0)) == 2,
-		"campaign-setup:459 是 2 步 4 RE 且已损 2 步的轴心单位")
-	# 当前 RE 不能靠数据包伪装：TS 战役层没有维护 currentRe，损失后的折算必须由规则表给。
-	expect.call(not reduced.has("currentRe") and not corps.has("currentRe"),
-		"数据包不导出伪 currentRe，步损后的 RE 留给 13.5a 折算")
+		and int(corps.get("stepsLost", 0)) == 2 and int(corps.get("currentRe", -1)) == 2,
+		"campaign-setup:459 是 2 步 4 RE、已损 2 步、当前 2 RE 的轴心单位")
+	expect.call(int(reduced.get("currentRe", -1)) == 1, "campaign-setup:131 损 1 步后当前 1 RE")
+	# OCS 4.6 / 9.11：再落损失继续减 1，减到 0 即不再保有 RE（应进 Dead Pile）。
+	expect.call(DnieperSupply.current_re(corps) == 2, "4.6 折算：满损后 459 当前 2 RE")
+	expect.call(DnieperSupply.current_re(corps, 1) == 1, "4.6 折算：459 再损 1 步为 1 RE")
+	expect.call(DnieperSupply.current_re(corps, 2) == 0, "4.6 折算：459 再损 2 步归零")
+	expect.call(DnieperSupply.current_re(corps, 5) == 0, "超量损失不会算出负 RE")
+	expect.call(DnieperSupply.current_re(rifle, 1) == 0, "单步单位损失即整枚消灭")

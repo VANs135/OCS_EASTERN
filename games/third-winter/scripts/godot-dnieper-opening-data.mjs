@@ -78,7 +78,7 @@ const reinforcement = prepareCampaignReinforcements(reinforcementsRaw, catalog.a
 
 const KIND_LABELS = new Set(['land', 'hq', 'transport', 'air-army-hq', 'luftflotte-hq'])
 const GARRISON = { combat: false, mobility: 'leg', allowance: 0, printedRe: 0, actionRating: 0,
-  attackCapable: false, strength: 0, combatClass: 'other', antiTank: 0, printedSteps: 1 }
+  attackCapable: false, strength: 0, combatClass: 'other', antiTank: 0, printedSteps: 1, currentRe: 0 }
 
 const hexIds = [...playable.availableHexes].sort()
 
@@ -122,6 +122,10 @@ function groundUnit(counter) {
   const canThrow = headquarters && typeof throwRange === 'number'
   // 双面算子＝多步单位（OCS 4.3）：印刷步数按定义是否有 move 面判定。
   const printedSteps = source.faces.move ? 2 : 1
+  // OCS 4.6：多军力单位每损失 1 点军力，RE 规模减 1（9.11）。初设已有步损的算子
+  // 必须按此折算当前 RE，否则补给需求与重建都会按满编算。
+  const printedRe = typeof source.re === 'number' ? source.re : 0
+  const currentRe = Math.max(0, printedRe - (counter.stepsLost ?? 0))
   return { ...profile, definition: counter.definition, hex, printedRe: source.re, actionRating: rating,
     attackCapable, strength, ...scorpionCombatSymbols(definition),
     formation: source.org?.parentFmt ?? undefined,
@@ -129,7 +133,7 @@ function groundUnit(counter) {
     abilities: source.abilities ?? [],
     headquarters: canThrow ? { throwRange, mobility: kessel ? 'leg' : 'truck', kessel } : undefined,
     traceDrawMobility: headquarters ? (kessel ? 'leg' : 'truck') : undefined,
-    printedSteps,
+    printedSteps, currentRe,
     stepsLost: counter.stepsLost ?? 0, fueled: false, kind }
 }
 
