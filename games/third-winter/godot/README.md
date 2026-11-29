@@ -305,10 +305,10 @@ node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain
 
 机械化/轮式/履带单位现在能在移动阶段付 1T 离开出发格：
 
-- 新增 `works/third-winter/rules/dnieper_fuel.gd`。`fuel-campaign-unit` 只在本方 `movement` 阶段可用，校验地面战斗算子、非步行、未 `fueled`、未被编队/HQ 批量油覆盖；来源支持 `dump:<hex>` 与 `edge:<hex>`，前者从 `supplyDumps` 扣 1T，后者为无限边缘源；付油后写 `opening.units[id].fueled=true`。
+- 新增 `works/third-winter/rules/dnieper_fuel.gd`。`fuel-campaign-unit` 只在本方 `movement` 阶段可用，校验地面战斗算子、非步行、未 `fueled`、未被编队/HQ 批量油覆盖；来源只接受 `dump:<hex>` **具象补给站**，从 `supplyDumps` 扣 1T；`edge:` 抽象边缘源不是可支付补给，直接拒绝。直拖按 12.3a/12.3c 校验：补给站须在单位 5 MP 内或与其相邻。付油后写 `opening.units[id].fueled=true`。
 - `DnieperSupply.debit_dump()` 同步扣减 `supplyDumps` 与 `opening.dumps`，堆耗尽时同时删除两处记录，避免地图仍显示旧库存。
-- `dnieper_campaign.gd` 在 `movement` 分支优先分派燃油命令；`dnieper_view.gd` 在选中未加油机械化单位时逐条列出本方所有具象堆与边缘源，付油后该单位不再列油源，结束突破/移动入口保留。
-- `tests/cases/dnieper_fuel_cases.gd`：真实 `campaign-setup:8` 从 `D53.25` 具象堆付油后可通过 `D54.24` 移动校验；覆盖重复付油、步行拒绝、无效来源、失败不改盘、边缘源不扣堆、侧栏油源与真实会话提交。
+- `dnieper_campaign.gd` 在 `movement` 分支优先分派燃油命令；`dnieper_view.gd` 在选中未加油机械化单位时只列该单位 12.3a/12.3c 拖得到的具象补给站，付油后该单位不再列油源，结束突破/移动入口保留。
+- `tests/cases/dnieper_fuel_cases.gd`：真实 `campaign-setup:8` 从 `D53.25` 具象补给站付油后可通过 `D54.24` 移动校验；覆盖重复付油、步行拒绝、无效来源、失败不改盘、抽象边缘源拒收、5 MP 外补给站拒收、侧栏油源与真实会话提交。
 
 六参数 Godot 无头回归 **4454/4454**（较上一切片 +23），全仓 `npm run check` 通过，第三冬 TS **689/689**。堆叠/战略模式/浮桥/进格应答、编队/HQ 批量油、炮击与战斗仍未接。
 
@@ -322,5 +322,15 @@ node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain
 - `tests/cases/dnieper_stack_cases.gd`：真实 `campaign-setup:336/337` 从 `B15.14` 整堆走到 `B16.14`，覆盖未加油整堆拒绝、一枚未加油整堆拒绝且不改盘、重复成员、不同格拒绝、侧栏整堆开关和真实会话点格整堆走子。
 
 六参数 Godot 无头回归 **4478/4478**（较上一切片 +24），全仓 `npm run check` 通过，第三冬 TS **689/689**。战略模式、浮桥/进格应答、编队/HQ 批量油、炮击与战斗仍未接。
+
+## 2026-11-29 剧本 01 燃油只取具象补给站
+
+按 OCS 12.3a/12.3c 与 12.5c 收口燃油来源：
+
+- `dnieper_fuel.gd` 不再接受 `edge:<hex>`。地图边缘补给源是抽象 trace 源，不能当具象油款；`sources()` 只列 `supplyDumps` 中库存大于 0 的具象补给站。
+- 新增 `_drawable()`：付油前用当前盘面网络校验补给站到单位的 5 MP 直拖或相邻关系；`sources(state,data,side,unit_id)` 同步过滤，侧栏不会再给出拖不到的站。
+- 测试改真实 `campaign-setup:8` 从 `D53.25` 取油；新增抽象边缘源拒收、5 MP 外补给站拒收、库存不变断言；堆叠测试改从 `B13.17` 为 `campaign-setup:336/337` 付油。
+
+六参数 Godot 无头回归 **4481/4481**（较上一切片 +3），全仓 `npm run check` 通过，第三冬 TS **689/689**。战略模式、浮桥/进格应答、编队/HQ 批量油、炮击与战斗仍未接。
 
 

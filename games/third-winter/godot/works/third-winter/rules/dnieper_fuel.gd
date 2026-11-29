@@ -1,7 +1,9 @@
 extends RefCounted
 
-## 剧本 01 的单枚燃油支付：TTW 6.1 / OCS 12.5c。
-## 每枚机械化/轮式/履带单位付 1T，从具象补给堆或地图边缘补给源取油；
+## 剧本 01 的单枚燃油支付：TTW 6.1 / OCS 12.5c-C。
+## 每枚机械化/轮式/履带单位付 1T，只从本方**具象补给站**取油；地图边缘补给源是
+## 抽象 trace 源，不是可支付的补给堆（12.3a/12.5c）。直拖按 12.3a/12.3c：
+## 补给站须在单位 5 MP 直拖范围内，或与单位相邻。
 ## 只在本方移动阶段有效。编队/HQ 批量油和燃油阶段清理仍未迁移。
 
 const Result := preload("res://scripts/core/result.gd")
@@ -9,6 +11,7 @@ const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd
 
 const TYPE_FUEL := "fuel-campaign-unit"
 const TOKENS := 1
+const DRAW_MOBILITY := "truck"
 
 
 static func apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
@@ -30,41 +33,56 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 		return Result.failure("fuel_not_needed", "这枚算子已经加过油")
 	var source_key := str(action.get("sourceKey", ""))
 	if source_key.is_empty():
-		return Result.failure("fuel_source", "请选择补给来源")
+		return Result.failure("fuel_source", "请选择补给站")
+	if not source_key.begins_with("dump:"):
+		return Result.failure("fuel_source", "燃油只能从具象补给站取，不能用抽象补给源")
+	var source_hex := source_key.substr("dump:".length())
+	if not _drawable(state, data, actor, source_hex, str(unit.get("hex", ""))):
+		return Result.failure("fuel_source", "该补给站不在 5 MP 直拖或相邻范围内")
 	var next: Dictionary = state.duplicate(true)
-	if source_key.begins_with("dump:"):
-		var hex := source_key.substr("dump:".length())
-		if hex.is_empty() or not DnieperSupply.debit_dump(next, actor, hex, TOKENS):
-			return Result.failure("fuel_source", "该补给堆没有足够的 T")
-	elif source_key.begins_with("edge:"):
-		var hex := source_key.substr("edge:".length())
-		var facts := DnieperSupply.facts(data, actor,
-			state.get("opening", {}).get("units", {}), state.get("opening", {}).get("hexControl", {}))
-		if hex.is_empty() or not (facts.get("sources", []) as Array).has(hex):
-			return Result.failure("fuel_source", "该格不是本方边缘补给源")
-	else:
-		return Result.failure("fuel_source", "未迁移的补给来源")
+	if not DnieperSupply.debit_dump(next, actor, source_hex, TOKENS):
+		return Result.failure("fuel_source", "该补给站没有足够的 T")
 	next.opening.units[unit_id].fueled = true
 	return Result.success(next)
 
 
-## 侧栏用：当前方所有可付油的具象堆与边缘源；边缘源不显示库存。
-static func sources(state: Dictionary, data: Dictionary, side: String) -> Array:
+## 侧栏用：当前方所有可付油的具象补给站；给了 unit_id 时只留该单位 12.3a/12.3c
+## 拖得到的站。抽象边缘源不属于可支付来源，不在此列。
+static func sources(state: Dictionary, data: Dictionary, side: String, unit_id := "") -> Array:
 	var rows := []
+	var unit_hex := ""
+	if not unit_id.is_empty():
+		var unit: Dictionary = state.get("opening", {}).get("units", {}).get(unit_id, {})
+		if unit.is_empty() or str(unit.get("side", "")) != side:
+			return rows
+		unit_hex = str(unit.get("hex", ""))
+		if unit_hex.is_empty():
+			return rows
 	var dumps: Dictionary = state.get("supplyDumps", {}).get(side, {})
+	var net: RefCounted = null
+	if not unit_hex.is_empty():
+		net = DnieperSupply.network_for(state, data, side)
 	for hex: String in dumps:
 		var tokens := int(dumps[hex])
 		if tokens <= 0:
 			continue
+		if net != null and not net.can_draw(hex, unit_hex, DRAW_MOBILITY):
+			continue
 		rows.append({"key": "dump:%s" % hex, "kind": "dump", "hex": hex, "tokens": tokens,
-			"label": "补给堆 %s（%dT）" % [hex, tokens]})
-	var facts := DnieperSupply.facts(data, side,
-		state.get("opening", {}).get("units", {}), state.get("opening", {}).get("hexControl", {}))
-	for hex: Variant in facts.get("sources", []):
-		rows.append({"key": "edge:%s" % str(hex), "kind": "edge", "hex": str(hex), "tokens": -1,
-			"label": "边缘补给源 %s" % str(hex)})
+			"label": "补给站 %s（%dT）" % [hex, tokens]})
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a.key) < str(b.key))
 	return rows
+
+
+static func _drawable(state: Dictionary, data: Dictionary, side: String, dump_hex: String,
+		unit_hex: String) -> bool:
+	if dump_hex.is_empty() or unit_hex.is_empty():
+		return false
+	var dumps: Dictionary = state.get("supplyDumps", {}).get(side, {})
+	if int(dumps.get(dump_hex, 0)) <= 0:
+		return false
+	var net := DnieperSupply.network_for(state, data, side)
+	return net.can_draw(dump_hex, unit_hex, DRAW_MOBILITY)
 
 
 static func _has_bulk(state: Dictionary, unit_id: String) -> bool:

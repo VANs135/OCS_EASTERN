@@ -1,6 +1,7 @@
 extends RefCounted
 
-## 剧本 01 单枚燃油：1T 从具象补给堆/边缘源支付，付后机械化单位可移动。
+## 剧本 01 单枚燃油：1T 只从具象补给站支付，付后机械化单位可移动。
+## 边缘补给源是抽象 trace 源，不能当油款；直拖须满足 12.3a/12.3c。
 
 const ScorpionData := preload("res://scripts/data/scorpion_opening_data.gd")
 const LocalSession := preload("res://scripts/session/local_session.gd")
@@ -23,9 +24,10 @@ static func run(ctx: Dictionary) -> void:
 		return
 	var data: Dictionary = bundle.value
 	var record := _record(data)
-	var sources := DnieperFuel.sources(record.state, data, "soviet")
-	expect.call(_source_has(sources, "dump:D53.25"), "名册含 D53.25 具象补给堆")
-	expect.call(_source_has(sources, "edge:B16.35"), "名册含 B16.35 边缘补给源")
+	var sources := DnieperFuel.sources(record.state, data, "soviet", TRACK)
+	expect.call(_source_has(sources, "dump:D53.25"), "名册含 D53.25 具象补给站")
+	expect.call(not _source_has(sources, "edge:B16.35"), "抽象边缘源不作为油款来源")
+	expect.call(not _source_has(sources, "dump:B13.17"), "5 MP 直拖范围外的补给站不列入")
 
 	var paid: Dictionary = DnieperCampaign.submit(record, "soviet",
 		{"id": "fuel-dump", "expectedRevision": record.revision,
@@ -58,11 +60,16 @@ static func run(ctx: Dictionary) -> void:
 	var edge: Dictionary = DnieperCampaign.submit(record, "soviet",
 		{"id": "fuel-edge", "expectedRevision": record.revision,
 			"action": {"type": "fuel-campaign-unit", "unitId": EDGE_UNIT, "sourceKey": "edge:B16.35"}}, data)
-	expect.call(edge.ok, edge.get("errorMessage", "边缘补给源可付油"))
-	if edge.ok:
-		expect.call(edge.value.record.state.opening.units[EDGE_UNIT].fueled == true, "边缘源付油标记")
-		expect.call(int(edge.value.record.state.supplyDumps.soviet["D53.25"]) == before_dump,
-			"边缘源不扣具象堆")
+	expect.call(not edge.ok and edge.errorCode == "fuel_source", "抽象边缘源不能付油")
+	expect.call(record.state.opening.units[EDGE_UNIT].fueled == false, "边缘源拒绝后不加油")
+	expect.call(int(record.state.supplyDumps.soviet["D53.25"]) == before_dump,
+		"边缘源拒绝后不动具象堆")
+
+	var far: Dictionary = DnieperCampaign.submit(record, "soviet",
+		{"id": "fuel-far", "expectedRevision": record.revision,
+			"action": {"type": "fuel-campaign-unit", "unitId": EDGE_UNIT, "sourceKey": "dump:B13.17"}}, data)
+	expect.call(not far.ok and far.errorCode == "fuel_source", "5 MP 直拖范围外的补给站被拒")
+	expect.call(record.state.opening.units[EDGE_UNIT].fueled == false, "远站拒绝后不加油")
 
 	var view := DnieperView.project(record, {"unitId": TRACK}, data, "soviet")
 	var fuel_rows := 0

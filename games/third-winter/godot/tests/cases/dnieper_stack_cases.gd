@@ -14,6 +14,7 @@ const A := "campaign-setup:336"
 const B := "campaign-setup:337"
 const HOME := "B15.14"
 const DEST := "B16.14"
+const FUEL_SOURCE := "dump:B13.17"
 
 
 static func run(ctx: Dictionary) -> void:
@@ -112,7 +113,7 @@ static func run(ctx: Dictionary) -> void:
 static func _fuel(record: Dictionary, unit_id: String, data: Dictionary) -> Dictionary:
 	return DnieperCampaign.submit(record, "soviet",
 		{"id": "fuel:" + unit_id, "expectedRevision": record.revision,
-			"action": {"type": "fuel-campaign-unit", "unitId": unit_id, "sourceKey": "edge:B16.35"}}, data)
+			"action": {"type": "fuel-campaign-unit", "unitId": unit_id, "sourceKey": FUEL_SOURCE}}, data)
 
 
 static func _record(data: Dictionary) -> Dictionary:

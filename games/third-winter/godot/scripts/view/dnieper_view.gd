@@ -226,7 +226,7 @@ static func _stack_action(state: Dictionary, side: String, selection: Dictionary
 		"actions": [{"type": "select-campaign-stack", "unitIds": ids}]}
 
 
-## 选中未加油的机械化单位时，列出本方所有可付油的具象堆与边缘源。
+## 选中未加油的机械化单位时，列出该单位 12.3a/12.3c 拖得到的具象补给站。
 static func _fuel_actions(state: Dictionary, data: Dictionary, side: String, selection: Dictionary,
 		revision: int) -> Array:
 	var unit_id := str(selection.get("unitId", ""))
@@ -237,7 +237,7 @@ static func _fuel_actions(state: Dictionary, data: Dictionary, side: String, sel
 			or str(unit.get("mobility", "leg")) == "leg" or unit.get("fueled") == true:
 		return []
 	var rows := []
-	for source: Dictionary in DnieperFuel.sources(state, data, side):
+	for source: Dictionary in DnieperFuel.sources(state, data, side, unit_id):
 		rows.append({"key": "action:%d:fuel:%s" % [revision, str(source.key)],
 			"label": "加油 · %s" % str(source.label),
 			"actions": [{"type": "fuel-campaign-unit", "unitId": unit_id, "sourceKey": str(source.key)}]})
