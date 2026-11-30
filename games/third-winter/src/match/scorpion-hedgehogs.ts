@@ -1,4 +1,6 @@
 import type { Side } from '@ocs-eastern/series/state-types'
+import { HEDGEHOG_STANDARD_MAX_LEVEL, hedgehogNextLevel, hedgehogWorkRefusal,
+  hedgehogWorkTokenCost } from '@ocs-eastern/series/hedgehog-work'
 import { scorpionHexId } from '../import/hex-id.ts'
 import { scorpionCanEngineerAt, scorpionStationaryCombatWorker } from './scorpion-engineering.ts'
 import type { ScorpionInPlay } from './scorpion-session.ts'
@@ -31,13 +33,18 @@ export function workScorpionHedgehog(state: Readonly<ScorpionInPlay>, side: Side
   const current = state.hedgehogs?.[hex]
   const level = scorpionHedgehogLevel(state, hex, fallback)
   const building = operation === 'build'
-  if ((operation !== 'build' && operation !== 'reduce') || !map.hexes.has(hex) ||
-    (current ? current.side !== side : level > 0) || (!building && !current) || (building && level >= 2) ||
-    Object.values(state.units).some((unit) => unit.side !== side && unit.hex === hex)) {
+  const enemyInHex = Object.values(state.units).some((unit) => unit.side !== side && unit.hex === hex)
+  const log = building ? state.hedgehogBuiltAt : state.hedgehogReducedAt
+  // OCS 16.0a/b/c：等级上限、占格敌情、归属与"每格每回合只变一级"由通规判定。
+  const refusal = hedgehogWorkRefusal({
+    operation, onMap: map.hexes.has(hex), current: current ? { side: current.side, level } : null, side,
+    maxLevel: HEDGEHOG_STANDARD_MAX_LEVEL, enemyInHex, levelChangedThisTurn: log?.[hex] === state.cursor.turn,
+    localRe: 0, engineerWithin2: false,
+  })
+  if (refusal === 'hedgehog-once-per-turn') throw new Error('The level can change this way only once per turn')
+  if (refusal !== null && refusal !== 'hedgehog-workers-required') {
     throw new Error('Choose a legal hex for this hedgehog work')
   }
-  const log = building ? state.hedgehogBuiltAt : state.hedgehogReducedAt
-  if (log?.[hex] === state.cursor.turn) throw new Error('The level can change this way only once per turn')
   if (!unitIds.length || new Set(unitIds).size !== unitIds.length) throw new Error('Choose the distinct units doing the work')
   const workers = unitIds.map((id) => {
     const unit = scorpionStationaryCombatWorker(state, side, id)
@@ -49,11 +56,11 @@ export function workScorpionHedgehog(state: Readonly<ScorpionInPlay>, side: Side
   if (!local && (workers.length !== 1 || !scorpionCanEngineerAt(state, side, unitIds[0]!, hex, map))) {
     throw new Error('Choose one local RE or an Engineer-Capable unit within two hexes')
   }
-  const cost = building ? 8 : 0
+  const cost = hedgehogWorkTokenCost(operation)
   if (totalTokens(payments) !== cost) throw new Error(`Hedgehog work requires exactly ${cost}T`)
   const payment = payments.length ? scorpionSpPayment(state, side, map, rail) : undefined
   payment?.spend(payments, ({ dumpId }) => workers.every((unit) => payment.canUse(unit, dumpId)))
-  const next = building ? (level === 1 ? 2 : 1) : level === 2 ? 1 : 0
+  const next = (hedgehogNextLevel(operation, level) ?? 0) as 0 | 1 | 2
   return { ...state, ...payment?.settle(), moved: [...state.moved, ...unitIds],
     hedgehogs: { ...state.hedgehogs, [hex]: next === 0 ? null : { side, level: next } },
     [building ? 'hedgehogBuiltAt' : 'hedgehogReducedAt']: { ...log, [hex]: state.cursor.turn } }
