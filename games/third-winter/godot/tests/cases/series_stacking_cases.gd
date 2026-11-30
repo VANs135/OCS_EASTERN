@@ -4,6 +4,7 @@ extends RefCounted
 ## `works/third-winter/rules/stacking.gd` 只保留专规覆盖点，不写死数值。
 
 const SeriesStacking := preload("res://scripts/rules/series/stacking.gd")
+const Constants := preload("res://scripts/rules/series/constants.gd")
 const WorkStacking := preload("res://works/third-winter/rules/stacking.gd")
 
 const SERIES_PATH := "res://scripts/rules/series/stacking.gd"
@@ -17,11 +18,16 @@ static func run(ctx: Dictionary) -> void:
 	_test_override_point(expect)
 
 
-## 通规模块自带条款来源与 10 RE 上限，不依赖作品目录。
+## 通规从契约常量取上限，条款来源写在 constants.gd；本模块不再持有字面量。
 static func _test_constant(expect: Callable) -> void:
 	var source := FileAccess.get_file_as_string(SERIES_PATH)
-	expect.call(source.contains("OCS v4.3 §4.8a"), "通规堆叠模块标注 OCS v4.3 §4.8a")
-	expect.call(int(SeriesStacking.LIMIT) == 10, "通规堆叠上限为 10 RE")
+	var entry: Dictionary = Constants.entry("stacking.combatReLimit")
+	expect.call(int(entry.get("value", -1)) == 10, "契约常量登记堆叠上限 10 RE")
+	expect.call(str(entry.get("rule", "")) == "OCS v4.3 §4.8a", "契约常量的条款指向 OCS v4.3 §4.8a")
+	expect.call((entry.get("overridableAt", null) as Array).is_empty(), "堆叠上限为通规固定值")
+	expect.call(source.contains("stacking.combatReLimit"), "通规堆叠模块按契约键取上限")
+	expect.call(not source.contains("LIMIT := 10"), "通规堆叠模块不再写上限字面量")
+	expect.call(int(SeriesStacking.limit()) == 10, "通规堆叠上限读取为 10 RE")
 	var work_source := FileAccess.get_file_as_string(WORK_PATH)
 	expect.call(work_source.contains("res://scripts/rules/series/stacking.gd"),
 		"工作层覆盖点引用通规堆叠模块")
