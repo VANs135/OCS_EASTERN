@@ -18,6 +18,7 @@ import { dnieperCampaignBoards } from '../src/match/dnieper-campaign-boards.ts'
 import { dnieperGroundMovementBoard } from '../src/match/dnieper-ground-movement.ts'
 import { campaignArrivalCandidates } from '../src/ttw/campaign/arrival-sites.ts'
 import { buildDnieperCampaignState } from '../src/import/ttw-dnieper-campaign.ts'
+import { rebuildProfile } from './dnieper-rebuild-table.mjs'
 
 // 剧本 01 是覆盖全部专规的验收底座：774 条初设、A-D 四图 8680 格、63 回合。
 // 本导出器只产出原生引擎需要的最小只读切片（初设算子 + 地图图 + 印刷目录），
@@ -205,6 +206,16 @@ for (const entry of deadPileRaw) {
   const matches = typeof entry.ref === 'string' ? catalog.aliases.get(entry.ref) : null
   if (matches?.length === 1) referencedIds.push(matches[0].key)
 }
+
+// 重建成本表（TTW 说明书 p.3）需要算子原始 type/nation/AR，这些字段不在目录摘要里。
+const RAW_UNIT_TABLES = ['units_inf_div.json', 'units_hq.json', 'units_transport.json', 'units_air.json',
+  'units_air_army_hq.json', 'units_luftflotte_hq.json', 'units_formation.json']
+const rawById = {}
+for (const file of RAW_UNIT_TABLES) {
+  const document = await read('data', file)
+  for (const row of document.units ?? []) if (row?.id) rawById[row.id] = row
+}
+
 function definitionSummary(id) {
   const definition = catalog.definitions.get(id)
   if (!definition) throw new Error(`剧本 01 引用了不存在的定义 ${id}`)
@@ -221,7 +232,13 @@ function definitionSummary(id) {
     moveFaceProfile: moveProfile ? { mobility: moveProfile.mobility, allowance: moveProfile.allowance } : null,
     faces: { combat: source.faces.combat?.asset ?? null, move: source.faces.move?.asset ?? null } }
 }
-const definitions = Object.fromEntries(referencedIds.map((id) => [id, definitionSummary(id)]))
+const definitions = {}
+const rebuild = {}
+for (const id of referencedIds) {
+  const summary = definitionSummary(id)
+  definitions[id] = summary
+  rebuild[id] = rebuildProfile(summary, rawById[summary.sourceId])
+}
 
 // 地图图：原生 rules/ 下所有 mapGraph 消费点只读 neighbors/terrains/cities/edges/railGauge。
 // 边事实统一走 campaignTerrain，未裁定冲突边不导出（原生即视为不可通行）。
@@ -472,6 +489,8 @@ const reinforcementView = { groups: reinforcement.groups, schedule, counts: rein
 
 const opening = {
   units, pieces, lossChoices: [], pool: [], dumps,
+  // 战役补员银行：01 开局无存量，随回合/剧本 setup 累积。
+  replacementHoldings: { axis: { pax: 0, ally: 0 }, soviet: { pax: 0, ally: 0 } },
   weather: { ground: 'dry', flight: 'normal' }, first: 'soviet',
   airBases: board.airBases ?? [],
   hedgehogs: Object.entries(board.hedgehogs ?? {}).map(([hex, hedgehog]) =>
@@ -488,7 +507,7 @@ const fingerprint = createHash('sha256')
 const manifest = { version: 1, workId: 'third-winter', scenarioId: SCENARIO, rulesVersion: '4.3',
   fingerprint,
   hexIds, opening, deployment, campaign,
-  view: { catalog: { definitions, markers }, mapGraph, supplySources, supply, model, hexLayout,
+  view: { catalog: { definitions, markers, rebuild }, mapGraph, supplySources, supply, model, hexLayout,
     reinforcement: reinforcementView,
     firstTurn: { number: 1, date: '1943-09-26', ground: 'dry', flight: 'normal', vp: 0 },
     scenario: { title: setupRaw.meta?.title ?? '', turns: setupRaw.meta?.turns ?? 0,
