@@ -134,3 +134,62 @@ static func settle_decisions(state: Dictionary, offers: Array, answers: Variant)
 		records[key] = record
 	next["volgaBridges"] = records
 	return Result.success(next)
+
+
+## TTW 1.4b：河面连续三个 Freeze 回合后为 Ice；冰情由战役天气历史维护。
+static func ice(state: Dictionary) -> bool:
+	return bool(state.get("weatherHistory", {}).get("ice", false))
+
+
+static func ferry_at(state: Dictionary, side: String, hex: String) -> bool:
+	for raw: Variant in state.get("ferries", []):
+		if not raw is Dictionary:
+			continue
+		var marker: Dictionary = raw
+		if str(marker.get("side", "")) == side and str(marker.get("hex", "")) == hex:
+			return true
+	return false
+
+
+static func _routes(graph: Dictionary, from: String, to: String) -> Array:
+	var edge: Variant = TerrainCost.edge_between(graph, from, to)
+	if not edge is Dictionary:
+		return []
+	var facts: Dictionary = edge
+	if facts.get("road") != null:
+		return ["road"]
+	if facts.get("rail") != null:
+		return ["rail"]
+	return []
+
+
+## TTW 1.4b / 1.5a：非完好桥只有 Leg 可过——经炸桥、渡口或冰面；完好/修复桥按 Major 河取费。
+## 返回数值、\"all\"（耗尽当步移动力）或 null（不可通行），与 campaign_ordinary_step_cost 同口径。
+static func crossing_cost(state: Dictionary, graph: Dictionary, side: String, from: String, to: String,
+		mobility: String, ground: String, data: Dictionary = {}) -> Variant:
+	if not is_volga(graph, from, to):
+		return null
+	if not ground in ["dry", "freeze", "mud"]:
+		return null
+	var terrains: Variant = graph.get("terrains", {}).get(to)
+	if not terrains is Array:
+		return null
+	var cell := []
+	for terrain: String in terrains:
+		if terrain != "Village":
+			cell.append(terrain)
+	var bridge := condition(state, graph, from, to)
+	if bridge == INTACT or bridge == REPAIRED:
+		var routes := _routes(graph, from, to)
+		if routes.is_empty():
+			return null
+		return TerrainCost.ordinary_terrain_cost(cell, "major", routes, mobility, ground, data)
+	if mobility != "leg":
+		return null
+	var frozen := ice(state)
+	var ferry: bool = not frozen and (ferry_at(state, side, from) or ferry_at(state, side, to))
+	if not (frozen or bridge == DESTROYED or ferry):
+		return null
+	if TerrainCost.ground_cell_cost(cell, mobility, ground, data) == null:
+		return null
+	return "all"

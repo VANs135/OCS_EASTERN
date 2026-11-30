@@ -21,7 +21,9 @@ static func run(ctx: Dictionary) -> void:
 	var data: Dictionary = bundle.value
 	_geometry(expect, data)
 	_decisions(expect, data)
+	_crossing(expect, data)
 	_movement(expect, data)
+	_crossing_move(expect, data)
 
 
 static func _geometry(expect: Callable, data: Dictionary) -> void:
@@ -79,6 +81,40 @@ static func _decisions(expect: Callable, data: Dictionary) -> void:
 		"不能对未提出的桥作答")
 
 
+static func _crossing(expect: Callable, data: Dictionary) -> void:
+	var graph: Dictionary = data.view.mapGraph
+	var dry := {"weatherHistory": {"ice": false}, "ferries": []}
+	var intact: Variant = DnieperVolga.crossing_cost(dry, graph, "soviet", "D24.4", "D25.4", "leg", "dry")
+	expect.call(intact is float and is_equal_approx(float(intact), 0.5),
+		"完好桥按公路 0.5 MP 过河 · 实 %s" % str(intact))
+	expect.call(DnieperVolga.crossing_cost(dry, graph, "soviet", "D14.3", "D15.3", "leg", "dry") == null,
+		"无桥无渡口无冰时不能过伏尔加级河")
+	expect.call(DnieperVolga.crossing_cost(dry, graph, "soviet", "D14.3", "D15.3", "track", "dry") == null,
+		"履带单位不能过无桥伏尔加级河")
+
+	var blown := {"weatherHistory": {"ice": false}, "ferries": [],
+		"volgaBridges": {BRIDGE: {"condition": "destroyed", "firstApproach": "resolved"}}}
+	expect.call(DnieperVolga.crossing_cost(blown, graph, "soviet", "D24.4", "D25.4", "leg", "dry") == "all",
+		"Leg 可经炸桥过河并耗尽移动力")
+	expect.call(DnieperVolga.crossing_cost(blown, graph, "soviet", "D24.4", "D25.4", "track", "dry") == null,
+		"履带单位不能经炸桥过河")
+
+	var frozen := {"weatherHistory": {"ice": true}, "ferries": []}
+	expect.call(DnieperVolga.crossing_cost(frozen, graph, "soviet", "D14.3", "D15.3", "leg", "dry") == "all",
+		"冰面 Leg 可过无桥伏尔加级河")
+	expect.call(DnieperVolga.crossing_cost(frozen, graph, "soviet", "D14.3", "D15.3", "track", "dry") == null,
+		"冰面也只有 Leg 可过无桥伏尔加级河")
+
+	var ferried := {"weatherHistory": {"ice": false}, "ferries": [
+		{"id": "ferry:1", "hex": "D14.3", "side": "soviet", "pontoonId": "p"}]}
+	expect.call(DnieperVolga.crossing_cost(ferried, graph, "soviet", "D14.3", "D15.3", "leg", "dry") == "all",
+		"本方渡口让 Leg 过河")
+	expect.call(DnieperVolga.crossing_cost(ferried, graph, "axis", "D14.3", "D15.3", "leg", "dry") == null,
+		"渡口只供拥有方使用")
+	expect.call(DnieperVolga.crossing_cost(ferried, graph, "soviet", "D14.3", "D15.3", "track", "dry") == null,
+		"渡口只供 Leg 使用")
+
+
 static func _movement(expect: Callable, data: Dictionary) -> void:
 	var record := _record(data)
 	record.state.opening.units = {
@@ -108,6 +144,36 @@ static func _movement(expect: Callable, data: Dictionary) -> void:
 		"expectedRevision": blown.value.record.revision, "action": {"type": "move-campaign-ground",
 			"movers": [{"id": "campaign-setup:2"}], "path": ["D24.4"]}}, data)
 	expect.call(again.ok, again.get("message", "第二次进入不再要求炸桥决定"))
+
+
+static func _crossing_move(expect: Callable, data: Dictionary) -> void:
+	var record := _record(data)
+	record.state.volgaBridges = {BRIDGE: {"condition": "destroyed", "firstApproach": "resolved"}}
+	record.state.opening.units = {
+		"campaign-setup:1": _unit(data.opening.units["campaign-setup:1"], "D25.4")}
+	var leg := DnieperMovement.check(record.state, "soviet", "campaign-setup:1", ["D24.4"], data)
+	expect.call(leg.ok, leg.get("message", "Leg 可经炸桥过河"))
+	if leg.ok:
+		expect.call(is_equal_approx(float(leg.spent), 3.0), "炸桥横渡耗尽 3 MP · 实 %s" % str(leg.spent))
+
+	var truck_record := _record(data)
+	truck_record.state.volgaBridges = {BRIDGE: {"condition": "destroyed", "firstApproach": "resolved"}}
+	truck_record.state.opening.units = {
+		"campaign-setup:8": _unit(data.opening.units["campaign-setup:8"], "D25.4")}
+	truck_record.state.opening.units["campaign-setup:8"]["fueled"] = true
+	var truck := DnieperMovement.check(truck_record.state, "soviet", "campaign-setup:8", ["D24.4"], data)
+	expect.call(not truck.ok and truck.errorCode == "movement_passable",
+		"履带单位不能经炸桥过河")
+
+	var intact_record := _record(data)
+	intact_record.state.volgaBridges = {BRIDGE: {"condition": "intact", "firstApproach": "resolved"}}
+	intact_record.state.opening.units = {
+		"campaign-setup:8": _unit(data.opening.units["campaign-setup:8"], "D25.4")}
+	intact_record.state.opening.units["campaign-setup:8"]["fueled"] = true
+	var intact: Dictionary = DnieperMovement.check(intact_record.state, "soviet", "campaign-setup:8", ["D24.4"], data)
+	expect.call(intact.ok, intact.get("message", "履带单位可走完好桥"))
+	if intact.ok:
+		expect.call(is_equal_approx(float(intact.spent), 0.5), "完好桥按公路 0.5 MP · 实 %s" % str(intact.spent))
 
 
 static func _record(data: Dictionary) -> Dictionary:

@@ -208,7 +208,11 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 		# OCS v4.3 §4.5b、§5.8a：友方抵消不解除战略模式的原始敌方 ZOC 限制。
 		if mode == "strat" and to in facts.enemyZoc:
 			return _refuse("movement_strategic_zoc", "战略模式不能进入敌方 ZOC")
-		var step: Variant = TerrainCost.campaign_ordinary_step_cost(graph, from, to, mobility, weather, data)
+		var step: Variant
+		if DnieperVolga.is_volga(graph, from, to):
+			step = DnieperVolga.crossing_cost(state, graph, actor, from, to, mobility, weather, data)
+		else:
+			step = TerrainCost.campaign_ordinary_step_cost(graph, from, to, mobility, weather, data)
 		if step == null:
 			return _refuse("movement_passable", "没有可通行的格边")
 		# OCS 地面移动：第一步不够付时可耗尽剩余 MP，但只能停在那一格。
