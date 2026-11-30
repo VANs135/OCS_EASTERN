@@ -193,3 +193,56 @@ static func crossing_cost(state: Dictionary, graph: Dictionary, side: String, fr
 	if TerrainCost.ground_cell_cost(cell, mobility, ground, data) == null:
 		return null
 	return "all"
+
+
+const KHERSON_EDGE := "D14.3|D15.3"
+const ADVANCE_RE_LIMIT := 3
+
+
+static func is_kherson(graph: Dictionary, from: String, to: String) -> bool:
+	return TerrainCost.edge_key(from, to) == KHERSON_EDGE
+
+
+## TTW 1.4c：完好/修复桥任何单位可攻；炸桥、渡口仅 Leg；无桥无渡口还须冰面；
+## 赫尔松铁路渡口仅 Leg 可攻（Q02）。
+static func attack_eligible(state: Dictionary, graph: Dictionary, side: String, from: String, to: String,
+		mobility: String) -> bool:
+	if not is_volga(graph, from, to):
+		return true
+	if is_kherson(graph, from, to):
+		return mobility == "leg"
+	var bridge := condition(state, graph, from, to)
+	if bridge == INTACT or bridge == REPAIRED:
+		return true
+	if mobility != "leg":
+		return false
+	if bridge == DESTROYED:
+		return true
+	var ferry: bool = not ice(state) and (ferry_at(state, side, from) or ferry_at(state, side, to))
+	return ferry or ice(state)
+
+
+## TTW 1.4c（p.33 规则复述框）：跨渡口攻击力 ×¼；完好/修复桥不享此减力。
+static func ferry_attack_factor(state: Dictionary, graph: Dictionary, side: String, from: String,
+		to: String) -> float:
+	if not is_volga(graph, from, to):
+		return 1.0
+	var bridge := condition(state, graph, from, to)
+	if bridge == INTACT or bridge == REPAIRED or ice(state):
+		return 1.0
+	if ferry_at(state, side, from) or ferry_at(state, side, to):
+		return 0.25
+	return 1.0
+
+
+## TTW 1.4c：完好/修复桥任何单位可撤；冻结时仅 Leg 可撤；渡口与赫尔松铁路渡口不可撤退。
+static func retreat_eligible(state: Dictionary, graph: Dictionary, from: String, to: String,
+		mobility: String) -> bool:
+	if not is_volga(graph, from, to):
+		return true
+	if is_kherson(graph, from, to):
+		return false
+	var bridge := condition(state, graph, from, to)
+	if bridge == INTACT or bridge == REPAIRED:
+		return true
+	return mobility == "leg" and ice(state)

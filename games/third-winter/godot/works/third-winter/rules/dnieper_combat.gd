@@ -15,6 +15,7 @@ const CombatRolls := preload("res://works/third-winter/rules/combat_rolls.gd")
 const CombatResult := preload("res://works/third-winter/rules/combat_result.gd")
 const CombatTerrain := preload("res://works/third-winter/rules/combat_terrain.gd")
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
+const DnieperVolga := preload("res://works/third-winter/rules/dnieper_volga.gd")
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
 const Losses := preload("res://works/third-winter/rules/dnieper_combat_losses.gd")
 const DnieperVictory := preload("res://works/third-winter/rules/dnieper_victory.gd")
@@ -60,7 +61,7 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 		TYPE_RESOLVE:
 			return _resolve_combat_result(state, actor, action, data)
 		TYPE_ADVANCE:
-			return _advance_combat(state, actor)
+			return _advance_combat(state, actor, data)
 		TYPE_EXPLOIT_END:
 			return _complete_exploitation(state, actor)
 		TYPE_CLEANUP_END:
@@ -638,6 +639,7 @@ static func _declare_combat(state: Dictionary, actor: String, action: Dictionary
 	if not raw_attackers is Array or (raw_attackers as Array).is_empty():
 		return Result.failure("combat_attacker_empty", "战斗至少需要一枚攻方单位")
 	var neighbors: Dictionary = data.get("view", {}).get("mapGraph", {}).get("neighbors", {})
+	var graph: Dictionary = data.get("view", {}).get("mapGraph", {})
 	var definitions: Dictionary = data.get("view", {}).get("catalog", {}).get("definitions", {})
 	var attackers := []
 	var seen := {}
@@ -659,6 +661,10 @@ static func _declare_combat(state: Dictionary, actor: String, action: Dictionary
 		var hex := str(unit.get("hex", ""))
 		if hex == "" or not (target in (neighbors.get(hex, []) as Array)):
 			return Result.failure("combat_attacker", "攻方单位必须与目标格相邻：%s" % unit_id)
+		# TTW 1.4c：跨伏尔加级河攻击的资格由桥况/渡口/冰面决定。
+		if not DnieperVolga.attack_eligible(state, graph, actor, hex, target,
+				str(unit.get("mobility", "leg"))):
+			return Result.failure("combat_volga_crossing", "跨伏尔加级河攻击资格不符：%s" % unit_id)
 		attackers.append(unit_id)
 	var terrains: Array = data.get("view", {}).get("mapGraph", {}).get("terrains", {}).get(target, [])
 	var terrain := str(action.get("terrain", ""))
@@ -676,7 +682,14 @@ static func _declare_combat(state: Dictionary, actor: String, action: Dictionary
 		var side_terrain := terrain
 		if attacking_terrain is Dictionary and (attacking_terrain as Dictionary).has(origin):
 			side_terrain = str(attacking_terrain[origin])
-		attack += CombatTerrain.combat_strength(_facts(unit, definitions, true, side_terrain, frozen, true))
+		# TTW 1.4c：跨伏尔加级河按 Major 河倍率减力；跨渡口再 ×¼。
+		var volga := DnieperVolga.is_volga(graph, origin, target)
+		if volga:
+			side_terrain = "major-river"
+		var strength := CombatTerrain.combat_strength(_facts(unit, definitions, true, side_terrain, frozen, true))
+		if volga:
+			strength *= DnieperVolga.ferry_attack_factor(state, graph, actor, origin, target)
+		attack += strength
 	var supply_res := _pay_combat_supply(state, actor, action, attackers, defenders, units, data)
 	if not supply_res.ok:
 		return supply_res
@@ -950,7 +963,7 @@ static func _execute_retreat(state: Dictionary, side: String, involved: Array, d
 	var settled := state
 	for route: Dictionary in resolved:
 		for index in range((route.path as Array).size()):
-			var step_res := _retreat_step(settled, side, route, index, raw_zoc)
+			var step_res := _retreat_step(settled, side, route, index, raw_zoc, data)
 			if not step_res.get("ok", false):
 				return step_res
 			settled = step_res.value
@@ -1006,7 +1019,7 @@ static func _retreat_path(state: Dictionary, side: String, origin: String, dista
 
 ## 进入一格：先结算 ZOC 步损与 DG，再落位；恰好同格的友军战斗单位一并 DG（9.12e）。
 static func _retreat_step(state: Dictionary, side: String, route: Dictionary, index: int,
-		raw_zoc: Dictionary) -> Dictionary:
+		raw_zoc: Dictionary, data: Dictionary) -> Dictionary:
 	var path: Array = route.get("path", [])
 	if index < 0 or index >= path.size():
 		return Result.failure("combat_retreat", "撤退步号越界")
@@ -1017,6 +1030,13 @@ static func _retreat_step(state: Dictionary, side: String, route: Dictionary, in
 			moving.append(id)
 	if moving.is_empty():
 		return Result.success(state)
+	# TTW 1.4c：完好/修复桥任何单位可撤；冻结时仅 Leg 可撤；渡口与赫尔松渡口不可撤退。
+	var graph: Dictionary = data.get("view", {}).get("mapGraph", {})
+	var from := str(state.opening.units[moving[0]].get("hex", ""))
+	for id: String in moving:
+		var mobility := str(state.opening.units[id].get("mobility", "leg"))
+		if not DnieperVolga.retreat_eligible(state, graph, from, to, mobility):
+			return Result.failure("combat_retreat", "该单位不能经此伏尔加级河岸撤退")
 	if not _retreat_hex_ok(state.opening.units, to, side):
 		return Result.failure("combat_retreat", "撤退穿过敌占格")
 	# OCS v4.3 §5.8a：战斗力为零的战略单位被迫撤入原始敌方 ZOC 时整枚消灭。
@@ -1127,7 +1147,7 @@ static func _enter_target(next: Dictionary, current: Dictionary) -> void:
 
 
 ## 进击：攻方幸存单位进入目标格，夺取控制键。
-static func _advance_combat(state: Dictionary, actor: String) -> Dictionary:
+static func _advance_combat(state: Dictionary, actor: String, data: Dictionary) -> Dictionary:
 	var combat: Variant = state.get("combat")
 	if not combat is Dictionary:
 		return Result.failure("combat_missing", "当前没有进行中的战斗")
@@ -1140,6 +1160,24 @@ static func _advance_combat(state: Dictionary, actor: String) -> Dictionary:
 	var target := str(current.get("target", ""))
 	if _occupied_by(next.opening.units, target, str(current.get("defender", ""))):
 		return Result.failure("combat_advance_occupied", "目标格仍有守方，不能推进")
+	# TTW 1.4c：战后推进每条伏尔加级河岸每阶段 ≤3 RE（跨阶段重置）。
+	var graph: Dictionary = data.get("view", {}).get("mapGraph", {})
+	var ledger := {}
+	var stored: Variant = state.get("volgaAdvance")
+	if stored is Dictionary and str((stored as Dictionary).get("phase", "")) == str(state.get("cursor", {}).get("phase", "")):
+		ledger = (stored as Dictionary).get("re", {}).duplicate()
+	for id: String in current.get("attackers", []):
+		if not next.opening.units.has(id):
+			continue
+		var unit: Dictionary = next.opening.units[id]
+		if str(unit.get("hex", "")) == "":
+			continue
+		if DnieperVolga.is_volga(graph, str(unit.get("hex", "")), target):
+			var key := DnieperVolga.TerrainCost.edge_key(str(unit.get("hex", "")), target)
+			var used := int(ledger.get(key, 0)) + int(unit.get("currentRe", unit.get("printedRe", 0)))
+			if used > DnieperVolga.ADVANCE_RE_LIMIT:
+				return Result.failure("combat_advance_volga", "跨伏尔加级河推进超过每阶段 3 RE")
+			ledger[key] = used
 	for id: String in current.get("attackers", []):
 		if not next.opening.units.has(id):
 			continue
@@ -1147,6 +1185,10 @@ static func _advance_combat(state: Dictionary, actor: String) -> Dictionary:
 		if str(unit.get("hex", "")) == "":
 			continue
 		unit["hex"] = target
+	if not ledger.is_empty():
+		next["volgaAdvance"] = {"phase": str(state.get("cursor", {}).get("phase", "")), "re": ledger}
+	elif stored != null:
+		next.erase("volgaAdvance")
 	var controls: Dictionary = next.opening.get("hexControl", {})
 	if controls.has(target):
 		controls[target] = actor

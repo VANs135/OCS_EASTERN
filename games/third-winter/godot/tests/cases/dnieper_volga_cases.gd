@@ -5,6 +5,7 @@ extends RefCounted
 const ScorpionData := preload("res://scripts/data/scorpion_opening_data.gd")
 const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaign.gd")
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
+const DnieperCombat := preload("res://works/third-winter/rules/dnieper_combat.gd")
 const DnieperVolga := preload("res://works/third-winter/rules/dnieper_volga.gd")
 
 const SCENARIO := "01-dnepr-battles"
@@ -24,6 +25,8 @@ static func run(ctx: Dictionary) -> void:
 	_crossing(expect, data)
 	_movement(expect, data)
 	_crossing_move(expect, data)
+	_combat_crossing(expect, data)
+	_advance(expect, data)
 
 
 static func _geometry(expect: Callable, data: Dictionary) -> void:
@@ -174,6 +177,79 @@ static func _crossing_move(expect: Callable, data: Dictionary) -> void:
 	expect.call(intact.ok, intact.get("message", "履带单位可走完好桥"))
 	if intact.ok:
 		expect.call(is_equal_approx(float(intact.spent), 0.5), "完好桥按公路 0.5 MP · 实 %s" % str(intact.spent))
+
+
+static func _combat_crossing(expect: Callable, data: Dictionary) -> void:
+	var graph: Dictionary = data.view.mapGraph
+	var intact := {"weatherHistory": {"ice": false}, "ferries": [],
+		"volgaBridges": {BRIDGE: {"condition": "intact", "firstApproach": "resolved"}}}
+	expect.call(DnieperVolga.attack_eligible(intact, graph, "soviet", "D24.4", "D25.4", "track"),
+		"完好桥任何机动方式可攻")
+	var blown := {"weatherHistory": {"ice": false}, "ferries": [],
+		"volgaBridges": {BRIDGE: {"condition": "destroyed", "firstApproach": "resolved"}}}
+	expect.call(DnieperVolga.attack_eligible(blown, graph, "soviet", "D24.4", "D25.4", "leg"),
+		"Leg 可经炸桥攻击")
+	expect.call(not DnieperVolga.attack_eligible(blown, graph, "soviet", "D24.4", "D25.4", "track"),
+		"履带不能经炸桥攻击")
+	var dry := {"weatherHistory": {"ice": false}, "ferries": []}
+	expect.call(not DnieperVolga.attack_eligible(dry, graph, "soviet", "D11.2", "D11.3", "leg"),
+		"无桥无渡口且未冻结时 Leg 也不能攻击")
+	var frozen := {"weatherHistory": {"ice": true}, "ferries": []}
+	expect.call(DnieperVolga.attack_eligible(frozen, graph, "soviet", "D11.2", "D11.3", "leg"),
+		"冻结后 Leg 可攻无桥河岸")
+	expect.call(DnieperVolga.attack_eligible(dry, graph, "soviet", "D14.3", "D15.3", "leg"),
+		"赫尔松铁路渡口 Leg 可攻")
+	expect.call(not DnieperVolga.attack_eligible(dry, graph, "soviet", "D14.3", "D15.3", "track"),
+		"赫尔松铁路渡口非 Leg 不可攻")
+
+	expect.call(is_equal_approx(DnieperVolga.ferry_attack_factor(intact, graph, "soviet", "D24.4", "D25.4"), 1.0),
+		"完好桥攻击力不按渡口减")
+	var ferried := {"weatherHistory": {"ice": false}, "ferries": [
+		{"id": "ferry:1", "hex": "D14.3", "side": "soviet", "pontoonId": "p"}]}
+	expect.call(is_equal_approx(DnieperVolga.ferry_attack_factor(ferried, graph, "soviet", "D14.3", "D15.3"), 0.25),
+		"跨渡口攻击力 ×¼")
+	expect.call(is_equal_approx(DnieperVolga.ferry_attack_factor(ferried, graph, "axis", "D14.3", "D15.3"), 1.0),
+		"非拥有方不享渡口过河，也不按渡口减力")
+
+	expect.call(DnieperVolga.retreat_eligible(intact, graph, "D24.4", "D25.4", "track"),
+		"完好桥任何单位可撤退")
+	expect.call(not DnieperVolga.retreat_eligible(blown, graph, "D24.4", "D25.4", "leg"),
+		"未冻结时 Leg 也不能经炸桥撤退")
+	expect.call(DnieperVolga.retreat_eligible(frozen, graph, "D11.2", "D11.3", "leg"),
+		"冻结时 Leg 可经伏尔加级河岸撤退")
+	expect.call(not DnieperVolga.retreat_eligible(frozen, graph, "D14.3", "D15.3", "leg"),
+		"赫尔松铁路渡口不可撤退")
+	var step := _record(data)
+	step.state.opening.units = {
+		"campaign-setup:1": _unit(data.opening.units["campaign-setup:1"], "D24.4")}
+	var route := {"units": ["campaign-setup:1"], "path": ["D24.3"]}
+	var refused := DnieperCombat._retreat_step(step.state, "soviet", route, 0, {}, data)
+	expect.call(not refused.ok, "撤退步接入伏尔加限制（D24.4–D24.3 无桥不撤）")
+	route.path = ["D25.4"]
+	var allowed := DnieperCombat._retreat_step(step.state, "soviet", route, 0, {}, data)
+	expect.call(allowed.ok, allowed.get("message", "完好桥可撤退"))
+
+
+static func _advance(expect: Callable, data: Dictionary) -> void:
+	var record := _record(data)
+	record.state.cursor = {"first": "soviet", "phasing": "soviet", "phase": "combat"}
+	record.state.opening.units = {
+		"campaign-setup:1": _unit(data.opening.units["campaign-setup:1"], "D25.4"),
+		"campaign-setup:2": _unit(data.opening.units["campaign-setup:2"], "D25.4"),
+		"campaign-setup:8": _unit(data.opening.units["campaign-setup:8"], "D25.4")}
+	record.state.combat = {"step": "advance", "attacker": "soviet", "defender": "axis",
+		"target": "D24.4", "attackers": ["campaign-setup:1", "campaign-setup:2"]}
+	var over := DnieperCombat.apply(record.state, "soviet",
+		{"type": "advance-campaign-combat"}, data)
+	expect.call(not over.ok and over.errorCode == "combat_advance_volga",
+		"跨伏尔加级河推进超过 3 RE 被拒")
+	record.state.combat.attackers = ["campaign-setup:1"]
+	var one := DnieperCombat.apply(record.state, "soviet",
+		{"type": "advance-campaign-combat"}, data)
+	expect.call(one.ok, one.get("message", "3 RE 以内可推进"))
+	if one.ok:
+		expect.call(str(one.value.opening.units["campaign-setup:1"].hex) == "D24.4", "推进落到对岸")
+		expect.call(int(one.value.volgaAdvance.re[BRIDGE]) == 3, "推进账记入该河岸 3 RE")
 
 
 static func _record(data: Dictionary) -> Dictionary:
