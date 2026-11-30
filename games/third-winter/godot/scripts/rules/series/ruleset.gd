@@ -13,6 +13,14 @@ const GROUND_MODES := "ground.modes"
 const GROUND_STACKING := "ground.stacking"
 const SUPPLY_TRACE := "supply.trace"
 const SUPPLY_ATTRITION := "supply.attrition"
+const NAVAL_SHIPS := "naval.ships"
+const NAVAL_CARRIERS := "naval.carriers"
+const NAVAL_COMBAT := "naval.combat"
+const NAVAL_LANDING_CRAFT := "naval.landing-craft"
+const NAVAL_AMPHIBIOUS := "naval.amphibious"
+const NAVAL_BEACH_ASSAULT := "naval.beach-assault"
+const NAVAL_PORTS := "naval.ports"
+const NAVAL_SEALIFT := "naval.sealift"
 
 const RULES := {
 	GROUND_TERRAIN: {
@@ -34,6 +42,38 @@ const RULES := {
 	SUPPLY_ATTRITION: {
 		"source": "OCS v4.3 §12.8b–c、Charts p.2", "window": "补给阶段断补损耗",
 		"script": preload("res://scripts/rules/series/attrition.gd"),
+	},
+	NAVAL_SHIPS: {
+		"source": "OCS v4.3 §18.1", "window": "海军移动与堆叠",
+		"script": preload("res://scripts/rules/series/naval/ships.gd"),
+	},
+	NAVAL_CARRIERS: {
+		"source": "OCS v4.3 §18.2", "window": "航母整备与炮击限制",
+		"script": preload("res://scripts/rules/series/naval/carriers.gd"),
+	},
+	NAVAL_COMBAT: {
+		"source": "OCS v4.3 §18.3", "window": "海军轰炸、反舰与舰船 AA",
+		"script": preload("res://scripts/rules/series/naval/combat.gd"),
+	},
+	NAVAL_LANDING_CRAFT: {
+		"source": "OCS v4.3 §18.4", "window": "登陆艇装载、DUKW 与 LST 港口",
+		"script": preload("res://scripts/rules/series/naval/landing_craft.gd"),
+	},
+	NAVAL_AMPHIBIOUS: {
+		"source": "OCS v4.3 §18.5", "window": "两栖登陆与 ALT",
+		"script": preload("res://scripts/rules/series/naval/amphibious.gd"),
+	},
+	NAVAL_BEACH_ASSAULT: {
+		"source": "OCS v4.3 §18.6", "window": "滩头突击结算",
+		"script": preload("res://scripts/rules/series/naval/beach_assault.gd"),
+	},
+	NAVAL_PORTS: {
+		"source": "OCS v4.3 §19.0a–e", "window": "港口容量、伤害、修理与补给源",
+		"script": preload("res://scripts/rules/series/naval/ports.gd"),
+	},
+	NAVAL_SEALIFT: {
+		"source": "OCS v4.3 §19.0f", "window": "海运容量与两港限制",
+		"script": preload("res://scripts/rules/series/naval/sealift.gd"),
 	},
 }
 

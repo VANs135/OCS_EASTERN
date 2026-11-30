@@ -19,6 +19,8 @@ const TABLES := {
 	"crt": {"rule": "OCS v4.3 §9.9", "overridableAt": []},
 	"barrage": {"rule": "OCS v4.3 §9.4", "overridableAt": []},
 	"facility": {"rule": "OCS v4.3 §13.8d", "overridableAt": []},
+	"alt": {"rule": "OCS v4.3 §18.5f", "overridableAt": []},
+	"portDamage": {"rule": "OCS v4.3 §19.0b", "overridableAt": []},
 }
 
 

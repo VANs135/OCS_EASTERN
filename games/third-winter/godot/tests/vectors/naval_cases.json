@@ -1,0 +1,59 @@
+{
+  "source": "packages/series/tests/naval-*.test.mjs",
+  "count": 45,
+  "tests": [
+    {"source": "naval-ships.test.mjs", "name": "18.1a/12.0 舰船与登陆艇不消耗补给", "case": "naval_ships_cases.gd", "func": "_test_no_supply"},
+    {"source": "naval-ships.test.mjs", "name": "18.1b/4.8c 舰船堆叠：数量不限，不得与敌方舰船或敌方战斗单位同格", "case": "naval_ships_cases.gd", "func": "_test_stacking"},
+    {"source": "naval-ships.test.mjs", "name": "18.1c 舰船只能进全海域格；登陆艇可进沿海格与河口相邻格", "case": "naval_ships_cases.gd", "func": "_test_terrain"},
+    {"source": "naval-ships.test.mjs", "name": "18.1e 舰船在移动/反应/进击阶段均可移动，每格 1MP，无需预备标记", "case": "naval_ships_cases.gd", "func": "_test_phases"},
+    {"source": "naval-ships.test.mjs", "name": "18.1f 速度：普通 20、慢速 10；受损单舰转慢速，受损多舰保持原速", "case": "naval_ships_cases.gd", "func": "_test_movement_budget"},
+    {"source": "naval-ships.test.mjs", "name": "18.1d DG 只在清理阶段清除，且不改变印刷数值", "case": "naval_ships_cases.gd", "func": "_test_dg_cleanup"},
+    {"source": "naval-ships.test.mjs", "name": "18.3d-C 第一次 DG 只放标记，第二次 DG 转为一次命中", "case": "naval_ships_cases.gd", "func": "_test_dg_transition"},
+    {"source": "naval-ships.test.mjs", "name": "18.3d-A 命中：第一次翻面并附带 DG，第二次沉没；受损舰不可修理", "case": "naval_ships_cases.gd", "func": "_test_hit_transition"},
+    {"source": "naval-ships.test.mjs", "name": "18.2b 航母整备：正常按容量，受损只整备 2 架", "case": "naval_ships_cases.gd", "func": "_test_carrier_refit"},
+    {"source": "naval-ships.test.mjs", "name": "18.2d 有非航母水面舰在射程内时，水面舰不能炮击航母；岸防火炮不受限", "case": "naval_ships_cases.gd", "func": "_test_carrier_bombard"},
+
+    {"source": "naval-combat.test.mjs", "name": "18.3a/10.0e-C/E 海军轰炸只在移动/反应/进击的轰炸环节，战斗阶段禁止", "case": "naval_combat_cases.gd", "func": "_test_bombard_window"},
+    {"source": "naval-combat.test.mjs", "name": "18.3a 每舰每阶段一次；18.3a-B 每舰每回合对地面单位一次", "case": "naval_combat_cases.gd", "func": "_test_bombard_limits"},
+    {"source": "naval-combat.test.mjs", "name": "18.3g 岸防火炮：对舰不耗补且不得同时对地；对地按正常火炮规则并耗补", "case": "naval_combat_cases.gd", "func": "_test_coastal_artillery"},
+    {"source": "naval-combat.test.mjs", "name": "18.3b Charts 对地减损：1/2 与 [1/2] 改 DG、1 改 1/2、2 改 1；设施不降效", "case": "naval_combat_cases.gd", "func": "_test_ground_barrage"},
+    {"source": "naval-combat.test.mjs", "name": "18.3c 反舰强度：飞机轰炸值 ×2，汇总后除以目标防护值（未印 = 1）", "case": "naval_combat_cases.gd", "func": "_test_volley"},
+    {"source": "naval-combat.test.mjs", "name": "18.3c-D 舰船目标由攻击方选，登陆艇随机且整堆视为一艘；每舰每阶段只被选一次", "case": "naval_combat_cases.gd", "func": "_test_target_rule"},
+    {"source": "naval-combat.test.mjs", "name": "18.3e 鱼雷机只能炸舰、不能炸陆地；登陆艇是否算舰登记留白", "case": "naval_combat_cases.gd", "func": "_test_torpedo"},
+    {"source": "naval-combat.test.mjs", "name": "18.3f 舰船 AA 计入该格所有空军任务；同格多舰叠加方式未定，须注入", "case": "naval_combat_cases.gd", "func": "_test_ship_aa"},
+    {"source": "naval-combat.test.mjs", "name": "18.3g-C 舰船炸岸防火炮：视为有观察员；军力损失摧毁单位，DG 忽略", "case": "naval_combat_cases.gd", "func": "_test_coastal_result"},
+
+    {"source": "naval-landing.test.mjs", "name": "18.4a-b 登陆艇不计入堆叠；慢速 10 格，DUKW 8 格；三个移动阶段可动", "case": "naval_landing_cases.gd", "func": "_test_craft_basics"},
+    {"source": "naval-landing.test.mjs", "name": "18.4c 装载：仅港口格、容量上限、货物装载前未移动", "case": "naval_landing_cases.gd", "func": "_test_craft_load"},
+    {"source": "naval-landing.test.mjs", "name": "18.4e DUKW 双形态：运输点形态只装 SP，装/卸 2MP；形态切换 ALT 与 MA 变化", "case": "naval_landing_cases.gd", "func": "_test_dukw"},
+    {"source": "naval-landing.test.mjs", "name": "18.4f LST 转港口：仅沿海/河口、ALT 掷骰、同格无其他港口；1SP 补给源且不可轰炸", "case": "naval_landing_cases.gd", "func": "_test_lst_port"},
+    {"source": "naval-landing.test.mjs", "name": "18.3d-B 登陆艇命中：每命中损失 1 点；LST 转为降点登陆艇；同格登陆艇再 DG", "case": "naval_landing_cases.gd", "func": "_test_craft_hit"},
+    {"source": "naval-landing.test.mjs", "name": "18.5 两栖登陆：只在无守军沿海格、移动阶段、卸载战斗单位并结束移动", "case": "naval_landing_cases.gd", "func": "_test_amphibious_land"},
+    {"source": "naval-landing.test.mjs", "name": "18.5d/g 港口容量登陆免 ALT，且可在反应/进击阶段", "case": "naval_landing_cases.gd", "func": "_test_port_landing"},
+    {"source": "naval-landing.test.mjs", "name": "18.5f ALT：每个登陆格每组掷 2d6；多地形取最难需注入排序；表值可注入", "case": "naval_landing_cases.gd", "func": "_test_alt"},
+    {"source": "naval-landing.test.mjs", "name": "18.5h 登陆后移动 1/2 MA 与登陆前免费燃料；未做 ALT 的港口登陆不得移动", "case": "naval_landing_cases.gd", "func": "_test_post_landing"},
+    {"source": "naval-landing.test.mjs", "name": "18.6a 滩头突击：战斗阶段、全体战斗模式、同格、总 RE ≤ 3", "case": "naval_landing_cases.gd", "func": "_test_beach_assault"},
+    {"source": "naval-landing.test.mjs", "name": "18.6a-B/C/F 滩头突击：补给出自同格/相邻登陆艇；虚拟格边 ×1/2；选项强制步损", "case": "naval_landing_cases.gd", "func": "_test_beach_supply_terrain"},
+    {"source": "naval-landing.test.mjs", "name": "18.6a-E/G 未赶走守军则攻击单位与登陆艇全灭；成功可保留进击且不得与已登陆单位合战", "case": "naval_landing_cases.gd", "func": "_test_beach_outcome"},
+    {"source": "naval-landing.test.mjs", "name": "18.6b 防御方可在掷骰/展示/付补前改选 ALT；改选后守军必毁、无登陆后移动、不耗补", "case": "naval_landing_cases.gd", "func": "_test_defender_alt"},
+
+    {"source": "naval-ports.test.mjs", "name": "19.0b 命中 0–4 按 100/80/60/40/20% 降容并取整到最近 T；上限 4", "case": "naval_ports_cases.gd", "func": "_test_capacity"},
+    {"source": "naval-ports.test.mjs", "name": "19.0b 有专属伤害记录轨的港口按记录轨，不用通用百分比", "case": "naval_ports_cases.gd", "func": "_test_damage_track"},
+    {"source": "naval-ports.test.mjs", "name": "19.0a 港口格敌方 ZOC 停运容量为 0；追溯补给可用己方单位抵消，海运不可抵消", "case": "naval_ports_cases.gd", "func": "_test_shutdown"},
+    {"source": "naval-ports.test.mjs", "name": "19.0a 装载与卸载共用一个阶段额度，不能同时装满同一 T", "case": "naval_ports_cases.gd", "func": "_test_shared_capacity"},
+    {"source": "naval-ports.test.mjs", "name": "19.0a 容量 >0 时可单体超容一次，且该阶段不能再做其他装卸", "case": "naval_ports_cases.gd", "func": "_test_single_unit"},
+    {"source": "naval-ports.test.mjs", "name": "19.0e 补给源：须由剧本指定；容量 <1SP 或停运则失去资格", "case": "naval_ports_cases.gd", "func": "_test_supply_sources"},
+    {"source": "naval-ports.test.mjs", "name": "19.0c/d 主动缩减与修理：仅移动阶段、每港每回合一次、修理 1SP", "case": "naval_ports_cases.gd", "func": "_test_reduce_repair"},
+    {"source": "naval-ports.test.mjs", "name": "9.14h 夺取港口：控制方变更；命中/容量是否重置原文未说，保留并登记留白", "case": "naval_ports_cases.gd", "func": "_test_capture"},
+    {"source": "naval-ports.test.mjs", "name": "18.4f LST 港口不可轰炸、敌方可攻击单位进入即摧毁", "case": "naval_ports_cases.gd", "func": "_test_port_kind"},
+
+    {"source": "naval-sealift.test.mjs", "name": "19.0f 海运：Sea Cap > 0、移动阶段、移动模式、友方港口且无敌方 ZOC", "case": "naval_sealift_cases.gd", "func": "_test_can_sealift"},
+    {"source": "naval-sealift.test.mjs", "name": "19.0f-C 单位海运前后都不能移动", "case": "naval_sealift_cases.gd", "func": "_test_no_move"},
+    {"source": "naval-sealift.test.mjs", "name": "19.0f-D/E 每点海运容量运 1SP 当量，受两港容量与剩余 Sea Cap 限制", "case": "naval_sealift_cases.gd", "func": "_test_cost_and_capacity"},
+    {"source": "naval-sealift.test.mjs", "name": "19.0f 海运容量记账", "case": "naval_sealift_cases.gd", "func": "_test_accounting"}
+  ],
+  "pendingRules": [
+    {"rule": "18.2c", "note": "TS 侧未实现；不凭空补，待规则原文或后续专规确认"},
+    {"rule": "18.4d", "note": "TS 侧未实现；不凭空补，待规则原文或后续专规确认"}
+  ]
+}
