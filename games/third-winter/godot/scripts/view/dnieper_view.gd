@@ -18,6 +18,7 @@ const RebuildView := preload("res://scripts/view/dnieper_rebuild_view.gd")
 const Reserve := preload("res://works/third-winter/rules/dnieper_reserve.gd")
 const FrontBarrage := preload("res://works/third-winter/rules/dnieper_front_barrage.gd")
 const DnieperMenu := preload("res://scripts/view/dnieper_menu.gd")
+const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaign.gd")
 
 
 static func project(record: Dictionary, selection: Dictionary, data: Dictionary, viewer: String) -> Dictionary:
@@ -272,6 +273,9 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 			and str(state.get("reinforcement", {}).get("window", {}).get("segment", "")) == "supply":
 		var side := str(cursor.get("phasing", ""))
 		var award: Variant = state.get("reinforcement", {}).get("window", {}).get("supplyAward")
+		if award == null and DnieperCampaign.first_turn_skip(data, state, "supply"):
+			return [{"key": "action:%d:supply-skip" % revision, "label": "按剧本 2 跳过补给表（SP 已就位）",
+				"actions": [{"type": DnieperCampaign.SKIP_SUPPLY}]}]
 		if award == null:
 			return [{"key": "action:%d:supply-roll" % revision, "label": "掷补给表（1.7c）",
 				"actions": [{"type": "roll-campaign-supply"}]}]
@@ -285,6 +289,9 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 			and str(state.get("reinforcement", {}).get("window", {}).get("segment", "")) == "variable-replacements":
 		var window: Dictionary = state.get("reinforcement", {}).get("window", {})
 		var award: Variant = window.get("replacementAward")
+		if award == null and DnieperCampaign.first_turn_skip(data, state, "replacements"):
+			return [{"key": "action:%d:replacement-skip" % revision, "label": "按剧本 2 跳过补员表",
+				"actions": [{"type": DnieperCampaign.SKIP_REPLACEMENTS}]}]
 		if award == null:
 			return [{"key": "action:%d:replacement-roll" % revision, "label": "掷补员表（1.7a）",
 				"actions": [{"type": "roll-campaign-replacements"}]}]

@@ -4,7 +4,8 @@ extends Control
 ## 本页只负责入口、模式/剧本元数据和桥接状态，不复制任何规则判定。
 
 const NativeStore := preload("res://scripts/session/native_store.gd")
-const SAVE_SCENARIOS := {"scorpion-08.json": "08-korsun-pocket", "dnieper-01.json": "01-dnepr-battles"}
+const SAVE_SCENARIOS := {"scorpion-08.json": "08-korsun-pocket", "dnieper-01.json": "01-dnepr-battles",
+	"kirovograd-09.json": "09-kirovograd-armor-defense", "gotterdammerung-02.json": "02-gotterdammerung"}
 
 const ACCENT := Color(0.84, 0.65, 0.28)
 const ACCENT_SOFT := Color(0.84, 0.65, 0.28, 0.16)
@@ -69,7 +70,7 @@ const SCENARIOS := [
 	{
 		"id": "02-gotterdammerung", "no": "02", "zh": "诸神黄昏", "en": "Die Götterdämmerung",
 		"date": "1944-01-26", "turns": "27", "maps": "A–D 全图", "kind": "战役",
-		"bridge": "data", "note": "初设数据与专规入口已载入；地图桥接待接。",
+		"bridge": "interactive", "note": "02 与 01 共用战役引擎；初设、首回合跳表与胜利阈值已接原生 GDScript。",
 	},
 	{
 		"id": "03-red-thunder", "no": "03", "zh": "红色雷霆", "en": "Red Thunder",
@@ -522,7 +523,7 @@ func _render_scenario_detail() -> void:
 	enter.disabled = not can_enter
 	enter.pressed.connect(_enter_scenario)
 	_scenario_detail.add_child(enter)
-	var hint := _label("08/09 已接通原生对局；01 可进入只读初设盘面；其余剧本仍为本机夹具。", 12, DIM, true)
+	var hint := _label("08/09 已接通原生对局；01/02 已接战役初设盘面；其余剧本仍为本机夹具。", 12, DIM, true)
 	_scenario_detail.add_child(hint)
 
 
@@ -547,11 +548,14 @@ func _enter_scenario() -> void:
 	# 08 开局、09 初设/首回合与 01 初设盘面都由原生 GDScript 结算；配置关闭时才回落到 Node 桥。
 	var scenario_id := str(scenario.id)
 	var native := _native_enabled() and (scenario_id == "08-korsun-pocket" or scenario_id == "01-dnepr-battles" \
-		or scenario_id == "09-kirovograd-armor-defense")
+		or scenario_id == "09-kirovograd-armor-defense" or scenario_id == "02-gotterdammerung")
 	if native:
 		if scenario_id == "01-dnepr-battles":
 			OS.set_environment("OCS_NATIVE_DATA", "../../../dist/godot/01-opening-data.json")
 			OS.set_environment("OCS_NATIVE_SAVE", "user://dnieper-01.json")
+		elif scenario_id == "02-gotterdammerung":
+			OS.set_environment("OCS_NATIVE_DATA", "../../../dist/godot/02-opening-data.json")
+			OS.set_environment("OCS_NATIVE_SAVE", "user://gotterdammerung-02.json")
 		elif scenario_id == "09-kirovograd-armor-defense":
 			OS.set_environment("OCS_NATIVE_DATA", "../../../dist/godot/09-opening-data.json")
 			OS.set_environment("OCS_NATIVE_SAVE", "user://kirovograd-09.json")

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "02-gotterdammerung",
+  "workId": "third-winter",
+  "name": "诸神的黄昏",
+  "status": "playable",
+  "seriesVersion": "4.3",
+  "implementationVersion": 1,
+  "requiredSeriesRules": [
+    "ground.terrain-cost",
+    "ground.modes",
+    "ground.stacking",
+    "supply.trace",
+    "supply.attrition"
+  ],
+  "provides": ["weather", "opening", "reinforcements", "victory", "map", "oob"],
+  "playArea": { "kind": "all-map" },
+  "data": { "version": "2026-11-30", "fingerprint": "sha256:2e4b42ab0ceb41c8" }
+}

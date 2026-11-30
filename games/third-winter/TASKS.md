@@ -19,6 +19,9 @@
 
 ## 已通过核验
 
+- [x] 2026-11-30，Godot 作品层接入剧本 02「诸神的黄昏」。新增 `works/third-winter/scenarios/02-gotterdammerung/`（`opening.gd`、`gotterdammerung_match.gd`、`gotterdammerung_rules.gd`），复用 01 的 `DnieperCampaign` / `DnieperView` / `DnieperVictory`，只参数化场景号、日期、回合数；`local_session.gd`、`menu.gd`、`native_bridge.gd` 增加 02 分支与 `gotterdammerung-02.json` 存档；`scripts/godot-gotterdammerung-opening-data.mjs` 生成 `dist/godot/02-opening-data.json`（8677 格、936 地面算子、4 在盘飞机 + 99 待放置、345 条增援令，指纹 `2e4b42ab…ff10`），可玩区域读 `scenarios/02-gotterdammerung/scenario.json` 的 `playArea`；`scenario.json` 升 `playable` 并补 `reinforcements`，`work.json` 登记；首回合跳补给表/补员表做成 `skip-campaign-supply-tables` / `skip-campaign-replacement-tables`。Godot 六参数 **6557/6557**。数据缺口逐条见[九剧本数据盘点](docs/2026-11-30-九剧本数据盘点.md) §9.3。
+- 已知差异：按 2026-11-30 决定，02 不登记进 `src/ttw/campaign/play-area.ts`（TS 零改动），`audit:campaign` 对 02 报 `playArea unconfigured` 并 exit 1；01 为 `configured`。该差异不回 TS 修，不改审计闸门，停留为已知项。
+
 - [x] 2026-11-30，§15.2–§15.4、§13.8d 机场施工作品命令接通。新增 `works/third-winter/rules/airfield_work.gd`，按工事命令同形接入 `{type:"work-airfield", operation, hex, unitIds, payments}`；`scorpion_match.gd` 分派，`scorpion_view.gd` 在移动阶段右键菜单列出新建/升级/降级/跑道与 4T／3T／1T 付款行。阶段门、工程单位与格内 1 RE 资格事实、费用扣除、施工后等级写回及 `airfieldCapacityChoice` 均在作品层，资格与拒绝码复用 `scripts/rules/series/airfield_work.gd`。新增 `tests/cases/session_airfield_cases.gd`（新建、降级、跑道、拒绝路径与菜单）。Godot 六参数 **5786/5786**；第三冬 npm **728/730**（仅已知 307、369 外部库漂移）；仓根 `check` 的边界检查与 typecheck 通过，third-winter 测试失败同为上述两项。
 - 数据缺口（只登记，不改地形库与地图素材库）：08 数据包 `view.catalog.definitions` 只有 `Air Strip 1–4` 的美术映射，没有跑道 marker 定义；实库 `build-strip` 会以 `airfield-strip-pool-empty` 拒绝。数据包补齐 marker 定义后，作品命令与菜单即可直接使用。
 
