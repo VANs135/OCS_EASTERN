@@ -44,7 +44,9 @@ static func roll(state: Dictionary, actor: String) -> Dictionary:
 		return draw
 	var next: Dictionary = state.duplicate(true)
 	next["rng"] = draw.value.rng
-	var quota := quota_from_roll(int(draw.value.value))
+	# C-63-64 让取半后 +1；C-65-66 锁死为 0（除非用预备标记，而预备不能被认领）。
+	var quota := maxi(0, quota_from_roll(int(draw.value.value)) \
+		+ int(state.get("kgReactionModifier", 0)))
 	next["kampfgruppeReaction"] = {"quota": quota, "used": [], "supplyPlaced": false,
 		"die": int(draw.value.value)}
 	return Result.success(next)
