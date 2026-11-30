@@ -8,6 +8,7 @@ extends RefCounted
 
 const Result := preload("res://scripts/core/result.gd")
 const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
+const CombatSteps := preload("res://scripts/rules/series/combat_steps.gd")
 const CombatSupply := preload("res://works/third-winter/rules/combat_supply.gd")
 const CombatResult := preload("res://works/third-winter/rules/combat_result.gd")
 const SupplyPayment := preload("res://works/third-winter/rules/sp_payment.gd")
@@ -91,7 +92,7 @@ static func declare(state: Dictionary, actor: String, action: Dictionary, data: 
 	var action_kind: Variant = action.get("kind")
 	var combat := {
 		"target": target, "attacker": actor, "attackers": attackers, "defenders": defenders,
-		"hedgehog": hedgehog, "heldAtStart": held, "step": "defender-supply",
+		"hedgehog": hedgehog, "heldAtStart": held, "step": CombatSteps.initial(),
 	}
 	if action_kind != null:
 		combat["kind"] = action_kind
@@ -128,7 +129,7 @@ static func defend(state: Dictionary, actor: String, action: Dictionary, data: D
 	var next_combat: Dictionary = combat.duplicate(true)
 	next_combat["defenseSupplied"] = supply.value.supplied
 	next_combat["defenseInternalUnits"] = internal.duplicate()
-	next_combat["step"] = "attacker-rating"
+	next_combat["step"] = CombatSteps.next(str(combat.get("step", "")))
 	var next := state.duplicate(true)
 	next["units"] = settled.get("units", state.get("units", {}))
 	next["dumps"] = settled.get("dumps", state.get("dumps", {}))
@@ -145,13 +146,13 @@ static func select_rating(state: Dictionary, actor: String, id: String) -> Dicti
 	if str(combat.get("step", "")) == "attacker-rating" and actor == str(combat.get("attacker", "")) \
 			and combat.get("attackers", []).has(id):
 		next_combat["attackerLeader"] = id
-		next_combat["step"] = "defender-rating"
+		next_combat["step"] = CombatSteps.next(str(combat.get("step", "")))
 	elif str(combat.get("step", "")) != "defender-rating" or actor == str(combat.get("attacker", "")) \
 			or not combat.get("defenders", []).has(id):
 		return Result.failure("combat_rating_order", "须按攻方→守方顺序选择行动值单位")
 	else:
 		next_combat["defenderLeader"] = id
-		next_combat["step"] = "defender-terrain"
+		next_combat["step"] = CombatSteps.next(str(combat.get("step", "")))
 	var next := state.duplicate(true)
 	next["combat"] = next_combat
 	return Result.success(next)
@@ -229,7 +230,7 @@ static func choose_terrain(state: Dictionary, actor: String, action: Dictionary,
 				units[id] = cleared
 	var next_combat: Dictionary = combat.duplicate(true)
 	next_combat["roll"] = roll_value
-	next_combat["step"] = "attacker-result"
+	next_combat["step"] = CombatSteps.next(str(combat.get("step", "")))
 	var next := state.duplicate(true)
 	next["units"] = units
 	next["combat"] = next_combat
@@ -246,7 +247,7 @@ static func pending_decision(state: Dictionary) -> Variant:
 	return decision(state.combat)
 
 
-## 战斗窗口字典（scorpionCombatDecision）：step → 责任方与动作类型。
+## 战斗窗口字典（scorpionCombatDecision）：step 的责任方与动作类型取自通规 combat_steps.gd。
 static func decision(combat: Dictionary) -> Dictionary:
 	var kind: String = str(combat.get("kind", "regular"))
 	if combat.get("retreat") != null:
@@ -254,29 +255,12 @@ static func decision(combat: Dictionary) -> Dictionary:
 			"actor": combat.get("retreat", {}).get("side"), "actionType": "continue-combat-retreat"}
 	var attacker: String = str(combat.get("attacker", ""))
 	var step := str(combat.get("step", ""))
-	match step:
-		"attacker-result":
-			return {"kind": kind, "target": combat.get("target"), "step": step, "actor": attacker,
-				"actionType": "resolve-combat"}
-		"defender-result":
-			return {"kind": kind, "target": combat.get("target"), "step": step, "actor": _opponent(attacker),
-				"actionType": "resolve-combat"}
-		"advance":
-			return {"kind": kind, "target": combat.get("target"), "step": step, "actor": attacker,
-				"actionType": "advance-after-combat"}
-		"defender-supply":
-			return {"kind": kind, "target": combat.get("target"), "step": step, "actor": _opponent(attacker),
-				"actionType": "defend-combat"}
-		"attacker-rating":
-			return {"kind": kind, "target": combat.get("target"), "step": step, "actor": attacker,
-				"actionType": "select-combat-rating"}
-		"defender-rating":
-			return {"kind": kind, "target": combat.get("target"), "step": step, "actor": _opponent(attacker),
-				"actionType": "select-combat-rating"}
-		"defender-terrain":
-			return {"kind": kind, "target": combat.get("target"), "step": step, "actor": _opponent(attacker),
-				"actionType": "choose-combat-terrain"}
-	return {}
+	var owner := CombatSteps.owner(step)
+	if owner.is_empty():
+		return {}
+	return {"kind": kind, "target": combat.get("target"), "step": step,
+		"actor": attacker if owner == "attacker" else _opponent(attacker),
+		"actionType": CombatSteps.action(step)}
 
 
 static func _facts(unit: Dictionary, attacking: bool, terrain: String, frozen: bool,

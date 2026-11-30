@@ -8,6 +8,7 @@ const Constants := preload("res://scripts/rules/series/constants.gd")
 const Manifests := preload("res://scripts/rules/series/contracts/manifest.gd")
 const Fuel := preload("res://works/third-winter/rules/fuel.gd")
 const TableLoader := preload("res://scripts/rules/series/table_loader.gd")
+const CombatSteps := preload("res://scripts/rules/series/combat_steps.gd")
 
 
 static func run(ctx: Dictionary) -> void:
@@ -17,6 +18,7 @@ static func run(ctx: Dictionary) -> void:
 	_check_overrides(expect)
 	_check_refusals(expect)
 	_check_tables(expect)
+	_check_steps(expect)
 	_check_manifests(expect)
 
 
@@ -164,6 +166,23 @@ static func _check_tables(expect: Callable) -> void:
 	var missing := TableLoader.load_table("unknown", ["res://../../../dist"])
 	expect.call(not missing.ok and missing.get("errorCode") == "series:table-missing",
 		"缺表返回稳定错误码")
+
+
+static func _check_steps(expect: Callable) -> void:
+	expect.call(CombatSteps.STEPS.size() == 7, "正规战斗七步登记为 7 步")
+	expect.call(CombatSteps.initial() == "defender-supply", "首步为守方补给")
+	var chain: Array = []
+	var step := CombatSteps.initial()
+	while step != "":
+		chain.append(step)
+		step = CombatSteps.next(step)
+	expect.call(chain == CombatSteps.STEPS, "next 串起完整七步")
+	expect.call(CombatSteps.next("advance") == "", "进击后战斗结束")
+	expect.call(CombatSteps.owner("defender-supply") == "defender"
+		and CombatSteps.owner("attacker-result") == "attacker"
+		and CombatSteps.action("advance") == "advance-after-combat", "责任方与窗口动作固定")
+	expect.call(CombatSteps.owner("unknown") == "" and CombatSteps.action("unknown") == "",
+		"未知步骤无责任方")
 
 
 static func _check_manifests(expect: Callable) -> void:
