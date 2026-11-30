@@ -9,6 +9,7 @@ const Manifests := preload("res://scripts/rules/series/contracts/manifest.gd")
 const Fuel := preload("res://works/third-winter/rules/fuel.gd")
 const TableLoader := preload("res://scripts/rules/series/table_loader.gd")
 const CombatSteps := preload("res://scripts/rules/series/combat_steps.gd")
+const LossOrder := preload("res://scripts/rules/series/combat_loss_order.gd")
 
 
 static func run(ctx: Dictionary) -> void:
@@ -19,6 +20,7 @@ static func run(ctx: Dictionary) -> void:
 	_check_refusals(expect)
 	_check_tables(expect)
 	_check_steps(expect)
+	_check_loss_order(expect)
 	_check_manifests(expect)
 
 
@@ -183,6 +185,22 @@ static func _check_steps(expect: Callable) -> void:
 		and CombatSteps.action("advance") == "advance-after-combat", "责任方与窗口动作固定")
 	expect.call(CombatSteps.owner("unknown") == "" and CombatSteps.action("unknown") == "",
 		"未知步骤无责任方")
+
+
+static func _check_loss_order(expect: Callable) -> void:
+	var remaining := {"a": 2, "b": 1}
+	var spread := LossOrder.validate(remaining, "a", ["a", "b", "a"], 3)
+	expect.call(spread.ok and int(spread.value.allocation.a) == 2
+		and int(spread.value.allocation.b) == 1, "损失先各摊一点再第二点")
+	var leader := LossOrder.validate(remaining, "a", ["b"], 1)
+	expect.call(not leader.ok and leader.get("errorCode") == "loss_order_leader",
+		"首点须由行动值单位承受")
+	var uneven := LossOrder.validate(remaining, "a", ["a", "a"], 2)
+	expect.call(not uneven.ok and uneven.get("errorCode") == "loss_order_round_robin",
+		"第二点前必须均摊")
+	var short := LossOrder.validate(remaining, "a", ["a"], 2)
+	expect.call(not short.ok and short.get("errorCode") == "loss_order_leader",
+		"漏分损失被拒")
 
 
 static func _check_manifests(expect: Callable) -> void:

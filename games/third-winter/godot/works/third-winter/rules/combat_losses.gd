@@ -8,6 +8,7 @@ extends RefCounted
 
 const Result := preload("res://scripts/core/result.gd")
 const StepLoss := preload("res://scripts/rules/series/step_loss.gd")
+const SeriesLossOrder := preload("res://scripts/rules/series/combat_loss_order.gd")
 const SupplyPosition := preload("res://works/third-winter/rules/supply_position.gd")
 const SupplyTrace := preload("res://works/third-winter/rules/supply_trace.gd")
 const Remnants := preload("res://works/third-winter/rules/remnants.gd")
@@ -18,7 +19,7 @@ static func remaining(unit: Dictionary) -> int:
 	return StepLoss.remaining(unit)
 
 
-## §9.11c 军力损失分配校验。order 为逐点承受序列，长度须恰为 required，首点须为 AR 领导单位。
+## §9.11c 军力损失分配校验：参战资格在本层核对，逐轮均摊判定在通规 combat_loss_order.gd。
 ## 返回 Result.success({ allocation: { unitId: steps } })。
 static func validate_loss_order(state: Dictionary, participants: Array, leader: String,
 		order: Array, required: int) -> Dictionary:
@@ -28,19 +29,7 @@ static func validate_loss_order(state: Dictionary, participants: Array, leader: 
 		if unit.is_empty():
 			return Result.failure("loss_participant", "参战算子不在盘面：%s" % id)
 		remaining[id] = StepLoss.remaining(unit)
-	if order.size() != required or (required > 0 and str(order[0]) != str(leader)):
-		return Result.failure("loss_order_leader", "战斗损失须全部分配，且由行动值单位先承受第一点")
-	var assigned := {}
-	for id: String in order:
-		var received: int = int(assigned.get(id, 0))
-		var least := INF
-		for key: String in remaining:
-			if int(assigned.get(key, 0)) < int(remaining[key]):
-				least = minf(least, float(int(assigned.get(key, 0))))
-		if int(remaining.get(id, 0)) <= received or received > least:
-			return Result.failure("loss_order_round_robin", "每枚参战单位先各承受一点，存活单位再承受下一点")
-		assigned[id] = received + 1
-	return Result.success({"allocation": assigned})
+	return SeriesLossOrder.validate(remaining, str(leader), order, required)
 
 
 ## 按分配落地步损。allocation 为 { unitId: steps }；remnants 为本轮玩家指定的残部落点
