@@ -5,6 +5,7 @@ extends RefCounted
 
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
 const DnieperCombat := preload("res://works/third-winter/rules/dnieper_combat.gd")
+const DnieperOverrun := preload("res://works/third-winter/rules/dnieper_overrun.gd")
 const DnieperSetup := preload("res://works/third-winter/rules/dnieper_setup.gd")
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
 const Losses := preload("res://works/third-winter/rules/dnieper_combat_losses.gd")
@@ -19,10 +20,14 @@ static func build(state: Dictionary, selection: Dictionary, data: Dictionary,
 	var rows := []
 	if phase == "setup":
 		rows = _setup_rows(state, data, viewer, hex, unit_id, revision)
+	elif phase == "movement" and str(state.get("movementSegment", "")) == "movement":
+		rows = _overrun_rows(state, selection, data, viewer, hex, unit_id, revision)
 	elif phase == "reaction" and str(state.get("lateTurnSegment", "")) == "movement":
 		rows = _release_rows(state, viewer, hex, unit_id, revision)
+		rows.append_array(_overrun_rows(state, selection, data, viewer, hex, unit_id, revision))
 	elif phase == "exploitation" and str(state.get("lateTurnSegment", "")) == "movement":
 		rows = _release_rows(state, viewer, hex, unit_id, revision)
+		rows.append_array(_overrun_rows(state, selection, data, viewer, hex, unit_id, revision))
 	elif phase in ["reaction", "combat", "exploitation"]:
 		if str(state.get("lateTurnSegment", "")) == "shooting":
 			rows = _barrage_rows(state, selection, data, viewer, hex, unit_id, revision)
@@ -111,6 +116,52 @@ static func _barrage_rows(state: Dictionary, selection: Dictionary, data: Dictio
 		rows.append(_row(revision, rows.size(), "炮击", [{"type": "declare-campaign-barrage",
 			"batteries": batteries, "target": hex,
 			"supply": {"source": {"kind": "dump", "hex": dump_hex}}}]))
+	return rows
+
+
+## OCS 8.0：移动段右键相邻敌格给出突袭；攻方补给按普通战斗 1T/攻击步。
+static func _overrun_rows(state: Dictionary, selection: Dictionary, data: Dictionary,
+		viewer: String, hex: String, unit_id: String, revision: int) -> Array:
+	var cursor: Dictionary = state.get("cursor", {})
+	if DnieperMovement.acting_side(cursor) != viewer:
+		return []
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	if not _enemy_combat_at(units, viewer, hex):
+		return []
+	var neighbors: Array = data.get("view", {}).get("mapGraph", {}).get("neighbors", {}).get(hex, [])
+	var ids := []
+	for id: String in _selection_ids(selection, unit_id, viewer, units):
+		var unit: Dictionary = units[id]
+		if unit.get("attackCapable") == true and str(unit.get("hex", "")) in neighbors:
+			ids.append(id)
+	if ids.is_empty():
+		return []
+	var terrains: Array = data.get("view", {}).get("mapGraph", {}).get("terrains", {}).get(hex, [])
+	var terrain := str(terrains[0]) if not terrains.is_empty() else ""
+	var cost := 0
+	for id: String in ids:
+		cost += Losses.remaining(units[id])
+	var dumps: Dictionary = state.get("supplyDumps", {}).get(viewer, {})
+	var network := DnieperSupply.network_for(state, data, viewer)
+	var reaction := str(cursor.get("phase", "")) == "reaction"
+	var rows := []
+	for dump_hex: String in dumps:
+		if int(dumps[dump_hex]) < cost:
+			continue
+		var traceable := true
+		for id: String in ids:
+			var unit: Dictionary = units[id]
+			if not network.can_use_dump(str(unit.get("hex", "")), dump_hex,
+					str(unit.get("mobility", "leg"))):
+				traceable = false
+				break
+		if not traceable:
+			continue
+		var action := {"type": "declare-campaign-overrun", "attackers": ids, "target": hex,
+			"terrain": terrain, "supply": {"source": {"kind": "dump", "hex": dump_hex}}}
+		if not bool(DnieperOverrun.check(state, viewer, action, data, reaction).get("ok", false)):
+			continue
+		rows.append(_row(revision, rows.size(), "突袭", [action]))
 	return rows
 
 

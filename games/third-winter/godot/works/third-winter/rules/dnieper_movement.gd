@@ -331,7 +331,13 @@ static func _complete_breakout(state: Dictionary, actor: String) -> Dictionary:
 		return Result.failure("movement_breakout_closed", "当前不是突破段")
 	var next: Dictionary = state.duplicate(true)
 	next.movementSegment = "movement"
-	next["groundMovement"] = {"moved": [], "zocLocks": []}
+	# 8.1：记下移动段开始时的格，供“本阶段开始时就同堆”的突袭判定。
+	var origins := {}
+	for id: String in next.get("opening", {}).get("units", {}):
+		var hex := str(next.opening.units[id].get("hex", ""))
+		if hex != "":
+			origins[id] = hex
+	next["groundMovement"] = {"moved": [], "zocLocks": [], "origins": origins}
 	return Result.success(next)
 
 

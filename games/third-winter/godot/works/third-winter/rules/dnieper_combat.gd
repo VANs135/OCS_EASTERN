@@ -124,7 +124,7 @@ static func _complete_phase(state: Dictionary, actor: String) -> Dictionary:
 	next.erase("combatTargets")
 	next.erase("combatAttackers")
 	next.erase("barrageHistory")
-	next.erase("groundMovement")
+	next["groundMovement"] = _origins_snapshot(next.get("opening", {}).get("units", {}))
 	next.lateTurnSegment = "movement"
 	next.cursor = {"first": str(cursor.get("first", actor)), "phasing": actor, "phase": "exploitation"}
 	return Result.success(next)
@@ -415,10 +415,26 @@ static func _barrage_loss(state: Dictionary, actor: String, action: Dictionary) 
 static func _declare_combat(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
 	var cursor: Dictionary = state.get("cursor", {})
 	var phase := str(cursor.get("phase", ""))
-	if not (phase in ["combat", "exploitation"]) or DnieperMovement.acting_side(cursor) != actor:
-		return Result.failure("combat_phase", "当前阶段不能宣告战斗")
-	if str(state.get("lateTurnSegment", "")) != "ground-combat":
-		return Result.failure("combat_segment", "地面战斗只在 ground-combat 段进行")
+	var overrun := bool(action.get("overrun", false))
+	if overrun:
+		# OCS 8.0：突袭在各类移动段宣告，按 9.2 序列结算。
+		var phase_ok := false
+		if phase == "movement":
+			phase_ok = str(cursor.get("phasing", "")) == actor \
+				and str(state.get("movementSegment", "")) == "movement"
+		elif phase == "reaction":
+			phase_ok = DnieperMovement.acting_side(cursor) == actor \
+				and str(state.get("lateTurnSegment", "")) == "movement"
+		elif phase == "exploitation":
+			phase_ok = str(cursor.get("phasing", "")) == actor \
+				and str(state.get("lateTurnSegment", "")) == "movement"
+		if not phase_ok:
+			return Result.failure("combat_phase", "当前移动段不能宣告突袭")
+	else:
+		if not (phase in ["combat", "exploitation"]) or DnieperMovement.acting_side(cursor) != actor:
+			return Result.failure("combat_phase", "当前阶段不能宣告战斗")
+		if str(state.get("lateTurnSegment", "")) != "ground-combat":
+			return Result.failure("combat_segment", "地面战斗只在 ground-combat 段进行")
 	if state.get("combat") != null or state.get("barrage") != null:
 		return Result.failure("combat_pending", "先结算待决的炮击或战斗")
 	var target := str(action.get("target", ""))
@@ -430,7 +446,8 @@ static func _declare_combat(state: Dictionary, actor: String, action: Dictionary
 			defenders.append(id)
 	if target == "" or defenders.is_empty():
 		return Result.failure("combat_defender_empty", "目标格没有敌方战斗单位")
-	if (state.get("combatTargets", []) as Array).has(target):
+	# 8.1d：同一格可在一阶段内被多次突袭，突袭不占用战斗阶段的攻击记录。
+	if not overrun and (state.get("combatTargets", []) as Array).has(target):
 		return Result.failure("combat_target_used", "该格本阶段已被攻击")
 	var raw_attackers: Variant = action.get("attackers")
 	if not raw_attackers is Array or (raw_attackers as Array).is_empty():
@@ -450,7 +467,7 @@ static func _declare_combat(state: Dictionary, actor: String, action: Dictionary
 		# OCS 5.7：预备单位未释放前不能攻击。
 		if unit.has("reserve"):
 			return Result.failure("combat_reserve", "预备单位不能攻击：%s" % unit_id)
-		if (state.get("combatAttackers", []) as Array).has(unit_id):
+		if not overrun and (state.get("combatAttackers", []) as Array).has(unit_id):
 			return Result.failure("combat_attacker", "该单位本阶段已经参战：%s" % unit_id)
 		var hex := str(unit.get("hex", ""))
 		if hex == "" or not (target in (neighbors.get(hex, []) as Array)):
@@ -516,7 +533,9 @@ static func _declare_combat(state: Dictionary, actor: String, action: Dictionary
 		"attackers": attackers, "defenders": defenders, "step": "attacker-result", "roll": roll.value,
 		"attackerLeader": attacker_leader, "defenderLeader": defender_leader, "terrain": terrain,
 		"supply": supply_res.value, "heldAtStart": _held_at_start(units),
-		"attackerOrigins": _origins(attackers, units)}
+		"attackerOrigins": _origins(attackers, units), "overrun": overrun}
+	if overrun:
+		return Result.success(next)
 	var targets: Array = (next.get("combatTargets", []) as Array).duplicate()
 	targets.append(target)
 	next["combatTargets"] = targets
@@ -646,7 +665,9 @@ static func _finish_attacker_result(next: Dictionary, current: Dictionary, ids: 
 		result: Dictionary, obligations: Dictionary, distance: int, data: Dictionary) -> Dictionary:
 	var unmet := int(obligations.get("unmetOptions", 0))
 	var threshold: Variant = result.get("exploit")
+	# 8.1e：突袭无论结果如何都不给进击标记。
 	if (threshold is int or threshold is float) and unmet == 0 \
+			and not bool(current.get("overrun", false)) \
 			and str(next.get("cursor", {}).get("phase", "")) == "combat":
 		var grantable := _exploit_eligible(threshold, current.get("attackerOrigins", []), ids,
 			next.get("opening", {}).get("units", {}), data)
@@ -675,6 +696,13 @@ static func _finish_defender_result(next: Dictionary, current: Dictionary, data:
 		if next.opening.units.has(id) and str(next.opening.units[id].get("hex", "")) != "":
 			survivors = true
 			break
+	# OCS 8.0：突袭时守方撤退或被消灭，全体攻击单位无额外成本进入该格；
+	# 攻方以选项撤退（8.1f）则本阶段移动结束，不再推进。
+	if bool(current.get("overrun", false)):
+		if empty and not bool(current.get("attackerRetreated", false)) and survivors:
+			_enter_target(next, current)
+		next.erase("combat")
+		return Result.success(next)
 	if empty and not bool(current.get("attackerRetreated", false)) and survivors:
 		var pending: Dictionary = (current as Dictionary).duplicate(true)
 		pending["step"] = "advance"
@@ -875,6 +903,24 @@ static func _enemy_zoc(state: Dictionary, side: String, data: Dictionary) -> Dic
 		for raw: Variant in neighbors.get(str(unit.get("hex", "")), []):
 			zoc[str(raw)] = true
 	return zoc
+
+
+## 8.0：突袭守方清空后，全体幸存攻击单位无额外成本进入目标格并夺取控制。
+static func _enter_target(next: Dictionary, current: Dictionary) -> void:
+	var target := str(current.get("target", ""))
+	var actor := str(current.get("attacker", ""))
+	for raw: Variant in current.get("attackers", []):
+		var unit_id := str(raw)
+		if not next.opening.units.has(unit_id):
+			continue
+		var unit: Dictionary = next.opening.units[unit_id]
+		if str(unit.get("hex", "")) == "":
+			continue
+		unit["hex"] = target
+	var controls: Dictionary = next.opening.get("hexControl", {})
+	if controls.has(target):
+		controls[target] = actor
+		next.opening.hexControl = controls
 
 
 ## 进击：攻方幸存单位进入目标格，夺取控制键。
@@ -1136,6 +1182,16 @@ static func _held_at_start(units: Dictionary) -> Dictionary:
 		if held.has(side):
 			held[side].append(hex)
 	return held
+
+
+## 8.1：记录本移动段开始时各单位的格，供“本阶段开始时就同堆”判定。
+static func _origins_snapshot(units: Dictionary) -> Dictionary:
+	var origins := {}
+	for id: String in units:
+		var hex := str(units[id].get("hex", ""))
+		if hex != "":
+			origins[id] = hex
+	return {"moved": [], "zocLocks": [], "origins": origins}
 
 
 static func _origins(ids: Array, units: Dictionary) -> Array:

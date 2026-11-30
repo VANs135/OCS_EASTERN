@@ -15,6 +15,8 @@ const DnieperSupplyStage := preload("res://works/third-winter/rules/dnieper_supp
 const DnieperReaction := preload("res://works/third-winter/rules/dnieper_reaction.gd")
 const DnieperCombat := preload("res://works/third-winter/rules/dnieper_combat.gd")
 const DnieperSetup := preload("res://works/third-winter/rules/dnieper_setup.gd")
+const DnieperOverrun := preload("res://works/third-winter/rules/dnieper_overrun.gd")
+const DnieperKampfgruppe := preload("res://works/third-winter/rules/dnieper_kampfgruppe.gd")
 
 const DNEPER := "01-dnepr-battles"
 const SEAT := "soviet"
@@ -83,6 +85,13 @@ static func submit(record: Dictionary, seat: String, command: Dictionary, data: 
 static func apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary = {}) -> Dictionary:
 	var kind := str(action.get("type", ""))
 	var cursor: Dictionary = state.get("cursor", {})
+	# OCS 8.0 突袭与 TTW 2.4e KG 反应跨阶段（移动/反应/进击），在阶段路由之前接管。
+	if kind == DnieperOverrun.TYPE_OVERRUN:
+		return DnieperOverrun.apply(state, actor, action, data,
+			str(cursor.get("phase", "")) == "reaction")
+	if kind in [DnieperKampfgruppe.TYPE_ROLL, DnieperKampfgruppe.TYPE_CLAIM,
+			DnieperKampfgruppe.TYPE_SUPPLY]:
+		return DnieperKampfgruppe.apply(state, actor, action, data)
 	if str(cursor.get("phase", "")) == "setup":
 		return DnieperSetup.apply(state, actor, action, data)
 	if str(cursor.get("phase", "")) == "aircraft-refit":

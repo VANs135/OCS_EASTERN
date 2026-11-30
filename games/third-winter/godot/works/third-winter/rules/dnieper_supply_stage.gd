@@ -422,8 +422,13 @@ static func _complete(state: Dictionary, window: Dictionary) -> Dictionary:
 			return Result.failure(ERROR_FEEDING_UNMIGRATED, "还有损耗未分配")
 	state.erase("supplyPhase")
 	state["lateTurnSegment"] = "movement"
-	# 反应阶段换人行动，移动记录另起一本账。
-	state["groundMovement"] = {"moved": [], "zocLocks": []}
+	# 反应阶段换人行动，移动记录另起一本账；同时记下反应移动段开始时的堆叠。
+	var origins := {}
+	for id: String in state.get("opening", {}).get("units", {}):
+		var hex := str(state.opening.units[id].get("hex", ""))
+		if hex != "":
+			origins[id] = hex
+	state["groundMovement"] = {"moved": [], "zocLocks": [], "origins": origins}
 	var cursor: Dictionary = state.get("cursor", {})
 	cursor["phase"] = "reaction"
 	state["cursor"] = cursor
