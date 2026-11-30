@@ -105,6 +105,11 @@ const CLAUSES := {
 	"sequence.simulcast": {"source": "OCS v4.3 §2.4", "window": "双方宣布的同步操作回合"},
 	"visibility.fog": {"source": "OCS v4.3 §4.9a–e、§4.8b", "window": "敌方堆叠检查、堆叠顺序与信息纪律"},
 	"modes.reserve": {"source": "OCS v4.3 §5.4a、§5.7", "window": "预备标记按格额度与 25% 移动力"},
+	"modes.dg": {"source": "OCS v4.3 §5.10e", "window": "DG 下的轨距转换、工程、工事建造与 HQ 重建"},
+	"barrage.observation": {"source": "OCS v4.3 §10.0b", "window": "轰炸观察员与无观察员列横移"},
+	"barrage.limits": {"source": "OCS v4.3 §10.0e", "window": "每格/每单位每阶段一次、印刷值与阶段门槛"},
+	"phase.reaction": {"source": "OCS v4.3 §7.0", "window": "反应阶段的移动与轰炸"},
+	"phase.exploitation": {"source": "OCS v4.3 §11.0", "window": "进击阶段的移动、轰炸与战斗"},
 }
 
 
