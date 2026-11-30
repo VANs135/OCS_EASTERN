@@ -433,6 +433,7 @@ function ruleEdgeSources(rule, panels, key, hexTable, bounds, edgeTable, scenari
       rule,
       panel,
       edges: panelEdges,
+      derivedFrom: '地图数据库/map_edges.json 边界/接缝路铁边',
       hexes: [...new Set(panelEdges.flatMap((edge) => edgeHexes(edgeTable, hexTable, bounds, scenarioPanels, panel, edge)))].sort(compareHex),
     })
   }
@@ -468,6 +469,7 @@ function buildSupplySide(side, raw, scenario, mapTables) {
           rule: scenario.rule,
           panel,
           edges: edgeNames,
+          derivedFrom: '地图数据库/map_edges.json 边界/接缝路铁边',
           hexes: [...new Set(edgeNames.flatMap((edge) => edgeHexes(mapTables.edgeTable, mapTables.hexTable, mapTables.bounds, scenario.panels, panel, edge)))].sort(compareHex),
         })
       }
@@ -498,6 +500,27 @@ async function buildSupplySources(sourceRoot, scenariosList, mapTables) {
     const sides = {
       axis: buildSupplySide('axis', record.axis_setup?.supply_sources, scenario, mapTables),
       soviet: buildSupplySide('soviet', record.soviet_setup?.supply_sources, scenario, mapTables),
+    }
+    if (scenario.number === 3 && sides.soviet.status === 'missing') {
+      // TTW S03 pp.23–33：仅用 A、C 两图；苏军补给源为任何道路或铁路进入两图东缘的格。
+      const raw = (record.special_rules ?? []).find((line) => typeof line === 'string' && line.includes('东缘')) ?? record.general_info?.maps
+      const sources = ['A', 'C'].map((panel) => ({
+        kind: 'map-edge',
+        rule: scenario.rule,
+        panel,
+        edges: ['east'],
+        derivedFrom: '地图数据库/map_edges.json 边界/接缝路铁边',
+        hexes: edgeHexes(mapTables.edgeTable, mapTables.hexTable, mapTables.bounds, scenario.panels, panel, 'east'),
+      }))
+      sides.soviet = {
+        side: 'soviet',
+        raw,
+        status: 'parsed',
+        rule: scenario.rule,
+        sources,
+        hexes: [...new Set(sources.flatMap((source) => source.hexes))].sort(compareHex),
+        gaps: ['逐格清单由 map_edges 派生；剧本原文只给东缘规则'],
+      }
     }
     const gaps = [...sides.axis.gaps.map((gap) => `轴心：${gap}`), ...sides.soviet.gaps.map((gap) => `苏军：${gap}`)]
     out.set(scenario.number, {

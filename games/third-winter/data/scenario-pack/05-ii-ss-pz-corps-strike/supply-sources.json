@@ -27,6 +27,7 @@
             "north",
             "west"
           ],
+          "derivedFrom": "地图数据库/map_edges.json 边界/接缝路铁边",
           "hexes": [
             "A1.04",
             "A1.06",
@@ -102,6 +103,7 @@
           "edges": [
             "east"
           ],
+          "derivedFrom": "地图数据库/map_edges.json 边界/接缝路铁边",
           "hexes": [
             "A62.00",
             "A62.02",

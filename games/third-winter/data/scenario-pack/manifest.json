@@ -110,11 +110,11 @@
         "oob": "03-red-thunder/oob.json",
         "supplySources": "03-red-thunder/supply-sources.json"
       },
-      "fingerprint": "sha256:d292cdf183ec77fb",
+      "fingerprint": "sha256:630c3bdec4f12cb3",
       "gaps": [
         "10 个 ref 未在算子库找到定义：17th Air Army HQ Marker、2nd Air Army HQ Marker、5th Air Army HQ Marker、Pontoon Track Bridge、RVGK-1 Marker、RVGK-2 Marker、Special Truck Extender、Supply Point、Truck Points、Wagon Points",
         "补给源：轴心：axis 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补",
-        "补给源：苏军：soviet 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补",
+        "补给源：苏军：逐格清单由 map_edges 派生；剧本原文只给东缘规则",
         "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
         "地形：map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
         "地形：map_edges.river_class_status=auto_pending_visual 共 1853 条，河流走向未目检"
@@ -209,7 +209,7 @@
         "oob": "05-ii-ss-pz-corps-strike/oob.json",
         "supplySources": "05-ii-ss-pz-corps-strike/supply-sources.json"
       },
-      "fingerprint": "sha256:c5719de80911f9dd",
+      "fingerprint": "sha256:5e8d721890e0d596",
       "gaps": [
         "7 个 ref 未在算子库找到定义：2nd Air Army HQ Marker、5th Air Army HQ Marker、Pontoon Track Bridge、RVGK-2 Marker、Supply Point、Truck Points、Wagon Points",
         "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
@@ -257,7 +257,7 @@
         "oob": "06-rumanian-finish/oob.json",
         "supplySources": "06-rumanian-finish/supply-sources.json"
       },
-      "fingerprint": "sha256:0e2d6f009a686851",
+      "fingerprint": "sha256:e92e2ba0e09cdd98",
       "gaps": [
         "8 个 ref 未在算子库找到定义：17th Air Army HQ Marker、5th Air Army HQ Marker、Pontoon Track Bridge、RVGK-1 Marker、Special Truck Extender、Supply Point、Truck Points、Wagon Points",
         "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
@@ -305,7 +305,7 @@
         "oob": "07-hubes-pocket/oob.json",
         "supplySources": "07-hubes-pocket/supply-sources.json"
       },
-      "fingerprint": "sha256:fd61625c03e57acb",
+      "fingerprint": "sha256:675c44834ac4e20c",
       "gaps": [
         "5 个 ref 未在算子库找到定义：2nd Air Army HQ Marker、5th Air Army HQ Marker、Supply Point、Truck Points、Wagon Points",
         "补给源：苏军：soviet 原文未点名图幅，按剧本 A 图派生",
@@ -354,5 +354,5 @@
       "fingerprint": "sha256:b7862c04c7b88f9a"
     }
   ],
-  "packFingerprint": "sha256:139eb74eacd2e8b5"
+  "packFingerprint": "sha256:0c862fef2fba63f3"
 }

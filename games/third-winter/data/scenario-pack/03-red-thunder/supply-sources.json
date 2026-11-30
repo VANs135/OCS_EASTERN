@@ -18,18 +18,76 @@
     },
     "soviet": {
       "side": "soviet",
-      "raw": null,
-      "status": "missing",
+      "raw": "仅 A、C 两图。苏军补给源为任何道路或铁路进入这两图东缘处。",
+      "status": "parsed",
       "rule": "TTW S03 pp.23–33",
-      "sources": [],
-      "hexes": [],
+      "sources": [
+        {
+          "kind": "map-edge",
+          "rule": "TTW S03 pp.23–33",
+          "panel": "A",
+          "edges": [
+            "east"
+          ],
+          "derivedFrom": "地图数据库/map_edges.json 边界/接缝路铁边",
+          "hexes": [
+            "A62.00",
+            "A62.02",
+            "A62.03",
+            "A62.13",
+            "A62.14",
+            "A62.15",
+            "A62.18",
+            "A62.20",
+            "A62.24",
+            "A62.26",
+            "A62.30",
+            "A62.31"
+          ]
+        },
+        {
+          "kind": "map-edge",
+          "rule": "TTW S03 pp.23–33",
+          "panel": "C",
+          "edges": [
+            "east"
+          ],
+          "derivedFrom": "地图数据库/map_edges.json 边界/接缝路铁边",
+          "hexes": [
+            "C62.07",
+            "C62.14",
+            "C62.25",
+            "C62.30",
+            "C62.34"
+          ]
+        }
+      ],
+      "hexes": [
+        "A62.00",
+        "A62.02",
+        "A62.03",
+        "A62.13",
+        "A62.14",
+        "A62.15",
+        "A62.18",
+        "A62.20",
+        "A62.24",
+        "A62.26",
+        "A62.30",
+        "A62.31",
+        "C62.07",
+        "C62.14",
+        "C62.25",
+        "C62.30",
+        "C62.34"
+      ],
       "gaps": [
-        "soviet 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补"
+        "逐格清单由 map_edges 派生；剧本原文只给东缘规则"
       ]
     }
   },
   "gaps": [
     "轴心：axis 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补",
-    "苏军：soviet 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补"
+    "苏军：逐格清单由 map_edges 派生；剧本原文只给东缘规则"
   ]
 }

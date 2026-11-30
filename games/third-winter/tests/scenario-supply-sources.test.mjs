@@ -79,3 +79,21 @@ test('07 轴心七个明确格逐个落，苏军东缘＋北缘', async () => {
   assert.deepEqual([...soviet.edges].sort(), ['east', 'north'])
   assert.ok(supply.sides.soviet.gaps.some((gap) => gap.includes('前线')))
 })
+
+test('03 苏军补给源从 A、C 图东缘路铁边派生', async () => {
+  const manifest = await readJson('manifest.json')
+  const entry = manifest.scenarios.find((item) => item.number === 3)
+  const supply = await readJson(entry.files.supplySources)
+  const soviet = supply.sides.soviet
+  assert.equal(soviet.status, 'parsed')
+  assert.deepEqual([...new Set(soviet.sources.flatMap((source) => source.panel ?? []))].sort(), ['A', 'C'])
+  const edges = soviet.sources.filter((source) => source.kind === 'map-edge')
+  assert.equal(edges.length, 2)
+  for (const source of edges) {
+    assert.deepEqual(source.edges, ['east'])
+    assert.ok(source.derivedFrom.includes('map_edges'))
+    assert.ok(source.hexes.length > 0)
+  }
+  assert.ok(soviet.hexes.includes('A62.20'))
+  assert.ok(soviet.hexes.includes('C62.14'))
+})
