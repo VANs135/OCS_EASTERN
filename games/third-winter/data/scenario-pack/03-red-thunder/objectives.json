@@ -1,0 +1,124 @@
+{
+  "_doc": "TTW 剧本3 红色雷霆：胜利条件（来源 TTW_Exclusive_Rules_Living.pdf p14 §5.0；TTW_Scenarios.pdf p22）",
+  "scenario": "03",
+  "title": "红色雷霆 Red Thunder",
+  "type": "campaign_vp",
+  "vp": {
+    "net": "soviet",
+    "start": 4,
+    "note": "战役剧本胜利条件（5.0）：苏军 VP 累计 ≥12 苏军胜，≤6 轴心胜，7–11 平局；另有 5.0b 突然死亡判定。"
+  },
+  "terminal": {
+    "turn": 6,
+    "autoVictory": {
+      "axis_win_at_or_below": -2,
+      "soviet_win_at_or_above": 16,
+      "note": "5.0b 突然死亡：VP 分数达到 −2 即轴心提前获胜；达到 16 即苏军提前获胜"
+    },
+    "bands": [
+      {
+        "net": [
+          -99,
+          6
+        ],
+        "winner": "axis",
+        "level": "major",
+        "label": "轴心胜利（VP ≤ 6）"
+      },
+      {
+        "net": [
+          7,
+          11
+        ],
+        "winner": "draw",
+        "level": null,
+        "label": "平局（VP 7–11）"
+      },
+      {
+        "net": [
+          12,
+          99
+        ],
+        "winner": "soviet",
+        "level": "major",
+        "label": "苏军胜利（VP ≥ 12）"
+      }
+    ],
+    "note": "规则 5.0；战役累计 VP 档位与突然死亡条件。另有 1.8：若 Mud 连续三次掷出，游戏在第三次泥泞天气掷出时立即结束（见 setup.notes 第 5 条）。"
+  },
+  "vpSources": [
+    {
+      "type": "control_city_end",
+      "side": "soviet",
+      "points": 2,
+      "desc": "游戏结束时控制基辅（全部 5 格，vicinity B04.24）"
+    },
+    {
+      "type": "control_city_end",
+      "side": "soviet",
+      "points": 2,
+      "desc": "游戏结束时控制敖德萨 C55.04/C55.05/C56.04"
+    },
+    {
+      "type": "control_city_end",
+      "side": "soviet",
+      "points": 2,
+      "desc": "游戏结束时控制乌曼 A58.01"
+    },
+    {
+      "type": "control_city_end",
+      "side": "soviet",
+      "points": 2,
+      "desc": "游戏结束时控制文尼察 A41.12/A42.11"
+    },
+    {
+      "type": "control_city_end",
+      "side": "soviet",
+      "points": 2,
+      "desc": "游戏结束时控制塔尔诺波尔 A14.22"
+    },
+    {
+      "type": "rumania_surrender",
+      "side": "soviet",
+      "points": 2,
+      "desc": "罗马尼亚投降"
+    },
+    {
+      "type": "hq_eliminated",
+      "side": "soviet",
+      "points": 1,
+      "per": "each",
+      "desc": "每消灭一个轴心集团军 HQ（可多次计分）"
+    },
+    {
+      "type": "ag_south_hq_destroyed",
+      "side": "soviet",
+      "points": 2,
+      "per": "each",
+      "desc": "苏军摧毁 Army Group South HQ 单位（可多次计分）"
+    },
+    {
+      "type": "map_edge_corps_a",
+      "side": "soviet",
+      "points": 2,
+      "desc": "至少一个机械化军或坦克军占据 A1.18–A1.35（含）之间的地图边缘格，且该军至少有 4 RE 位于该边缘（可堆叠或分散）"
+    },
+    {
+      "type": "map_edge_corps_c",
+      "side": "soviet",
+      "points": 2,
+      "desc": "机械化军或坦克军占据 C13.01–C19.01（含）之间的地图边缘格，且至少有 4 RE 位于该边缘"
+    },
+    {
+      "type": "optional_58_pz_corps",
+      "side": "soviet",
+      "points": 2,
+      "desc": "轴心玩家部署可选第 58 装甲军（规则 4.1）时，苏军获得 2VP 平衡补偿"
+    }
+  ],
+  "notes": [
+    "起始 tally 构成：苏军占领基辅 2VP、乌曼 2VP、文尼察 2VP；扣减轴心于 1944-02-01 在第聂伯罗彼得罗夫斯克以北的第聂伯河上保有单位 1VP，以及在 1944-02-01 在尼科波尔附近保有单位 1VP。净 4VP（2+2+2−1−1=4）。",
+    "1943-10-05 波尔塔瓦已于本剧本开始（1944-04-08）之前被苏军占领，不属于 p22 所列起始 tally 构成，也不作为本剧本后续 VP 来源；第聂伯河与尼科波尔两项 1944-02-01 扣分已并入起始 tally。",
+    "VP 来源与档位按 TTW_Exclusive_Rules_Living.pdf p14 §5.0（5.0a 清单 + 5.0b 突然死亡）录入；剧本 p22 起始 VP 累计 4。"
+  ]
+}

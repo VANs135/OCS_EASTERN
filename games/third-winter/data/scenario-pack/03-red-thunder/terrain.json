@@ -1,0 +1,39 @@
+{
+  "schema": "ttw-scenario-terrain-v1",
+  "scenarioId": "03-red-thunder",
+  "number": 3,
+  "panels": [
+    "A",
+    "C"
+  ],
+  "mapsText": "仅 A、C 两图。苏军补给源为任何道路或铁路进入这两图东缘处。",
+  "slices": [
+    {
+      "panel": "A",
+      "path": "../maps/A.json",
+      "hexes": 2232,
+      "edges": 6891,
+      "featureEdges": 2443,
+      "fingerprint": "sha256:6bccc880d407f6ab"
+    },
+    {
+      "panel": "C",
+      "path": "../maps/C.json",
+      "hexes": 2232,
+      "edges": 6891,
+      "featureEdges": 2043,
+      "fingerprint": "sha256:b3035e2a260ba6f7"
+    }
+  ],
+  "counts": {
+    "panels": 2,
+    "hexes": 4464,
+    "edges": 13782,
+    "featureEdges": 4486
+  },
+  "gaps": [
+    "map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
+    "map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
+    "map_edges.river_class_status=auto_pending_visual 共 1853 条，河流走向未目检"
+  ]
+}

@@ -1,0 +1,611 @@
+[
+  {
+    "turn": 1,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any front hq",
+    "date": "1944-04-08",
+    "raw_date": "Apr 8, 1944",
+    "entries": [
+      {
+        "ref": "Sov 4.Gd Cav Corps",
+        "note": "src: 4 Gd Cav Corps (128 Tk Bn, 134 Tk Bn, 151 Tk Bn)"
+      },
+      {
+        "ref": "Sov 4.Gd Cav 128 Tk Bn",
+        "note": "src: 4 Gd Cav Corps (128 Tk Bn, 134 Tk Bn, 151 Tk Bn)"
+      },
+      {
+        "ref": "Sov 4.Gd Cav 134 Tk Bn",
+        "note": "src: 4 Gd Cav Corps (128 Tk Bn, 134 Tk Bn, 151 Tk Bn)"
+      },
+      {
+        "ref": "Sov 4.Gd Cav 151 Tk Bn",
+        "note": "src: 4 Gd Cav Corps (128 Tk Bn, 134 Tk Bn, 151 Tk Bn)"
+      }
+    ]
+  },
+  {
+    "turn": 1,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any front hq",
+    "date": "1944-04-08",
+    "raw_date": "Apr 8, 1944",
+    "entries": [
+      {
+        "ref": "Sov 71 Gd Tk Bn",
+        "note": "src: 10-5-6 Gd Tk Bn (71)"
+      }
+    ]
+  },
+  {
+    "turn": 1,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any front hq",
+    "date": "1944-04-08",
+    "raw_date": "Apr 8, 1944",
+    "entries": [
+      {
+        "ref": "Sov 16.Sp Assault Bde",
+        "note": "src: 4-4-3 Assault Bde (16 Sp)"
+      }
+    ]
+  },
+  {
+    "turn": 1,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any front hq",
+    "date": "1944-04-08",
+    "raw_date": "Apr 8, 1944",
+    "entries": [
+      {
+        "ref": "Sov 19 AT Bde",
+        "note": "src: (3)-2-2 AT Bde (19)"
+      }
+    ]
+  },
+  {
+    "turn": 1,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "any army or army group hq (Hungarian units on maps A/B)",
+    "date": "1944-04-08",
+    "raw_date": "Apr 8, 1944",
+    "entries": [
+      {
+        "ref": "Ge 8 Jg Bde",
+        "note": "src: 8 Apr 44 OOA: 任意集团军或集团军群HQ（匈牙利单位在A/B图）: 5-4-3 Jg Bde (8); 3-2-3 Kor Bn (585); 8-2-2 Arty Bn (II-43); 2 Hun Pz Div (2 Aufk Bn, I-3 Pz Bn, 3 Mot Rgt); 6-1-2 Hun Arty Rgt (6)"
+      },
+      {
+        "ref": "Ge 585 Kor Bn",
+        "note": "src: 8 Apr 44 OOA: 任意集团军或集团军群HQ（匈牙利单位在A/B图）: 5-4-3 Jg Bde (8); 3-2-3 Kor Bn (585); 8-2-2 Arty Bn (II-43); 2 Hun Pz Div (2 Aufk Bn, I-3 Pz Bn, 3 Mot Rgt); 6-1-2 Hun Arty Rgt (6)"
+      },
+      {
+        "ref": "Ge II-43 Arty Bn",
+        "note": "src: 8 Apr 44 OOA: 任意集团军或集团军群HQ（匈牙利单位在A/B图）: 5-4-3 Jg Bde (8); 3-2-3 Kor Bn (585); 8-2-2 Arty Bn (II-43); 2 Hun Pz Div (2 Aufk Bn, I-3 Pz Bn, 3 Mot Rgt); 6-1-2 Hun Arty Rgt (6)"
+      },
+      {
+        "ref": "Hun 2.Pz Div",
+        "note": "src: 8 Apr 44 OOA: 任意集团军或集团军群HQ（匈牙利单位在A/B图）: 5-4-3 Jg Bde (8); 3-2-3 Kor Bn (585); 8-2-2 Arty Bn (II-43); 2 Hun Pz Div (2 Aufk Bn, I-3 Pz Bn, 3 Mot Rgt); 6-1-2 Hun Arty Rgt (6)"
+      },
+      {
+        "ref": "Hun 2.Pz 2 Aufk Bn",
+        "note": "src: 8 Apr 44 OOA: 任意集团军或集团军群HQ（匈牙利单位在A/B图）: 5-4-3 Jg Bde (8); 3-2-3 Kor Bn (585); 8-2-2 Arty Bn (II-43); 2 Hun Pz Div (2 Aufk Bn, I-3 Pz Bn, 3 Mot Rgt); 6-1-2 Hun Arty Rgt (6)"
+      },
+      {
+        "ref": "Hun 2.Pz I-3 Pz Bn",
+        "note": "src: 8 Apr 44 OOA: 任意集团军或集团军群HQ（匈牙利单位在A/B图）: 5-4-3 Jg Bde (8); 3-2-3 Kor Bn (585); 8-2-2 Arty Bn (II-43); 2 Hun Pz Div (2 Aufk Bn, I-3 Pz Bn, 3 Mot Rgt); 6-1-2 Hun Arty Rgt (6)"
+      },
+      {
+        "ref": "Hun 2.Pz 3 Mot Inf Rgt",
+        "note": "src: 8 Apr 44 OOA: 任意集团军或集团军群HQ（匈牙利单位在A/B图）: 5-4-3 Jg Bde (8); 3-2-3 Kor Bn (585); 8-2-2 Arty Bn (II-43); 2 Hun Pz Div (2 Aufk Bn, I-3 Pz Bn, 3 Mot Rgt); 6-1-2 Hun Arty Rgt (6)"
+      },
+      {
+        "ref": "Hun 6 Arty Rgt",
+        "note": "src: 8 Apr 44 OOA: 任意集团军或集团军群HQ（匈牙利单位在A/B图）: 5-4-3 Jg Bde (8); 3-2-3 Kor Bn (585); 8-2-2 Arty Bn (II-43); 2 Hun Pz Div (2 Aufk Bn, I-3 Pz Bn, 3 Mot Rgt); 6-1-2 Hun Arty Rgt (6)"
+      }
+    ]
+  },
+  {
+    "turn": 2,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any front hq",
+    "date": "1944-04-12",
+    "raw_date": "Apr 12, 1944",
+    "entries": [
+      {
+        "ref": "Sov 5.Gd Cav 60 Tk Bn",
+        "note": "src: 5th Gd Cav Corps (60 Tk Bn, 71 Tk Bn, 1896 SU Bn)"
+      },
+      {
+        "ref": "Sov 5.Gd Cav 71 Tk Bn",
+        "note": "src: 5th Gd Cav Corps (60 Tk Bn, 71 Tk Bn, 1896 SU Bn)"
+      },
+      {
+        "ref": "Sov 5.Gd Cav 1896 SU Bn",
+        "note": "src: 5th Gd Cav Corps (60 Tk Bn, 71 Tk Bn, 1896 SU Bn)"
+      }
+    ],
+    "note": "5 Gd Cav Corps 军级标记已在 RVGK-1 Rebuilding 盒（C58.35），12 Apr 仅 60/71 Tk Bn、1896 SU Bn 到达，故不列军级标记"
+  },
+  {
+    "turn": 2,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any front hq",
+    "date": "1944-04-12",
+    "raw_date": "Apr 12, 1944",
+    "entries": [
+      {
+        "ref": "Sov 35 AT Bde",
+        "note": "src: (3)-2-2 AT Bde (35)"
+      }
+    ]
+  },
+  {
+    "turn": 2,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "available",
+    "date": "1944-04-12",
+    "raw_date": "Apr 12, 1944",
+    "entries": [
+      {
+        "ref": "Sov Reserve",
+        "note": "src: 1x Reserve Marker"
+      }
+    ]
+  },
+  {
+    "turn": 2,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "Lviv or within 10 hexes of Lviv, western map edge (optional rule 4.1)",
+    "date": "1944-04-12",
+    "raw_date": "Apr 12, 1944",
+    "entries": [
+      {
+        "ref": "Ge HQ 58 Pz Corps",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge Pz.Lehr Div",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge Lehr 130 Arty Rgt",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge Lehr 130 Aufk Bn",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge Lehr 130 PJ Bn",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge Lehr 130 Pio Bn",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge Lehr 901 PG Rgt",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge Lehr 902 PG Rgt",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge Lehr I-130 Pz Bn",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge Lehr II-130 Pz Bn",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge Lehr Werfer Rgt",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge Lehr Truck",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge 16.SS PG Div",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge 16.SS PG 113 Arty Rgt",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge 16.SS PG 113 PJ Bn",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge 16.SS PG 16 AG Bn",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge 16.SS PG 16 Aufk Bn",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge 16.SS PG 35 Mot Inf Rgt",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge 16.SS PG 36 Mot Inf Rgt",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge 16.SS PG Truck",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge 18.SS PG Div",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge 18.SS PG 18 AG Bn",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge 18.SS PG 18 Arty Rgt",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge 18.SS PG 18 Aufk Bn",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge 18.SS PG 18 PJ Bn",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge 18.SS PG 39 Mot Inf Rgt",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge 18.SS PG 40 Mot Inf Rgt",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge 18.SS PG Truck",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Ge 42 Jg Div",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177"
+      },
+      {
+        "ref": "Truck Points",
+        "note": "12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177",
+        "qty": 2
+      },
+      {
+        "ref": "Supply Point",
+        "note": "12 Apr 44 OOA optional rule 4.1 at Lviv / within 10 hexes of Lviv, western map edge: 58 Pz Corps HQ; Pz.Lehr Div (all units); 16 SS PG Div (all units); 18 SS PG Div (all units); 42 Jg Div; 2 Truck Points; 3 SP; He 177",
+        "qty": 3
+      },
+      {
+        "ref": "Ge He.177",
+        "note": "src: 12 Apr 44 OOA optional rule 4.1: He 177"
+      }
+    ]
+  },
+  {
+    "turn": 2,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "any army or army group hq (Hungarian units on maps A/B)",
+    "date": "1944-04-12",
+    "raw_date": "Apr 12, 1944",
+    "entries": [
+      {
+        "ref": "Ge HQ 56 Pz Corps",
+        "note": "src: 12 Apr 44 OOA: 任意集团军或集团军群HQ（匈牙利单位在A/B图）: 56 Pz Corps HQ; 11-3-3 Inf Div (214); (7)-4-3 PJ Bn (80); 7-2-2 Hun Inf Div (16)"
+      },
+      {
+        "ref": "Ge 214 Inf Div",
+        "note": "src: 12 Apr 44 OOA: 任意集团军或集团军群HQ（匈牙利单位在A/B图）: 56 Pz Corps HQ; 11-3-3 Inf Div (214); (7)-4-3 PJ Bn (80); 7-2-2 Hun Inf Div (16)"
+      },
+      {
+        "ref": "Ge 80 PJ Bn",
+        "note": "src: 12 Apr 44 OOA: 任意集团军或集团军群HQ（匈牙利单位在A/B图）: 56 Pz Corps HQ; 11-3-3 Inf Div (214); (7)-4-3 PJ Bn (80); 7-2-2 Hun Inf Div (16)"
+      },
+      {
+        "ref": "Hun 16 Inf Div",
+        "note": "src: 12 Apr 44 OOA: 任意集团军或集团军群HQ（匈牙利单位在A/B图）: 56 Pz Corps HQ; 11-3-3 Inf Div (214); (7)-4-3 PJ Bn (80); 7-2-2 Hun Inf Div (16)"
+      }
+    ]
+  },
+  {
+    "turn": 2,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "withdraw",
+    "date": "1944-04-12",
+    "raw_date": "Apr 12, 1944",
+    "entries": [
+      {
+        "ref": "Ge 1.SS Pz 1 Aufk Bn",
+        "note": "src: 12 Apr 44 OOA withdraw: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck); 2 SS Pz Div (3 SS Mot Rgt)"
+      },
+      {
+        "ref": "Ge 1.SS Pz I-1 Pz Bn",
+        "note": "src: 12 Apr 44 OOA withdraw: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck); 2 SS Pz Div (3 SS Mot Rgt)"
+      },
+      {
+        "ref": "Ge 1.SS Pz II-1 Pz Bn",
+        "note": "src: 12 Apr 44 OOA withdraw: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck); 2 SS Pz Div (3 SS Mot Rgt)"
+      },
+      {
+        "ref": "Ge 1.SS Pz 1 Mot Inf Rgt",
+        "note": "src: 12 Apr 44 OOA withdraw: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck); 2 SS Pz Div (3 SS Mot Rgt)"
+      },
+      {
+        "ref": "Ge 1.SS Pz 2 PG Rgt",
+        "note": "src: 12 Apr 44 OOA withdraw: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck); 2 SS Pz Div (3 SS Mot Rgt)"
+      },
+      {
+        "ref": "Ge 1.SS Pz Tiger Co",
+        "note": "src: 12 Apr 44 OOA withdraw: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck); 2 SS Pz Div (3 SS Mot Rgt)"
+      },
+      {
+        "ref": "Ge 1.SS Pz 1 AG Bn",
+        "note": "src: 12 Apr 44 OOA withdraw: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck); 2 SS Pz Div (3 SS Mot Rgt)"
+      },
+      {
+        "ref": "Ge 1.SS Pz 1 Arty Rgt",
+        "note": "src: 12 Apr 44 OOA withdraw: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck); 2 SS Pz Div (3 SS Mot Rgt)"
+      },
+      {
+        "ref": "Ge 1.SS Pz Truck",
+        "note": "src: 12 Apr 44 OOA withdraw: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck); 2 SS Pz Div (3 SS Mot Rgt)"
+      },
+      {
+        "ref": "Ge 2.SS Pz 3 Mot Inf Rgt",
+        "note": "src: 12 Apr 44 OOA withdraw: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck); 2 SS Pz Div (3 SS Mot Rgt)"
+      }
+    ]
+  },
+  {
+    "turn": 3,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any front hq",
+    "date": "1944-04-15",
+    "raw_date": "Apr 15, 1944",
+    "entries": [
+      {
+        "ref": "Sov 1.Gd Cav Corps",
+        "note": "src: 1 Gd Cav Corps (58 Tk Bn, 61 Tk Bn, 87 Tk Bn)"
+      },
+      {
+        "ref": "Sov 1.Gd Cav 58 Tk Bn",
+        "note": "src: 1 Gd Cav Corps (58 Tk Bn, 61 Tk Bn, 87 Tk Bn)"
+      },
+      {
+        "ref": "Sov 1.Gd Cav 61 Tk Bn",
+        "note": "src: 1 Gd Cav Corps (58 Tk Bn, 61 Tk Bn, 87 Tk Bn)"
+      },
+      {
+        "ref": "Sov 1.Gd Cav 87 Tk Bn",
+        "note": "src: 1 Gd Cav Corps (58 Tk Bn, 61 Tk Bn, 87 Tk Bn)"
+      }
+    ]
+  },
+  {
+    "turn": 3,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any front hq",
+    "date": "1944-04-15",
+    "raw_date": "Apr 15, 1944",
+    "entries": [
+      {
+        "ref": "Sov 400 Gd SU Bn",
+        "note": "src: 3-3-6 Gd SU Bn (400)"
+      }
+    ]
+  },
+  {
+    "turn": 3,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any front hq",
+    "date": "1944-04-15",
+    "raw_date": "Apr 15, 1944",
+    "entries": [
+      {
+        "ref": "Sov 33 Gd Katy Bde",
+        "note": "src: 40-2-2 Gd Katy Bde (33)"
+      }
+    ]
+  },
+  {
+    "turn": 3,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any front hq",
+    "date": "1944-04-15",
+    "raw_date": "Apr 15, 1944",
+    "entries": [
+      {
+        "ref": "Sov 119 Tk Bn",
+        "note": "src: 4-3-6 Tk Bn (119)"
+      }
+    ]
+  },
+  {
+    "turn": 3,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "any army or army group hq",
+    "date": "1944-04-15",
+    "raw_date": "15 Apr 44",
+    "entries": [
+      {
+        "ref": "Ge 14 SS Inf KG",
+        "note": "src: 7-3-3 SS Inf KG (14)"
+      }
+    ]
+  },
+  {
+    "turn": 3,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "any army or army group hq (on map C or D)",
+    "date": "1944-04-15",
+    "raw_date": "15 Apr 44",
+    "entries": [
+      {
+        "ref": "Rum HQ 4 Army",
+        "note": "src: 15 Apr 44 OOA（Map C or D）: 4 Rum Army HQ"
+      }
+    ]
+  },
+  {
+    "turn": 4,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any front hq",
+    "date": "1944-04-19",
+    "raw_date": "Apr 19, 1944",
+    "entries": [
+      {
+        "ref": "Sov 72 Gd Tk Bn",
+        "note": "src: 10-5-6 Gd Tk Bn (72)"
+      }
+    ]
+  },
+  {
+    "turn": 4,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any front hq",
+    "date": "1944-04-19",
+    "raw_date": "Apr 19, 1944",
+    "entries": [
+      {
+        "ref": "Sov 398 Gd SU Bn",
+        "note": "src: 4-4-5 Gd SU Bn (398, 399)"
+      },
+      {
+        "ref": "Sov 399 Gd SU Bn",
+        "note": "src: 4-4-5 Gd SU Bn (398, 399)"
+      }
+    ]
+  },
+  {
+    "turn": 4,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any front hq",
+    "date": "1944-04-19",
+    "raw_date": "Apr 19, 1944",
+    "entries": [
+      {
+        "ref": "Sov 1449 SU Bn",
+        "note": "src: 3-3-6 SU Bn (1449)"
+      }
+    ]
+  },
+  {
+    "turn": 4,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "any army or army group hq",
+    "date": "1944-04-19",
+    "raw_date": "19 Apr 44",
+    "entries": [
+      {
+        "ref": "Rum HQ 7 Corps",
+        "note": "src: 7 Rum Corps HQ"
+      }
+    ],
+    "note": "到达限 map c/d"
+  },
+  {
+    "turn": 5,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any front hq",
+    "date": "1944-04-22",
+    "raw_date": "Apr 22, 1944",
+    "entries": [
+      {
+        "ref": "Sov 5.Mech 697 SU Bn",
+        "note": "src: 5 Mech Corps (697 SU Bn)"
+      }
+    ],
+    "note": "5 Mech Corps 军级标记已在 C19.33 开局（p25），22 Apr 仅 697 SU Bn 到达"
+  },
+  {
+    "turn": 5,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any front hq",
+    "date": "1944-04-22",
+    "raw_date": "Apr 22, 1944",
+    "entries": [
+      {
+        "ref": "Sov 374 Gd SU Bn",
+        "note": "src: 4-4-5 Gd SU Bn (374)"
+      }
+    ]
+  },
+  {
+    "turn": 5,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "any army or army group hq",
+    "date": "1944-04-22",
+    "raw_date": "22 Apr 44",
+    "entries": [
+      {
+        "ref": "Rum HQ 2 Corps",
+        "note": "src: 2 Rum Corps HQ; 8-3-3 Rum Inf Div (5); 7-2-2 Rum Inf Div (7, 9)"
+      },
+      {
+        "ref": "Rum 5 Inf Div",
+        "note": "src: 2 Rum Corps HQ; 8-3-3 Rum Inf Div (5); 7-2-2 Rum Inf Div (7, 9)"
+      },
+      {
+        "ref": "Rum 7 Inf Div",
+        "note": "src: 2 Rum Corps HQ; 8-3-3 Rum Inf Div (5); 7-2-2 Rum Inf Div (7, 9)"
+      },
+      {
+        "ref": "Rum 9 Inf Div",
+        "note": "src: 2 Rum Corps HQ; 8-3-3 Rum Inf Div (5); 7-2-2 Rum Inf Div (7, 9)"
+      }
+    ],
+    "note": "到达限 map c/d"
+  },
+  {
+    "turn": 6,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "any army or army group hq",
+    "date": "1944-04-26",
+    "raw_date": "26 Apr 44",
+    "entries": [
+      {
+        "ref": "Rum 1 Cav Div",
+        "note": "src: 8-2-4 Rum Mot Cav Div (1); 4-2-3 Rum Mtn Bde (103)"
+      },
+      {
+        "ref": "Rum 103 Mtn Bde",
+        "note": "src: 8-2-4 Rum Mot Cav Div (1); 4-2-3 Rum Mtn Bde (103)"
+      }
+    ],
+    "note": "到达限 map c/d"
+  }
+]

@@ -1,0 +1,30 @@
+{
+  "schema": "ttw-scenario-terrain-v1",
+  "scenarioId": "04-mansteins-fire-brigade",
+  "number": 4,
+  "panels": [
+    "A"
+  ],
+  "mapsText": "仅 A 图",
+  "slices": [
+    {
+      "panel": "A",
+      "path": "../maps/A.json",
+      "hexes": 2232,
+      "edges": 6891,
+      "featureEdges": 2443,
+      "fingerprint": "sha256:6bccc880d407f6ab"
+    }
+  ],
+  "counts": {
+    "panels": 1,
+    "hexes": 2232,
+    "edges": 6891,
+    "featureEdges": 2443
+  },
+  "gaps": [
+    "map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
+    "map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
+    "map_edges.river_class_status=auto_pending_visual 共 1143 条，河流走向未目检"
+  ]
+}

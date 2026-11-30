@@ -1,0 +1,345 @@
+{
+  "schema": "ttw-scenario-data-pack-v1",
+  "workId": "third-winter",
+  "source": {
+    "scenarioRoot": "scenarios",
+    "mapRoot": "地图数据库",
+    "unitRoot": "data",
+    "date": "2026-11-30"
+  },
+  "scenarioIds": [
+    "02-gotterdammerung",
+    "03-red-thunder",
+    "04-mansteins-fire-brigade",
+    "05-ii-ss-pz-corps-strike",
+    "06-rumanian-finish",
+    "07-hubes-pocket"
+  ],
+  "scenarios": [
+    {
+      "scenarioId": "02-gotterdammerung",
+      "number": 2,
+      "title": "诸神黄昏 Die Götterdämmerung（1月开局）",
+      "turns": 27,
+      "firstTurn": "26 Jan 1944",
+      "lastTurn": "26 Apr 1944",
+      "sides": [
+        "axis",
+        "soviet"
+      ],
+      "firstPlayer": "soviet",
+      "setupOrder": "axis",
+      "panels": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "counts": {
+        "setupUnits": 959,
+        "setupMarkers": 198,
+        "setupAir": 102,
+        "setupPools": 4,
+        "setupDeadPile": 112,
+        "setupRandomDraws": 11,
+        "reinforcementGroups": 143,
+        "reinforcementEntries": 344,
+        "oobDefinitions": 1325,
+        "oobResolvedRefs": 1325,
+        "oobUnresolvedRefs": 10,
+        "oobFormations": 68,
+        "terrainHexes": 8928,
+        "terrainFeatureEdges": 8237
+      },
+      "files": {
+        "setup": "02-gotterdammerung/setup.json",
+        "reinforcements": "02-gotterdammerung/reinforcements.json",
+        "objectives": "02-gotterdammerung/objectives.json",
+        "terrain": "02-gotterdammerung/terrain.json",
+        "oob": "02-gotterdammerung/oob.json"
+      },
+      "fingerprint": "sha256:336011f2209ac56c",
+      "gaps": [
+        "10 个 ref 未在算子库找到定义：17th Air Army HQ Marker、2nd Air Army HQ Marker、5th Air Army HQ Marker、8th Air Army HQ Marker、Pontoon Track Bridge、RVGK-1 Marker、RVGK-2 Marker、Supply Point、Truck Points、Wagon Points",
+        "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
+        "地形：map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
+        "地形：map_edges.river_class_status=auto_pending_visual 共 3453 条，河流走向未目检"
+      ]
+    },
+    {
+      "scenarioId": "03-red-thunder",
+      "number": 3,
+      "title": "红色雷霆 Red Thunder（4月开局）",
+      "turns": 6,
+      "firstTurn": "8 Apr 1944",
+      "lastTurn": "26 Apr 1944",
+      "sides": [
+        "axis",
+        "soviet"
+      ],
+      "firstPlayer": "axis",
+      "setupOrder": "soviet",
+      "panels": [
+        "A",
+        "C"
+      ],
+      "counts": {
+        "setupUnits": 780,
+        "setupMarkers": 154,
+        "setupAir": 91,
+        "setupPools": 2,
+        "setupDeadPile": 246,
+        "setupRandomDraws": 11,
+        "reinforcementGroups": 25,
+        "reinforcementEntries": 88,
+        "oobDefinitions": 1135,
+        "oobResolvedRefs": 1135,
+        "oobUnresolvedRefs": 10,
+        "oobFormations": 62,
+        "terrainHexes": 4464,
+        "terrainFeatureEdges": 4486
+      },
+      "files": {
+        "setup": "03-red-thunder/setup.json",
+        "reinforcements": "03-red-thunder/reinforcements.json",
+        "objectives": "03-red-thunder/objectives.json",
+        "terrain": "03-red-thunder/terrain.json",
+        "oob": "03-red-thunder/oob.json"
+      },
+      "fingerprint": "sha256:6a5412596ba6c242",
+      "gaps": [
+        "10 个 ref 未在算子库找到定义：17th Air Army HQ Marker、2nd Air Army HQ Marker、5th Air Army HQ Marker、Pontoon Track Bridge、RVGK-1 Marker、RVGK-2 Marker、Special Truck Extender、Supply Point、Truck Points、Wagon Points",
+        "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
+        "地形：map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
+        "地形：map_edges.river_class_status=auto_pending_visual 共 1853 条，河流走向未目检"
+      ]
+    },
+    {
+      "scenarioId": "04-mansteins-fire-brigade",
+      "number": 4,
+      "title": "曼施坦因的救火队 Manstein's Fire Brigades",
+      "turns": 9,
+      "firstTurn": "26 Dec 1943",
+      "lastTurn": "22 Jan 1944",
+      "sides": [
+        "axis",
+        "soviet"
+      ],
+      "firstPlayer": "soviet",
+      "setupOrder": "axis",
+      "panels": [
+        "A"
+      ],
+      "counts": {
+        "setupUnits": 264,
+        "setupMarkers": 51,
+        "setupAir": 41,
+        "setupPools": 1,
+        "setupDeadPile": 33,
+        "setupRandomDraws": 5,
+        "reinforcementGroups": 16,
+        "reinforcementEntries": 88,
+        "oobDefinitions": 401,
+        "oobResolvedRefs": 401,
+        "oobUnresolvedRefs": 4,
+        "oobFormations": 25,
+        "terrainHexes": 2232,
+        "terrainFeatureEdges": 2443
+      },
+      "files": {
+        "setup": "04-mansteins-fire-brigade/setup.json",
+        "reinforcements": "04-mansteins-fire-brigade/reinforcements.json",
+        "objectives": "04-mansteins-fire-brigade/objectives.json",
+        "terrain": "04-mansteins-fire-brigade/terrain.json",
+        "oob": "04-mansteins-fire-brigade/oob.json"
+      },
+      "fingerprint": "sha256:874e25ba4fed5b28",
+      "gaps": [
+        "4 个 ref 未在算子库找到定义：2nd Air Army HQ Marker、Supply Point、Truck Points、Wagon Points",
+        "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
+        "地形：map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
+        "地形：map_edges.river_class_status=auto_pending_visual 共 1143 条，河流走向未目检"
+      ]
+    },
+    {
+      "scenarioId": "05-ii-ss-pz-corps-strike",
+      "number": 5,
+      "title": "第II SS装甲军反击 II SS Pz Corps Strikes Back",
+      "turns": 6,
+      "firstTurn": "8 Apr 1944",
+      "lastTurn": "26 Apr 1944",
+      "sides": [
+        "axis",
+        "soviet"
+      ],
+      "firstPlayer": "axis",
+      "setupOrder": "soviet",
+      "panels": [
+        "A"
+      ],
+      "counts": {
+        "setupUnits": 349,
+        "setupMarkers": 91,
+        "setupAir": 49,
+        "setupPools": 1,
+        "setupDeadPile": 123,
+        "setupRandomDraws": 4,
+        "reinforcementGroups": 9,
+        "reinforcementEntries": 64,
+        "oobDefinitions": 552,
+        "oobResolvedRefs": 552,
+        "oobUnresolvedRefs": 7,
+        "oobFormations": 35,
+        "terrainHexes": 2232,
+        "terrainFeatureEdges": 2443
+      },
+      "files": {
+        "setup": "05-ii-ss-pz-corps-strike/setup.json",
+        "reinforcements": "05-ii-ss-pz-corps-strike/reinforcements.json",
+        "objectives": "05-ii-ss-pz-corps-strike/objectives.json",
+        "terrain": "05-ii-ss-pz-corps-strike/terrain.json",
+        "oob": "05-ii-ss-pz-corps-strike/oob.json"
+      },
+      "fingerprint": "sha256:d3d25ba316d17720",
+      "gaps": [
+        "7 个 ref 未在算子库找到定义：2nd Air Army HQ Marker、5th Air Army HQ Marker、Pontoon Track Bridge、RVGK-2 Marker、Supply Point、Truck Points、Wagon Points",
+        "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
+        "地形：map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
+        "地形：map_edges.river_class_status=auto_pending_visual 共 1143 条，河流走向未目检"
+      ]
+    },
+    {
+      "scenarioId": "06-rumanian-finish",
+      "number": 6,
+      "title": "罗马尼亚终局 Rumanian Finish",
+      "turns": 6,
+      "firstTurn": "8 Apr 1944",
+      "lastTurn": "26 Apr 1944",
+      "sides": [
+        "axis",
+        "soviet"
+      ],
+      "firstPlayer": "axis",
+      "setupOrder": "soviet",
+      "panels": [
+        "C"
+      ],
+      "counts": {
+        "setupUnits": 421,
+        "setupMarkers": 74,
+        "setupAir": 45,
+        "setupPools": 1,
+        "setupDeadPile": 130,
+        "setupRandomDraws": 7,
+        "reinforcementGroups": 10,
+        "reinforcementEntries": 24,
+        "oobDefinitions": 609,
+        "oobResolvedRefs": 609,
+        "oobUnresolvedRefs": 8,
+        "oobFormations": 30,
+        "terrainHexes": 2232,
+        "terrainFeatureEdges": 2043
+      },
+      "files": {
+        "setup": "06-rumanian-finish/setup.json",
+        "reinforcements": "06-rumanian-finish/reinforcements.json",
+        "objectives": "06-rumanian-finish/objectives.json",
+        "terrain": "06-rumanian-finish/terrain.json",
+        "oob": "06-rumanian-finish/oob.json"
+      },
+      "fingerprint": "sha256:0017fb75b23fcb56",
+      "gaps": [
+        "8 个 ref 未在算子库找到定义：17th Air Army HQ Marker、5th Air Army HQ Marker、Pontoon Track Bridge、RVGK-1 Marker、Special Truck Extender、Supply Point、Truck Points、Wagon Points",
+        "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
+        "地形：map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
+        "地形：map_edges.river_class_status=auto_pending_visual 共 710 条，河流走向未目检"
+      ]
+    },
+    {
+      "scenarioId": "07-hubes-pocket",
+      "number": 7,
+      "title": "胡贝口袋 Hube's Pocket",
+      "turns": 8,
+      "firstTurn": "22 Mar 1944",
+      "lastTurn": "15 Apr 1944",
+      "sides": [
+        "axis",
+        "soviet"
+      ],
+      "firstPlayer": "soviet",
+      "setupOrder": "axis",
+      "panels": [
+        "A"
+      ],
+      "counts": {
+        "setupUnits": 309,
+        "setupMarkers": 58,
+        "setupAir": 31,
+        "setupPools": 1,
+        "setupDeadPile": 0,
+        "setupRandomDraws": 8,
+        "reinforcementGroups": 6,
+        "reinforcementEntries": 43,
+        "oobDefinitions": 366,
+        "oobResolvedRefs": 366,
+        "oobUnresolvedRefs": 5,
+        "oobFormations": 31,
+        "terrainHexes": 2232,
+        "terrainFeatureEdges": 2443
+      },
+      "files": {
+        "setup": "07-hubes-pocket/setup.json",
+        "reinforcements": "07-hubes-pocket/reinforcements.json",
+        "objectives": "07-hubes-pocket/objectives.json",
+        "terrain": "07-hubes-pocket/terrain.json",
+        "oob": "07-hubes-pocket/oob.json"
+      },
+      "fingerprint": "sha256:6f2149fd1bc86d6a",
+      "gaps": [
+        "5 个 ref 未在算子库找到定义：2nd Air Army HQ Marker、5th Air Army HQ Marker、Supply Point、Truck Points、Wagon Points",
+        "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
+        "地形：map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
+        "地形：map_edges.river_class_status=auto_pending_visual 共 1143 条，河流走向未目检"
+      ]
+    }
+  ],
+  "maps": [
+    {
+      "panel": "A",
+      "path": "maps/A.json",
+      "hexes": 2232,
+      "edges": 6891,
+      "featureEdges": 2443,
+      "openEdges": 4448,
+      "fingerprint": "sha256:6bccc880d407f6ab"
+    },
+    {
+      "panel": "B",
+      "path": "maps/B.json",
+      "hexes": 2232,
+      "edges": 6891,
+      "featureEdges": 2086,
+      "openEdges": 4805,
+      "fingerprint": "sha256:90616597865433da"
+    },
+    {
+      "panel": "C",
+      "path": "maps/C.json",
+      "hexes": 2232,
+      "edges": 6891,
+      "featureEdges": 2043,
+      "openEdges": 4848,
+      "fingerprint": "sha256:b3035e2a260ba6f7"
+    },
+    {
+      "panel": "D",
+      "path": "maps/D.json",
+      "hexes": 2232,
+      "edges": 6891,
+      "featureEdges": 1665,
+      "openEdges": 5226,
+      "fingerprint": "sha256:b7862c04c7b88f9a"
+    }
+  ],
+  "packFingerprint": "sha256:a86a073ba84c8932"
+}

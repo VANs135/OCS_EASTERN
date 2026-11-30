@@ -1,0 +1,32 @@
+{
+  "_doc": "TTW 剧本5 第II SS装甲军反击：胜利条件（来源 TTW_Scenarios.pdf p37）",
+  "scenario": "05",
+  "title": "第II SS装甲军反击 II SS Pz Corps Strikes Back",
+  "type": "objective",
+  "vp": {
+    "net": "none",
+    "start": 0,
+    "note": "无 VP 累计，按剧本目标判定。"
+  },
+  "terminal": {
+    "turn": 6,
+    "autoVictory": null,
+    "bands": [
+      {
+        "winner": "soviet",
+        "level": "victory",
+        "label": "游戏结束时，同一个机械化军或坦克军至少有 4 RE 的单位（Mech/Tank Corps）位于西地图边缘 A1.18 至 A1.35（含）之间的六角格内。这些单位不要求处于补给状态（Trace Supply）。"
+      },
+      {
+        "winner": "axis",
+        "level": "victory",
+        "label": "阻止苏军达成上述条件即获胜。若轴心选用可选规则 4.1 引入第58装甲军，则须同时满足 a) 阻止苏军条件，且 b) 游戏结束时占领塔尔诺波尔（Tarnopol, A14.22）；未能同时满足则判苏军获胜。"
+      }
+    ],
+    "note": "剧本目标判定，不使用 VP 累计。"
+  },
+  "vpSources": [],
+  "notes": [
+    "轴心可选第58装甲军（Optional Rule 4.1，可于本回合起从 Lvov 或距 Lvov 10 格内的西地图边缘进入）。"
+  ]
+}

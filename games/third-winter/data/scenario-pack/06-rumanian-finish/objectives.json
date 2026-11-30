@@ -1,0 +1,32 @@
+{
+  "_doc": "TTW 剧本6 罗马尼亚终局：胜利条件（来源 TTW_Scenarios.pdf p43）",
+  "scenario": "06",
+  "title": "罗马尼亚终局 Rumanian Finish",
+  "type": "objective",
+  "vp": {
+    "net": "none",
+    "start": 0,
+    "note": "无 VP 累计，按剧本目标判定。"
+  },
+  "terminal": {
+    "turn": 6,
+    "autoVictory": null,
+    "bands": [
+      {
+        "winner": "soviet",
+        "level": "victory",
+        "label": "苏军必须造成罗马尼亚崩溃（Rumanian Collapse，规则 2.5b）方可获胜。"
+      },
+      {
+        "winner": "axis",
+        "level": "victory",
+        "label": "轴心国玩家阻止罗马尼亚崩溃即获胜。"
+      }
+    ],
+    "note": "剧本目标判定，不使用 VP 累计。"
+  },
+  "vpSources": [],
+  "notes": [
+    "罗马尼亚崩溃判定见通用规则 2.5b。"
+  ]
+}

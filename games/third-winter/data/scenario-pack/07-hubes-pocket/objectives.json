@@ -1,0 +1,79 @@
+{
+  "_doc": "TTW 剧本7 胡贝口袋：胜利条件（来源 TTW_Scenarios.pdf p49）",
+  "scenario": "07",
+  "title": "胡贝口袋 Hube's Pocket",
+  "type": "vp_threshold",
+  "vp": {
+    "net": "axis",
+    "start": 0,
+    "note": "轴心国玩家按下列方式累计VP，按阈值判定胜负。"
+  },
+  "terminal": {
+    "turn": 8,
+    "autoVictory": null,
+    "bands": [
+      {
+        "net": [
+          10,
+          99
+        ],
+        "winner": "axis",
+        "level": "major",
+        "label": "轴心大胜"
+      },
+      {
+        "net": [
+          7,
+          9
+        ],
+        "winner": "axis",
+        "level": "minor",
+        "label": "轴心小胜"
+      },
+      {
+        "net": [
+          5,
+          6
+        ],
+        "winner": "draw",
+        "level": null,
+        "label": "平手"
+      },
+      {
+        "net": [
+          -99,
+          4
+        ],
+        "winner": "soviet",
+        "level": null,
+        "label": "苏军胜利"
+      }
+    ]
+  },
+  "vpSources": [
+    {
+      "type": "units_west_of_strypa",
+      "side": "axis",
+      "points": 1,
+      "per": 4,
+      "desc": "游戏结束时，每 4 个轴心战斗单位（多步单位按 RE 计）位于 Strypa 河以西（A9.14 至 A9.25）——这些单位须在剧本开始时位于 19.xx 六角行以东。开局符合条件者为 76 个。"
+    },
+    {
+      "type": "occupy_tarnopol",
+      "side": "axis",
+      "points": 3,
+      "desc": "游戏结束时占领塔尔诺波尔（A14.22）获得 3VP。"
+    },
+    {
+      "type": "hq_destroyed",
+      "side": "axis",
+      "points": -1,
+      "desc": "轴心第4装甲集团军HQ（4 Pz A HQ）被摧毁，扣 1VP。"
+    }
+  ],
+  "notes": [
+    "原文阈值：10+ VP = Major Victory，7+ VP = Minor Victory，5+ = Draw，<5 = Soviet Victory。",
+    "计分口径：仅统计“剧本开始时位于 19.xx 行以东”的轴心战斗单位；多步单位按 RE 计；每 4 个得 1 VP，开局符合条件者 76 个。",
+    "结束时占领 Tarnopol（A14.22）另得 3 VP；4 Pz A HQ 被摧毁扣 1 VP。"
+  ]
+}

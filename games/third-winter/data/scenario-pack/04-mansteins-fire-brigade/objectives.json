@@ -1,0 +1,33 @@
+{
+  "_doc": "TTW 剧本4 曼施坦因救火队：胜利条件（来源 TTW_Scenarios.pdf p33）",
+  "scenario": "04",
+  "title": "曼施坦因的救火队 Manstein's Fire Brigades",
+  "type": "objective",
+  "vp": {
+    "net": "none",
+    "start": 0,
+    "note": "无 VP 累计，按剧本目标判定。"
+  },
+  "terminal": {
+    "turn": 9,
+    "autoVictory": null,
+    "bands": [
+      {
+        "winner": "soviet",
+        "level": "victory",
+        "label": "苏军必须夺取文尼察（Vinnitsa）或乌曼（Uman）方可获胜。"
+      },
+      {
+        "winner": "axis",
+        "level": "victory",
+        "label": "轴心国玩家阻止苏军夺取上述任一城市即获胜。"
+      }
+    ],
+    "note": "剧本目标判定，不使用 VP 累计。"
+  },
+  "vpSources": [],
+  "notes": [
+    "苏军夺取 Vinnitsa 或 Uman 即胜；轴心阻止即胜。",
+    "本剧本不使用 VP 累计，无 5.0 战役胜利档位。"
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "schema": "ttw-scenario-terrain-v1",
+  "scenarioId": "06-rumanian-finish",
+  "number": 6,
+  "panels": [
+    "C"
+  ],
+  "mapsText": "仅 C 图",
+  "slices": [
+    {
+      "panel": "C",
+      "path": "../maps/C.json",
+      "hexes": 2232,
+      "edges": 6891,
+      "featureEdges": 2043,
+      "fingerprint": "sha256:b3035e2a260ba6f7"
+    }
+  ],
+  "counts": {
+    "panels": 1,
+    "hexes": 2232,
+    "edges": 6891,
+    "featureEdges": 2043
+  },
+  "gaps": [
+    "map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
+    "map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
+    "map_edges.river_class_status=auto_pending_visual 共 710 条，河流走向未目检"
+  ]
+}

@@ -1,0 +1,358 @@
+[
+  {
+    "turn": 1,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "any army or army group hq",
+    "date": "1944-04-08",
+    "raw_date": "8 Apr 44",
+    "entries": [
+      {
+        "ref": "Ge 8 Jg Bde",
+        "note": "src: 5-4-3 Jg Bde (8)"
+      },
+      {
+        "ref": "Ge 585 Kor Bn",
+        "note": "src: 3-2-3 Kor Bn (585)"
+      },
+      {
+        "ref": "Hun 2.Pz Div",
+        "note": "src: 2 Hung Arm Div (2 Aufk Bn, 1-3 Pz Bn, 3 Mot Rgt)"
+      },
+      {
+        "ref": "Hun 2.Pz 2 Aufk Bn",
+        "note": "src: 2 Hung Arm Div (2 Aufk Bn, 1-3 Pz Bn, 3 Mot Rgt)"
+      },
+      {
+        "ref": "Hun 2.Pz I-3 Pz Bn",
+        "note": "src: 2 Hung Arm Div (2 Aufk Bn, 1-3 Pz Bn, 3 Mot Rgt)"
+      },
+      {
+        "ref": "Hun 2.Pz 3 Mot Inf Rgt",
+        "note": "src: 2 Hung Arm Div (2 Aufk Bn, 1-3 Pz Bn, 3 Mot Rgt)"
+      },
+      {
+        "ref": "Hun 6 Arty Rgt",
+        "note": "src: 6-1-2 Hung Arty Bn (6)"
+      }
+    ]
+  },
+  {
+    "turn": 1,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any front hq",
+    "date": "1944-04-08",
+    "raw_date": "8 Apr 44",
+    "entries": [
+      {
+        "ref": "Sov 71 Gd Tk Bn",
+        "note": "src: 10-5-6 Gd Tk Bn (71)"
+      }
+    ]
+  },
+  {
+    "turn": 2,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "Lviv or within 10 hexes of Lviv, western map edge (optional rule 4.1)",
+    "date": "1944-04-12",
+    "raw_date": "12 Apr 44",
+    "entries": [
+      {
+        "ref": "Ge HQ 58 Pz Corps",
+        "note": "可选规则 4.1"
+      },
+      {
+        "ref": "Ge Pz.Lehr Div",
+        "note": "可选规则 4.1（全部单位）"
+      },
+      {
+        "ref": "Ge Lehr I-130 Pz Bn",
+        "note": "可选规则 4.1（Pz.Lehr 全部单位）"
+      },
+      {
+        "ref": "Ge Lehr II-130 Pz Bn",
+        "note": "可选规则 4.1（Pz.Lehr 全部单位）"
+      },
+      {
+        "ref": "Ge Lehr 901 PG Rgt",
+        "note": "可选规则 4.1（Pz.Lehr 全部单位）"
+      },
+      {
+        "ref": "Ge Lehr 902 PG Rgt",
+        "note": "可选规则 4.1（Pz.Lehr 全部单位）"
+      },
+      {
+        "ref": "Ge Lehr 130 Aufk Bn",
+        "note": "可选规则 4.1（Pz.Lehr 全部单位）"
+      },
+      {
+        "ref": "Ge Lehr 130 PJ Bn",
+        "note": "可选规则 4.1（Pz.Lehr 全部单位）"
+      },
+      {
+        "ref": "Ge Lehr 130 Arty Rgt",
+        "note": "可选规则 4.1（Pz.Lehr 全部单位）"
+      },
+      {
+        "ref": "Ge Lehr 130 Pio Bn",
+        "note": "可选规则 4.1（Pz.Lehr 全部单位）"
+      },
+      {
+        "ref": "Ge Lehr Werfer Rgt",
+        "note": "可选规则 4.1（Pz.Lehr 全部单位）"
+      },
+      {
+        "ref": "Ge Lehr Truck",
+        "note": "可选规则 4.1（Pz.Lehr 全部单位）"
+      },
+      {
+        "ref": "Ge 16.SS PG Div",
+        "note": "可选规则 4.1（16 SS 全部单位）"
+      },
+      {
+        "ref": "Ge 16.SS PG 35 Mot Inf Rgt",
+        "note": "可选规则 4.1（16 SS 全部单位）"
+      },
+      {
+        "ref": "Ge 16.SS PG 36 Mot Inf Rgt",
+        "note": "可选规则 4.1（16 SS 全部单位）"
+      },
+      {
+        "ref": "Ge 16.SS PG 113 Arty Rgt",
+        "note": "可选规则 4.1（16 SS 全部单位）"
+      },
+      {
+        "ref": "Ge 16.SS PG 113 PJ Bn",
+        "note": "可选规则 4.1（16 SS 全部单位）"
+      },
+      {
+        "ref": "Ge 16.SS PG 16 AG Bn",
+        "note": "可选规则 4.1（16 SS 全部单位）"
+      },
+      {
+        "ref": "Ge 16.SS PG 16 Aufk Bn",
+        "note": "可选规则 4.1（16 SS 全部单位）"
+      },
+      {
+        "ref": "Ge 16.SS PG Truck",
+        "note": "可选规则 4.1（16 SS 全部单位）"
+      },
+      {
+        "ref": "Ge 18.SS PG Div",
+        "note": "可选规则 4.1（18 SS 全部单位）"
+      },
+      {
+        "ref": "Ge 18.SS PG 39 Mot Inf Rgt",
+        "note": "可选规则 4.1（18 SS 全部单位）"
+      },
+      {
+        "ref": "Ge 18.SS PG 40 Mot Inf Rgt",
+        "note": "可选规则 4.1（18 SS 全部单位）"
+      },
+      {
+        "ref": "Ge 18.SS PG 18 Arty Rgt",
+        "note": "可选规则 4.1（18 SS 全部单位）"
+      },
+      {
+        "ref": "Ge 18.SS PG 18 PJ Bn",
+        "note": "可选规则 4.1（18 SS 全部单位）"
+      },
+      {
+        "ref": "Ge 18.SS PG 18 AG Bn",
+        "note": "可选规则 4.1（18 SS 全部单位）"
+      },
+      {
+        "ref": "Ge 18.SS PG 18 Aufk Bn",
+        "note": "可选规则 4.1（18 SS 全部单位）"
+      },
+      {
+        "ref": "Ge 18.SS PG Truck",
+        "note": "可选规则 4.1（18 SS 全部单位）"
+      },
+      {
+        "ref": "Ge 42 Jg Div",
+        "note": "可选规则 4.1"
+      },
+      {
+        "ref": "Truck Points",
+        "note": "可选规则 4.1：2 Truck Points",
+        "qty": 2
+      },
+      {
+        "ref": "Supply Point",
+        "note": "可选规则 4.1：3 SP",
+        "qty": 3
+      }
+    ],
+    "note": "可选规则 4.1：第58装甲军可在本回合或之后入场（利沃夫或距利沃夫10格内西图缘）",
+    "equipment": [
+      {
+        "ref": "He 177",
+        "note": "可选规则 4.1：He 177 装备"
+      }
+    ]
+  },
+  {
+    "turn": 2,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "any army or army group hq",
+    "date": "1944-04-12",
+    "raw_date": "12 Apr 44",
+    "entries": [
+      {
+        "ref": "Ge HQ 56 Pz Corps",
+        "note": "src: 56 Pz Corps HQ"
+      },
+      {
+        "ref": "Ge 214 Inf Div",
+        "note": "src: 11-3-3 Inf Div (214)"
+      },
+      {
+        "ref": "Ge 80 PJ Bn",
+        "note": "src: (7)-4-3 PJ Bn (80)"
+      },
+      {
+        "ref": "Hun 16 Inf Div",
+        "note": "src: 7-2-2 Hung Inf Div (16)"
+      }
+    ]
+  },
+  {
+    "turn": 2,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "withdraw",
+    "date": "1944-04-12",
+    "raw_date": "12 Apr 44",
+    "entries": [
+      {
+        "ref": "Ge 1.SS Pz Div",
+        "note": "src: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS PJ Bn, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck)"
+      },
+      {
+        "ref": "Ge 1.SS Pz 1 Aufk Bn",
+        "note": "src: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS PJ Bn, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck)"
+      },
+      {
+        "ref": "Ge 1.SS Pz I-1 Pz Bn",
+        "note": "src: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS PJ Bn, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck)"
+      },
+      {
+        "ref": "Ge 1.SS Pz II-1 Pz Bn",
+        "note": "src: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS PJ Bn, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck)"
+      },
+      {
+        "ref": "Ge 1.SS Pz 1 Mot Inf Rgt",
+        "note": "src: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS PJ Bn, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck)"
+      },
+      {
+        "ref": "Ge 1.SS Pz 2 PG Rgt",
+        "note": "src: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS PJ Bn, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck)"
+      },
+      {
+        "ref": "Ge 1.SS Pz Tiger Co",
+        "note": "src: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS PJ Bn, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck)"
+      },
+      {
+        "ref": "Ge 1.SS Pz 1 PJ Bn",
+        "note": "src: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS PJ Bn, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck)"
+      },
+      {
+        "ref": "Ge 1.SS Pz 1 AG Bn",
+        "note": "src: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS PJ Bn, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck)"
+      },
+      {
+        "ref": "Ge 1.SS Pz 1 Arty Rgt",
+        "note": "src: 1 SS Pz Div (1 SS Aufk Bn, I-1 SS Pz Bn, II-1 SS Pz Bn, 1 SS Mot Rgt, 2 SS PG Rgt, SS Tiger Co, 1 SS PJ Bn, 1 SS AG Bn, 1 SS Arty Rgt, Organic Truck)"
+      },
+      {
+        "ref": "Ge 1.SS Pz Truck",
+        "note": "原书 12 Apr 44 撤编：1 SS Pz Div (…, Organic Truck)"
+      },
+      {
+        "ref": "Ge 2.SS Pz Div",
+        "note": "src: 2 SS Pz Div (3 SS Mot Rgt)"
+      },
+      {
+        "ref": "Ge 2.SS Pz 3 Mot Inf Rgt",
+        "note": "src: 2 SS Pz Div (3 SS Mot Rgt)"
+      }
+    ]
+  },
+  {
+    "turn": 3,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "any army or army group hq",
+    "date": "1944-04-15",
+    "raw_date": "15 Apr 44",
+    "entries": [
+      {
+        "ref": "Ge 14 SS Inf KG",
+        "note": "src: 7-3-3 SS Inf KG (14)"
+      }
+    ]
+  },
+  {
+    "turn": 3,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any front hq",
+    "date": "1944-04-15",
+    "raw_date": "15 Apr 44",
+    "entries": [
+      {
+        "ref": "Sov 1.Gd Cav 61 Tk Bn",
+        "note": "src: 1 Gd Cav Corps (58 Tk Bn, 61 Tk Bn, 87 Tk Bn)"
+      },
+      {
+        "ref": "Sov 1.Gd Cav 87 Tk Bn",
+        "note": "src: 1 Gd Cav Corps (58 Tk Bn, 61 Tk Bn, 87 Tk Bn)"
+      },
+      {
+        "ref": "Sov 400 Gd SU Bn",
+        "note": "src: 3-3-6 Gd SU Bn (400)"
+      },
+      {
+        "ref": "Sov 33 Gd Katy Bde",
+        "note": "src: 40-2-2 Gd Katy Bde (33)"
+      }
+    ],
+    "note": "原文 1 Gd Cav Corps 完整编成含 58 Tk Bn；军部已在初设 A13.20，58 Tk Bn 已在 A12.22，故到达组只列 61/87 Tk Bn，不重复军部。"
+  },
+  {
+    "turn": 4,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any front hq",
+    "date": "1944-04-19",
+    "raw_date": "19 Apr 44",
+    "entries": [
+      {
+        "ref": "Sov 72 Gd Tk Bn",
+        "note": "src: 10-5-6 Gd Tk Bn (72)"
+      },
+      {
+        "ref": "Sov 399 Gd SU Bn",
+        "note": "src: 4-4-5 Gd SU Bn (399)"
+      }
+    ]
+  },
+  {
+    "turn": 5,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any front hq",
+    "date": "1944-04-22",
+    "raw_date": "22 Apr 44",
+    "entries": [
+      {
+        "ref": "Sov 374 Gd SU Bn",
+        "note": "src: 4-4-5 Gd SU Bn (374)"
+      }
+    ]
+  }
+]

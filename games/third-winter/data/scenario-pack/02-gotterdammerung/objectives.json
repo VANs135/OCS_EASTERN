@@ -1,0 +1,136 @@
+{
+  "_doc": "TTW 剧本2 诸神的黄昏：胜利条件（来源 TTW_Scenarios.pdf p11 + TTW_Exclusive_Rules_Living.pdf p14 §5.0）",
+  "scenario": "02",
+  "title": "诸神的黄昏 Gotterdammerung",
+  "type": "campaign_vp",
+  "vp": {
+    "net": "soviet",
+    "start": 2,
+    "note": "战役剧本胜利条件（5.0）：苏军 VP 累计 ≥12 苏军胜，≤6 轴心胜，7–11 平局；另有 5.0b 突然死亡判定。"
+  },
+  "terminal": {
+    "turn": 27,
+    "autoVictory": {
+      "axis_win_at_or_below": -2,
+      "soviet_win_at_or_above": 16,
+      "note": "5.0b 突然死亡：VP 分数达到 −2 即轴心提前获胜；达到 16 即苏军提前获胜"
+    },
+    "bands": [
+      {
+        "net": [
+          -99,
+          6
+        ],
+        "winner": "axis",
+        "level": "major",
+        "label": "轴心胜利（VP ≤ 6）"
+      },
+      {
+        "net": [
+          7,
+          11
+        ],
+        "winner": "draw",
+        "level": null,
+        "label": "平局（VP 7–11）"
+      },
+      {
+        "net": [
+          12,
+          99
+        ],
+        "winner": "soviet",
+        "level": "major",
+        "label": "苏军胜利（VP ≥ 12）"
+      }
+    ],
+    "note": "规则 5.0；战役累计 VP 档位与突然死亡条件。"
+  },
+  "vpSources": [
+    {
+      "type": "dniepr_line_timed",
+      "side": "axis",
+      "points": -1,
+      "when": "1944-02-01 苏军清理阶段",
+      "desc": "一个以上轴心战斗单位位于基辅 B04.24 与第聂伯罗彼得罗夫斯克 D44.24 之间第聂伯河的邻格，苏军 −1 VP"
+    },
+    {
+      "type": "nikopol_timed",
+      "side": "axis",
+      "points": -1,
+      "when": "1944-02-01 苏军清理阶段",
+      "desc": "轴心战斗单位占据尼科波尔 D35.13，且在第聂伯河以南、距尼科波尔 5 格内至少有 10 个格被轴心战斗单位占据；苏军 −1 VP"
+    },
+    {
+      "type": "control_city_end",
+      "side": "soviet",
+      "points": 2,
+      "desc": "游戏结束时控制基辅（全部 5 格，vicinity B04.24）"
+    },
+    {
+      "type": "control_city_end",
+      "side": "soviet",
+      "points": 2,
+      "desc": "游戏结束时控制敖德萨 C55.04/C55.05/C56.04"
+    },
+    {
+      "type": "control_city_end",
+      "side": "soviet",
+      "points": 2,
+      "desc": "游戏结束时控制乌曼 A58.01"
+    },
+    {
+      "type": "control_city_end",
+      "side": "soviet",
+      "points": 2,
+      "desc": "游戏结束时控制文尼察 A41.12/A42.11"
+    },
+    {
+      "type": "control_city_end",
+      "side": "soviet",
+      "points": 2,
+      "desc": "游戏结束时控制塔尔诺波尔 A14.22"
+    },
+    {
+      "type": "rumania_surrender",
+      "side": "soviet",
+      "points": 2,
+      "desc": "罗马尼亚投降"
+    },
+    {
+      "type": "hq_eliminated",
+      "side": "soviet",
+      "points": 1,
+      "per": "each",
+      "desc": "每消灭一个轴心集团军 HQ（可多次计分）"
+    },
+    {
+      "type": "ag_south_hq_destroyed",
+      "side": "soviet",
+      "points": 2,
+      "per": "each",
+      "desc": "苏军摧毁 Army Group South HQ 单位（可多次计分）"
+    },
+    {
+      "type": "map_edge_corps_a",
+      "side": "soviet",
+      "points": 2,
+      "desc": "至少一个机械化军或坦克军占据 A1.18–A1.35（含）之间的地图边缘格，且该军至少有 4 RE 位于该边缘（可堆叠或分散）"
+    },
+    {
+      "type": "map_edge_corps_c",
+      "side": "soviet",
+      "points": 2,
+      "desc": "机械化军或坦克军占据 C13.01–C19.01（含）之间的地图边缘格，且至少有 4 RE 位于该边缘"
+    },
+    {
+      "type": "optional_58_pz_corps",
+      "side": "soviet",
+      "points": 2,
+      "desc": "轴心玩家部署可选第 58 装甲军（规则 4.1）时，苏军获得 2VP 平衡补偿"
+    }
+  ],
+  "notes": [
+    "波尔塔瓦（1943-10-05）等开局前的时间点 VP 已并入 start_tally=2，不再单列。"
+  ]
+}

@@ -1,0 +1,248 @@
+[
+  {
+    "turn": 5,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "any road or rail hex on east edge of Map A or on the xx.25 hex row east of the front lines",
+    "date": "1944-04-05",
+    "raw_date": "5 Apr 44",
+    "entries": [
+      {
+        "ref": "Sov 6.Gd Cav Corps",
+        "note": "src: 6 Gd Cav Corps (8 Gd Cav Div, 13 Gd Cav Div, 136 Tk Bn, 154 Tk Bn, 250 Tk Bn, 11 Gd Mort Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Sov 6.Gd Cav 8 Gd Cav Div",
+        "note": "src: 6 Gd Cav Corps (8 Gd Cav Div, 13 Gd Cav Div, 136 Tk Bn, 154 Tk Bn, 250 Tk Bn, 11 Gd Mort Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Sov 6.Gd Cav 13 Gd Cav Div",
+        "note": "src: 6 Gd Cav Corps (8 Gd Cav Div, 13 Gd Cav Div, 136 Tk Bn, 154 Tk Bn, 250 Tk Bn, 11 Gd Mort Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Sov 6.Gd Cav 136 Tk Bn",
+        "note": "src: 6 Gd Cav Corps (8 Gd Cav Div, 13 Gd Cav Div, 136 Tk Bn, 154 Tk Bn, 250 Tk Bn, 11 Gd Mort Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Sov 6.Gd Cav 154 Tk Bn",
+        "note": "src: 6 Gd Cav Corps (8 Gd Cav Div, 13 Gd Cav Div, 136 Tk Bn, 154 Tk Bn, 250 Tk Bn, 11 Gd Mort Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Sov 6.Gd Cav 250 Tk Bn",
+        "note": "src: 6 Gd Cav Corps (8 Gd Cav Div, 13 Gd Cav Div, 136 Tk Bn, 154 Tk Bn, 250 Tk Bn, 11 Gd Mort Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Sov 6.Gd Cav 11 Gd Mort Rgt",
+        "note": "src: 6 Gd Cav Corps (8 Gd Cav Div, 13 Gd Cav Div, 136 Tk Bn, 154 Tk Bn, 250 Tk Bn, 11 Gd Mort Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Sov 6.Gd Cav Truck",
+        "note": "src: 6 Gd Cav Corps (8 Gd Cav Div, 13 Gd Cav Div, 136 Tk Bn, 154 Tk Bn, 250 Tk Bn, 11 Gd Mort Rgt, Organic Truck (full))（Organic Truck (full)）"
+      }
+    ]
+  },
+  {
+    "turn": 2,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "A1.22 or A1.24",
+    "date": "1944-03-26",
+    "raw_date": "26 Mar 44",
+    "entries": [
+      {
+        "ref": "Ge 301 AG Bn",
+        "note": "src: 4-4-7 AG Bn (301)"
+      },
+      {
+        "ref": "Ge 1/507 Tiger Co",
+        "note": "src: 4-5-5 Tiger Co (1/507)"
+      },
+      {
+        "ref": "Ge 2/507 Tiger Co",
+        "note": "src: 3-5-5 Tiger Co (2/507, 3/507)"
+      },
+      {
+        "ref": "Ge 3/507 Tiger Co",
+        "note": "src: 3-5-5 Tiger Co (2/507, 3/507)"
+      }
+    ]
+  },
+  {
+    "turn": 5,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "A1.22 or A1.24",
+    "date": "1944-04-05",
+    "raw_date": "5 Apr 44",
+    "entries": [
+      {
+        "ref": "Ge HQ 2 SS Pz Corps",
+        "note": "src: 2 SS Pz Corps HQ"
+      },
+      {
+        "ref": "Ge 9.SS Pz Div",
+        "note": "src: 9 SS Pz Div (9 SS Aufk Bn, I-9 SS Pz Bn, II-9 SS Pz Bn, 19 SS Mot Rgt, 20 SS PG Rgt, 9 SS Arty Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Ge 9.SS Pz 9 Aufk Bn",
+        "note": "src: 9 SS Pz Div (9 SS Aufk Bn, I-9 SS Pz Bn, II-9 SS Pz Bn, 19 SS Mot Rgt, 20 SS PG Rgt, 9 SS Arty Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Ge 9.SS Pz I-9 Pz Bn",
+        "note": "src: 9 SS Pz Div (9 SS Aufk Bn, I-9 SS Pz Bn, II-9 SS Pz Bn, 19 SS Mot Rgt, 20 SS PG Rgt, 9 SS Arty Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Ge 9.SS Pz II-9 Pz Bn",
+        "note": "src: 9 SS Pz Div (9 SS Aufk Bn, I-9 SS Pz Bn, II-9 SS Pz Bn, 19 SS Mot Rgt, 20 SS PG Rgt, 9 SS Arty Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Ge 9.SS Pz 19 Mot Inf Rgt",
+        "note": "src: 9 SS Pz Div (9 SS Aufk Bn, I-9 SS Pz Bn, II-9 SS Pz Bn, 19 SS Mot Rgt, 20 SS PG Rgt, 9 SS Arty Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Ge 9.SS Pz 20 PG Rgt",
+        "note": "src: 9 SS Pz Div (9 SS Aufk Bn, I-9 SS Pz Bn, II-9 SS Pz Bn, 19 SS Mot Rgt, 20 SS PG Rgt, 9 SS Arty Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Ge 9.SS Pz 9 Arty Rgt",
+        "note": "src: 9 SS Pz Div (9 SS Aufk Bn, I-9 SS Pz Bn, II-9 SS Pz Bn, 19 SS Mot Rgt, 20 SS PG Rgt, 9 SS Arty Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Ge 9.SS Pz Truck",
+        "note": "src: 9 SS Pz Div (9 SS Aufk Bn, I-9 SS Pz Bn, II-9 SS Pz Bn, 19 SS Mot Rgt, 20 SS PG Rgt, 9 SS Arty Rgt, Organic Truck (full))（Organic Truck (full)）"
+      },
+      {
+        "ref": "Ge 10.SS Pz Div",
+        "note": "src: 10 SS Pz Div (10 SS Aufk Bn, I-10 SS Pz Bn, II-10 SS Pz Bn, 21 SS PG Rgt, 22 SS Mot Rgt, 10 SS Arty Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Ge 10.SS Pz 10 Aufk Bn",
+        "note": "src: 10 SS Pz Div (10 SS Aufk Bn, I-10 SS Pz Bn, II-10 SS Pz Bn, 21 SS PG Rgt, 22 SS Mot Rgt, 10 SS Arty Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Ge 10.SS Pz I-10 Pz Bn",
+        "note": "src: 10 SS Pz Div (10 SS Aufk Bn, I-10 SS Pz Bn, II-10 SS Pz Bn, 21 SS PG Rgt, 22 SS Mot Rgt, 10 SS Arty Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Ge 10.SS Pz II-10 Pz Bn",
+        "note": "src: 10 SS Pz Div (10 SS Aufk Bn, I-10 SS Pz Bn, II-10 SS Pz Bn, 21 SS PG Rgt, 22 SS Mot Rgt, 10 SS Arty Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Ge 10.SS Pz 21 PG Rgt",
+        "note": "src: 10 SS Pz Div (10 SS Aufk Bn, I-10 SS Pz Bn, II-10 SS Pz Bn, 21 SS PG Rgt, 22 SS Mot Rgt, 10 SS Arty Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Ge 10.SS Pz 22 Mot Inf Rgt",
+        "note": "src: 10 SS Pz Div (10 SS Aufk Bn, I-10 SS Pz Bn, II-10 SS Pz Bn, 21 SS PG Rgt, 22 SS Mot Rgt, 10 SS Arty Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Ge 10.SS Pz 10 Arty Rgt",
+        "note": "src: 10 SS Pz Div (10 SS Aufk Bn, I-10 SS Pz Bn, II-10 SS Pz Bn, 21 SS PG Rgt, 22 SS Mot Rgt, 10 SS Arty Rgt, Organic Truck (full))"
+      },
+      {
+        "ref": "Ge 10.SS Pz Truck",
+        "note": "src: 10 SS Pz Div (10 SS Aufk Bn, I-10 SS Pz Bn, II-10 SS Pz Bn, 21 SS PG Rgt, 22 SS Mot Rgt, 10 SS Arty Rgt, Organic Truck (full))（Organic Truck (full)）"
+      },
+      {
+        "ref": "Ge 653 PJ Bn",
+        "note": "src: 7-4-4 PJ Bn (653)"
+      },
+      {
+        "ref": "Ge 731 PJ Bn",
+        "note": "src: (7)-4-3 PJ Bn (731)"
+      },
+      {
+        "ref": "Truck Points",
+        "note": "src: 2 Trucks",
+        "qty": 2
+      },
+      {
+        "ref": "Supply Point",
+        "note": "src: 2 SP",
+        "qty": 2
+      }
+    ],
+    "replacements": [
+      {
+        "type": "AR5 Eq",
+        "roll": "1d6",
+        "qty_by_roll": {
+          "1-2": 1,
+          "3-4": 2,
+          "5-6": 3
+        },
+        "source": "原文 Variable：掷 1 骰决定到达任意 Army HQ 的 AR5 Eq 数量（1-2 = 1，3-4 = 2，5-6 = 3）"
+      }
+    ]
+  },
+  {
+    "turn": 6,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "A1.22 or A1.24",
+    "date": "1944-04-08",
+    "raw_date": "8 Apr 44",
+    "entries": [
+      {
+        "ref": "Ge 8 Jg Bde",
+        "note": "src: 5-4-3 Jg Bde (8)"
+      },
+      {
+        "ref": "Ge 585 Kor Bn",
+        "note": "src: 3-2-3 Kor Rgt (585)"
+      },
+      {
+        "ref": "Ge II-43 Arty Bn",
+        "note": "src: 8-2-2 Arty Bn (II-43)"
+      }
+    ]
+  },
+  {
+    "turn": 7,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "A1.22 or A1.24",
+    "date": "1944-04-12",
+    "raw_date": "12 Apr 44",
+    "entries": [
+      {
+        "ref": "Ge 80 PJ Bn",
+        "note": "src: (7)-4-3 PJ Bn (80)"
+      }
+    ]
+  },
+  {
+    "turn": 7,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "withdraw",
+    "date": "1944-04-12",
+    "raw_date": "12 Apr 44",
+    "entries": [
+      {
+        "ref": "Ge 1.SS Pz Div",
+        "note": "src: 1 SS Pz Div (all units)"
+      },
+      {
+        "ref": "Ge 1.SS Pz 1 Aufk Bn",
+        "note": "src: 1 SS Pz Div (all units)"
+      },
+      {
+        "ref": "Ge 1.SS Pz 2 PG Rgt",
+        "note": "src: 1 SS Pz Div (all units)"
+      },
+      {
+        "ref": "Ge 1.SS Pz Tiger Co",
+        "note": "src: 1 SS Pz Div (all units)"
+      },
+      {
+        "ref": "Ge 2.SS Pz Div",
+        "note": "src: 2 SS Pz Div (3 SS Mot Rgt)"
+      },
+      {
+        "ref": "Ge 2.SS Pz 3 Mot Inf Rgt",
+        "note": "src: 2 SS Pz Div (3 SS Mot Rgt)"
+      }
+    ]
+  }
+]

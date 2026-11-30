@@ -1,0 +1,450 @@
+[
+  {
+    "turn": 1,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "at specified hex A62.20",
+    "date": "1943-12-26",
+    "raw_date": "26 Dec 43",
+    "entries": [
+      {
+        "ref": "Sov 3.Gd Tk Corps",
+        "note": "26 Dec 43 A62.20"
+      },
+      {
+        "ref": "Sov 3.Gd Tk 3 Gd Tk Bde"
+      },
+      {
+        "ref": "Sov 3.Gd Tk 19 Gd Tk Bde"
+      },
+      {
+        "ref": "Sov 3.Gd Tk 2 Gd Mot Inf Bde"
+      },
+      {
+        "ref": "Sov 3.Gd Tk 1836 SU Bn"
+      },
+      {
+        "ref": "Sov 3.Gd Tk 1436 SU Bn"
+      },
+      {
+        "ref": "Sov 3.Gd Tk 1496 SU Bn"
+      },
+      {
+        "ref": "Sov 3.Gd Tk 269 Mort Rgt"
+      },
+      {
+        "ref": "Sov 3.Gd Tk Truck",
+        "note": "Organic Truck (empty)"
+      }
+    ]
+  },
+  {
+    "turn": 1,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "Uman",
+    "date": "1943-12-26",
+    "raw_date": "26 Dec 43",
+    "entries": [
+      {
+        "ref": "Ge 72 Inf Div",
+        "note": "26 Dec 43 Uman"
+      }
+    ]
+  },
+  {
+    "turn": 2,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "Lvov",
+    "date": "1943-12-29",
+    "raw_date": "29 Dec 43",
+    "entries": [
+      {
+        "ref": "Ge 276 AG Bn",
+        "note": "29 Dec 43 Lvov"
+      }
+    ]
+  },
+  {
+    "turn": 2,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "at specified hex A62.20",
+    "date": "1943-12-29",
+    "raw_date": "29 Dec 43",
+    "entries": [
+      {
+        "ref": "Sov HQ 1st Tank Army"
+      },
+      {
+        "ref": "Sov 11.Gd Tk Corps"
+      },
+      {
+        "ref": "Sov 11.Gd Tk 44 Gd Tk Bde"
+      },
+      {
+        "ref": "Sov 11.Gd Tk 45 Gd Tk Bde"
+      },
+      {
+        "ref": "Sov 11.Gd Tk 27 Gd Mot Inf Bde"
+      },
+      {
+        "ref": "Sov 11.Gd Tk 293 Gd SU Bn"
+      },
+      {
+        "ref": "Sov 11.Gd Tk 1535 SU Bn"
+      },
+      {
+        "ref": "Sov 11.Gd Tk 270 Gd Mort Rgt"
+      },
+      {
+        "ref": "Sov 11.Gd Tk Truck",
+        "note": "Organic Truck (empty)"
+      },
+      {
+        "ref": "Sov 16.Tk Corps"
+      },
+      {
+        "ref": "Sov 16.Tk 107 Tk Bde"
+      },
+      {
+        "ref": "Sov 16.Tk 109 Tk Bde"
+      },
+      {
+        "ref": "Sov 16.Tk 15 Mot Inf Bde"
+      },
+      {
+        "ref": "Sov 16.Tk 1239 SU Bn"
+      },
+      {
+        "ref": "Sov 16.Tk 1441 SU Bn"
+      },
+      {
+        "ref": "Sov 16.Tk 226 Mort Rgt"
+      },
+      {
+        "ref": "Sov 16.Tk Truck",
+        "note": "Organic Truck (empty)"
+      },
+      {
+        "ref": "Sov 8 AA Div",
+        "note": "5)-1-1 AA Div (8)"
+      }
+    ]
+  },
+  {
+    "turn": 3,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "at specified hex A62.20",
+    "date": "1944-01-01",
+    "raw_date": "1 Jan 44",
+    "entries": [
+      {
+        "ref": "Sov 127 Rifle Div"
+      }
+    ]
+  },
+  {
+    "turn": 3,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "withdraw",
+    "date": "1944-01-01",
+    "raw_date": "1 Jan 44",
+    "entries": [
+      {
+        "ref": "Sov 3.Gd Tk Corps",
+        "note": "3 Gd Tank Corps (all units)"
+      },
+      {
+        "ref": "Sov 3.Gd Tk 3 Gd Tk Bde"
+      },
+      {
+        "ref": "Sov 3.Gd Tk 19 Gd Tk Bde"
+      },
+      {
+        "ref": "Sov 3.Gd Tk 2 Gd Mot Inf Bde"
+      },
+      {
+        "ref": "Sov 3.Gd Tk 1836 SU Bn"
+      },
+      {
+        "ref": "Sov 3.Gd Tk 1436 SU Bn"
+      },
+      {
+        "ref": "Sov 3.Gd Tk 1496 SU Bn"
+      },
+      {
+        "ref": "Sov 3.Gd Tk 269 Mort Rgt"
+      },
+      {
+        "ref": "Sov 3.Gd Tk Truck"
+      },
+      {
+        "ref": "Sov 1817 SU Bn",
+        "note": "3-3-6 SU Bn (1817)"
+      }
+    ]
+  },
+  {
+    "turn": 3,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "Uman",
+    "date": "1944-01-01",
+    "raw_date": "1 Jan 44",
+    "entries": [
+      {
+        "ref": "Ge HQ 3 Pz Corps"
+      },
+      {
+        "ref": "Ge 6.Pz"
+      },
+      {
+        "ref": "Ge 6.Pz 6 Aufk Bn"
+      },
+      {
+        "ref": "Ge 6.Pz II-11 Pz Bn"
+      },
+      {
+        "ref": "Ge 6.Pz 114 PG Rgt"
+      },
+      {
+        "ref": "Ge 6.Pz 41 PJ Bn"
+      },
+      {
+        "ref": "Ge 6.Pz 76 Arty Rgt"
+      },
+      {
+        "ref": "Ge 6.Pz Truck",
+        "note": "Organic Truck (full)"
+      },
+      {
+        "ref": "Ge 101 Jg Div",
+        "note": "-1 step",
+        "steps_lost": 1
+      },
+      {
+        "ref": "Supply Point",
+        "note": "1 SP",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "turn": 4,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "at specified hex A62.20",
+    "date": "1944-01-05",
+    "raw_date": "5 Jan 44",
+    "entries": [
+      {
+        "ref": "Sov 8.Mech 69 Tk Bde"
+      },
+      {
+        "ref": "Sov 271 Rifle Div"
+      }
+    ]
+  },
+  {
+    "turn": 4,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "Uman",
+    "date": "1944-01-05",
+    "raw_date": "5 Jan 44",
+    "entries": [
+      {
+        "ref": "Ge 17.Pz Div"
+      },
+      {
+        "ref": "Ge 17.Pz 27 Aufk Bn"
+      },
+      {
+        "ref": "Ge 17.Pz II-39 Pz Bn"
+      },
+      {
+        "ref": "Ge 17.Pz 40 PG Rgt"
+      },
+      {
+        "ref": "Ge 17.Pz 27 PJ Bn"
+      },
+      {
+        "ref": "Ge 17.Pz 27 Arty Rgt"
+      },
+      {
+        "ref": "Ge 17.Pz Truck",
+        "note": "Organic Truck (full)"
+      },
+      {
+        "ref": "Ge 286 AG Bn"
+      },
+      {
+        "ref": "Supply Point",
+        "note": "1 SP",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "turn": 4,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "Vinnitsa",
+    "date": "1944-01-05",
+    "raw_date": "5 Jan 44",
+    "entries": [
+      {
+        "ref": "Ge 2-3-3 Alert",
+        "note": "2x Alert Bn (random)",
+        "qty": 2
+      },
+      {
+        "ref": "Ge 1/Bake Tiger Bn"
+      },
+      {
+        "ref": "Ge 2/Bake Pz Bn"
+      },
+      {
+        "ref": "Ge 1/506 Tiger Co"
+      },
+      {
+        "ref": "Ge 2/506 Tiger Co"
+      },
+      {
+        "ref": "Ge 3/506 Tiger Co"
+      },
+      {
+        "ref": "Ge II-818 Arty Bn"
+      }
+    ]
+  },
+  {
+    "turn": 5,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "at specified hex A62.20",
+    "date": "1944-01-08",
+    "raw_date": "8 Jan 44",
+    "entries": [
+      {
+        "ref": "Sov 6.Gd Cav Corps"
+      },
+      {
+        "ref": "Sov 6.Gd Cav 8 Gd Cav Div"
+      },
+      {
+        "ref": "Sov 6.Gd Cav 13 Gd Cav Div"
+      },
+      {
+        "ref": "Sov 6.Gd Cav 8 Cav Div"
+      },
+      {
+        "ref": "Sov 6.Gd Cav 1813 SU Bn"
+      },
+      {
+        "ref": "Sov 6.Gd Cav 11 Gd Mort Rgt"
+      },
+      {
+        "ref": "Sov 6.Gd Cav Truck",
+        "note": "Organic Truck (empty)"
+      },
+      {
+        "ref": "Sov 107 Rifle Div"
+      },
+      {
+        "ref": "Sov 140 Rifle Div"
+      },
+      {
+        "ref": "Sov 276 Rifle Div"
+      },
+      {
+        "ref": "Sov 389 Rifle Div"
+      },
+      {
+        "ref": "Sov 1812 SU Bn"
+      }
+    ]
+  },
+  {
+    "turn": 5,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "Vinnitsa",
+    "date": "1944-01-08",
+    "raw_date": "8 Jan 44",
+    "entries": [
+      {
+        "ref": "Ge 254 Inf Div",
+        "note": "-1 step",
+        "steps_lost": 1
+      },
+      {
+        "ref": "Ge 52 Werfer Rgt"
+      }
+    ]
+  },
+  {
+    "turn": 6,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "at specified hex A62.20",
+    "date": "1944-01-12",
+    "raw_date": "12 Jan 44",
+    "entries": [
+      {
+        "ref": "Sov HQ 6th Tank Army"
+      }
+    ]
+  },
+  {
+    "turn": 7,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "at specified hex A62.20",
+    "date": "1944-01-15",
+    "raw_date": "15 Jan 44",
+    "entries": [
+      {
+        "ref": "Sov 350 Rifle Div"
+      },
+      {
+        "ref": "Sov 351 Rifle Div"
+      }
+    ]
+  },
+  {
+    "turn": 8,
+    "phase": "reinforce",
+    "side": "soviet",
+    "channel": "at specified hex A62.20",
+    "date": "1944-01-19",
+    "raw_date": "19 Jan 44",
+    "entries": [
+      {
+        "ref": "Sov 287 Rifle Div"
+      },
+      {
+        "ref": "Sov 149 Rifle Div"
+      }
+    ]
+  },
+  {
+    "turn": 8,
+    "phase": "reinforce",
+    "side": "axis",
+    "channel": "Vinnitsa",
+    "date": "1944-01-19",
+    "raw_date": "19 Jan 44",
+    "entries": [
+      {
+        "ref": "Ge 371 Inf Div",
+        "note": "-1 step",
+        "steps_lost": 1
+      }
+    ]
+  }
+]

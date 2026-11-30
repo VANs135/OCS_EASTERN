@@ -12,6 +12,8 @@
     "audit:data": "node --experimental-strip-types scripts/audit-data.mjs",
     "audit:campaign": "node --experimental-strip-types scripts/audit-campaign.mjs",
     "audit:scenario-import": "node --experimental-strip-types scripts/audit-scenario-import.mjs",
+    "data:scenario-pack": "node scripts/build-scenario-data-pack.mjs",
+    "data:scenario-pack:check": "node scripts/build-scenario-data-pack.mjs --check",
     "preview:map": "node --experimental-strip-types scripts/scorpion-map-preview.mjs",
     "play:local": "node --experimental-strip-types desktop/local/start.mjs",
     "test:local": "node --experimental-strip-types desktop/local/smoke.mjs",

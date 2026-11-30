@@ -1,0 +1,2 @@
+# 剧本数据包按字节计算指纹，禁止 Windows 检出时把 LF 转成 CRLF。
+games/third-winter/data/scenario-pack/**/*.json text eol=lf
