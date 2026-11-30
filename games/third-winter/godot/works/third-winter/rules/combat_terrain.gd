@@ -5,8 +5,7 @@ extends RefCounted
 ## 只做倍率与强度结算；战斗状态机、命令与界面由后续切片接入。
 
 const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
-
-const CLASS_INDEX := {"armor": 0, "mech": 1, "other": 2}
+const SeriesCombat := preload("res://scripts/rules/series/combat_terrain.gd")
 
 ## TTW Terrain Effects Chart（战斗倍率）。括号倍率只适用于进攻方；守方倍率缺省即 ×1。
 const TERRAIN_COMBAT := {
@@ -50,33 +49,29 @@ static func combat_strength(facts: Dictionary) -> float:
 	var steps_lost: int = int(facts.get("stepsLost", 0))
 	var printed_re: float = float(facts.get("printedRe", 0))
 	## OCS 9.11d：进攻有任何步损即减半；防御步损≥印刷一半才减半；炮兵师防御不叠此减半。
-	var steps: bool = not artillery_division and (
-		(attacking and steps_lost > 0) or
-		(not attacking and steps_lost > 0 and steps_lost >= printed_re / 2.0))
+	var steps: bool = SeriesCombat.step_loss_halves(attacking, steps_lost, printed_re, artillery_division)
 
-	var index: int = CLASS_INDEX.get(str(facts.get("combatClass", "other")), 2)
+	var combat_class := str(facts.get("combatClass", "other"))
 	var terrain: String = str(facts.get("terrain", ""))
-	var list: Variant = null
+	var terrain_factor: float
 	if terrain == "minor-river":
-		list = [0.5, 1, 1] if facts.get("frozen", false) == true else [0.5, 0.5, 0.5]
+		var minor: Array = [0.5, 1, 1] if facts.get("frozen", false) == true else [0.5, 0.5, 0.5]
+		terrain_factor = SeriesCombat.column_factor(minor, combat_class)
 	elif terrain == "major-river":
-		list = [0.5, 0.5, 0.5] if facts.get("frozen", false) == true else [0.25, 1.0 / 3.0, 0.5]
+		var major: Array = [0.5, 0.5, 0.5] if facts.get("frozen", false) == true \
+			else [0.25, 1.0 / 3.0, 0.5]
+		terrain_factor = SeriesCombat.column_factor(major, combat_class)
 	else:
 		var entry: Dictionary = TERRAIN_COMBAT.get(terrain, {})
-		list = entry.get("attack" if attacking else "defense", null)
+		terrain_factor = SeriesCombat.entry_factor(entry, attacking, combat_class)
 
-	var terrain_factor: float = 1.0
-	if list is Array and index >= 0 and index < list.size() and list[index] != null:
-		terrain_factor = float(list[index])
+	## OCS 9.4e：开阔地装甲/机步 ×2；守方反坦克≥攻方时降为 ×1.5。
+	if attacking:
+		terrain_factor = SeriesCombat.anti_tank_factor(terrain_factor,
+			int(facts.get("antiTank", 0)), int(facts.get("enemyAntiTank", 0)))
 
-	## 开阔地装甲/机步 ×2；守方反坦克≥攻方时降为 ×1.5。
-	var anti_tank: int = int(facts.get("antiTank", 0))
-	var enemy_at: int = int(facts.get("enemyAntiTank", 0))
-	if attacking and terrain_factor == 2.0 and anti_tank > 0 and enemy_at >= anti_tank:
-		terrain_factor = 1.5
-
-	var supplied: bool = facts.get("supplied", true) == true
-	return base * (0.5 if steps else 1.0) * (0.5 if not supplied else 1.0) * terrain_factor
+	return base * (0.5 if steps else 1.0) * SeriesCombat.supply_factor(false,
+		facts.get("supplied", true) == true) * terrain_factor
 
 
 ## 行动值（OCS 9.4a 口径）：AR × 模式 AR 系数 + 模式 AR 修正。
