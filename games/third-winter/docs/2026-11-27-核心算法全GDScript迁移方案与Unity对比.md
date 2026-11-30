@@ -524,9 +524,9 @@ tests/vectors/command_log.json
 
 * [第三冬工程交接](2026-11-22-第三冬工程交接.md)
 
-* [当前工作状态与缺口盘点](2026-11-26-当前工作状态与缺口盘点.md)
+* [当前工作状态与缺口盘点](archive/2026-11-26-当前工作状态与缺口盘点.md)（已归档，现行状态见 TASKS）
 
-* [Godot 主页面与纯 Godot 迁移交接](2026-11-27-Godot主页面与纯Godot迁移交接.md)
+* [Godot 主页面与纯 Godot 迁移交接](archive/2026-11-27-Godot主页面与纯Godot迁移交接.md)（已归档）
 
 * [Godot 客户端说明](../godot/README.md)
 

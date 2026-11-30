@@ -1,12 +1,12 @@
 # The Third Winter
 
-中文术语沿用「射击」作为操作总称，下分「炮击」「轰炸」「低空扫射」。OCS 8.0 的 overrun 称为「突袭」。
+中文术语沿用「射击」作为操作总称，下分「轰炸」「低空扫射」；炮兵、舰炮等投送方式称「炮兵／舰炮轰炸」。OCS 8.0 的 overrun 称为「突袭」。统一写法见[术语对照表](../../docs/2026-11-30-术语对照表-斯摩棱斯克基线.md)。
 
-第三冬的独立研制目录。目标为 Windows 安装版，首个正式联机剧本为 Scorpion。总体设计在第三冬项目的 `docs/2026-11-17-第三冬与后续OCS桌面游戏研发方案.md`。
+第三冬的独立研制目录。目标为 Windows 安装版，首个正式联机剧本为 Scorpion。总体目标与架构见[第三冬工程交接](docs/2026-11-22-第三冬工程交接.md)和[Godot 项目约束](../../docs/Godot项目约束.md)。
 
 进度、剩余规则和验收条件见[瓶中蝎研发任务清单](TASKS.md)。
 
-仅克隆仓库即可安装依赖、运行类型检查和自动化用例。当前实现范围、接手步骤及桌面运行所需外部素材见[第三冬工程交接](docs/2026-11-22-第三冬工程交接.md)。纯 Godot 迁移路线、核心算法映射与 Unity/Godot 对比见[核心算法全 GDScript 迁移方案](docs/2026-11-27-核心算法全GDScript迁移方案与Unity对比.md)。
+仅克隆仓库即可安装依赖、运行类型检查和自动化用例。当前实现范围、接手步骤及桌面运行所需外部素材见[第三冬工程交接](docs/2026-11-22-第三冬工程交接.md)。纯 Godot 迁移路线、核心算法映射与 Unity/Godot 对比见[核心算法全 GDScript 迁移方案](docs/2026-11-27-核心算法全GDScript迁移方案与Unity对比.md)，目标架构见[Godot 纯 GDScript 架构方案](../../docs/Godot纯GDScript架构方案.md)。
 
 ## 源码与依赖
 
@@ -41,7 +41,7 @@ $env:OCS_V43_CRT = (Resolve-Path '.\dist\ocs-v43-crt.json').Path
 npm run audit:data --workspace=@ocs-eastern/third-winter -- 'D:\war game\OCS各作数据库\OCS第三个冬天'
 ```
 
-用同一本图表的第 4 页核对对地射击。核对脚本会从实盘的首个移动阶段试跑苏军轰炸，从首个战斗阶段试跑炮兵炮击，并继续原有的正规战斗回归。
+用同一本图表的第 4 页核对对地射击。核对脚本会从实盘的首个移动阶段试跑苏军轰炸，从首个战斗阶段试跑炮兵轰炸，并继续原有的正规战斗回归。
 
 ```powershell
 python .\games\third-winter\scripts\export-v43-barrage.py 'D:\OCS\规则PDF\通规及表格\OCS_Chartsv4.3.pdf' '.\dist\ocs-v43-barrage.json'

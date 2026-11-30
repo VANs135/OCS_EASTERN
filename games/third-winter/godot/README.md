@@ -1,10 +1,10 @@
 # EASTERN OCS · Godot 客户端
 
-这是 `D:\OCS\OCS_EASTERN` 仓库内的正式 Godot 客户端目录。地图入口在迁移期间仍由 Node/TypeScript 引擎结算。原生 GDScript 已覆盖 08 开局的会话与投影：印刷初设、Alert 抽取、双方部署、进入首回合飞机整备的命令由 `scripts/session/local_session.gd` 结算，地图与侧栏视图由 `scripts/view/scorpion_view.gd` 生成，并用 TypeScript 交互序列逐步对照。
+这是 `D:\OCS\OCS_EASTERN` 仓库内的正式 Godot 客户端目录。08 地图入口在迁移期仍可经 `bridge/eastern_bridge.mjs` 交 Node/TypeScript 结算；原生 GDScript 已覆盖 08 开局、08 空军任务与 01 会话/规则。08 开局的印刷初设、Alert 抽取、双方部署、进入首回合飞机整备由 `scripts/session/local_session.gd` 结算，地图与侧栏视图由 `scripts/view/scorpion_view.gd` 生成，并用 TypeScript 交互序列逐步对照。
 
 工程分层、作品包接入和迁移阶段见 [Godot 纯 GDScript 架构方案](../../../docs/Godot纯GDScript架构方案.md)。三层规则、五种模式、Linux 无头 AI、LLM 指挥和 Android 适配的开发要求见 [Godot 项目约束](../../../docs/Godot项目约束.md)。
 
-正式入口现在是 `menu.tscn`：主页面选择游戏模式，再进入剧本选择；只有 **08 瓶中蝎** 接通 Godot 地图。地图侧栏显示“剧本 · 模式”，并提供“← 返回主页面”。当前桥接复用 **08 瓶中蝎** 桌面控制器（`openLocalScorpion`），所以画面是 Scorpion 地图/初设，不是 09 基洛沃格勒战役。09 的 `campaign-match` 桥接尚未建立；规则补全不影响这个显示层。
+正式入口现在是 `menu.tscn`：主页面选择游戏模式，再进入剧本选择；只有 **08 瓶中蝎** 接通 Godot 地图显示。01 的规则层与原生会话已接通，但地图入口仍为「夹具就绪」。地图侧栏显示“剧本 · 模式”，并提供“← 返回主页面”。当前桥接复用 **08 瓶中蝎** 桌面控制器（`openLocalScorpion`），所以画面是 Scorpion 地图/初设，不是 09 基洛沃格勒战役。09 的 `campaign-match` 桥接尚未建立；规则补全不影响这个显示层。
 
 ## 入口与模式
 
