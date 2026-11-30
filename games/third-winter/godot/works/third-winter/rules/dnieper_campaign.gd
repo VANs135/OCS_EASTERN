@@ -17,6 +17,7 @@ const DnieperCombat := preload("res://works/third-winter/rules/dnieper_combat.gd
 const DnieperSetup := preload("res://works/third-winter/rules/dnieper_setup.gd")
 const DnieperOverrun := preload("res://works/third-winter/rules/dnieper_overrun.gd")
 const DnieperKampfgruppe := preload("res://works/third-winter/rules/dnieper_kampfgruppe.gd")
+const DnieperEvents := preload("res://works/third-winter/rules/dnieper_events.gd")
 const DnieperInitiative := preload("res://works/third-winter/rules/dnieper_initiative.gd")
 const DnieperVictory := preload("res://works/third-winter/rules/dnieper_victory.gd")
 
@@ -121,6 +122,8 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 			return _weather(state)
 		"roll-campaign-event":
 			return _event(state)
+		DnieperEvents.TYPE_RESOLVE:
+			return DnieperEvents.apply(state, actor, action, data)
 		DnieperInitiative.TYPE_ROLL, DnieperInitiative.TYPE_ELECT:
 			return DnieperInitiative.apply(state, actor, action, data)
 		_:

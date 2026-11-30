@@ -1,0 +1,170 @@
+extends RefCounted
+
+## TTW 1.9 — 随机事件结算：按首骰类别（1–4 普通、5 稀有）与 d66 查表，结算一次性与前置，
+## 写事件日志，然后进入先手段（第 1 回合直接进飞机整备）。
+## 01 数据包尚无事件表；表体由数据线补入 `view.events`，缺失时只记日志、不改盘。
+## 目前可直接结算的效果原语：autoInitiative、kgReaction、vp、supply、eventFlag、noEvent、note；
+## 其余效果原语原样记入 pending，不静默丢弃。
+
+const Result := preload("res://scripts/core/result.gd")
+const DnieperVictory := preload("res://works/third-winter/rules/dnieper_victory.gd")
+
+const TYPE_RESOLVE := "resolve-campaign-event"
+
+
+static func apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary = {}) -> Dictionary:
+	if str(action.get("type", "")) != TYPE_RESOLVE:
+		return Result.failure("campaign_action_unavailable", "这项事件操作尚未迁移")
+	var cursor: Dictionary = state.get("cursor", {})
+	if str(cursor.get("phase", "")) != "pre-turn" \
+			or str(cursor.get("segment", "")) != "random-event":
+		return Result.failure("campaign_event_not_due", "当前不是随机事件结算步骤")
+	var event: Variant = cursor.get("event")
+	if not event is Dictionary:
+		return Result.failure("campaign_event_missing", "先掷随机事件")
+	var table := str((event as Dictionary).get("table", ""))
+	var code := int((event as Dictionary).get("code", 0))
+	if not table in ["common", "rare"] or code <= 0:
+		return Result.failure("campaign_event_missing", "随机事件记录不完整")
+	var entry := _entry(data, table, code)
+	var key := "%s:%d" % [table, code]
+	var next: Dictionary = state.duplicate(true)
+	var used: Dictionary = next.get("eventUsed", {})
+	var log: Dictionary = {"turn": int(next.get("turn", 1)), "table": table, "code": code,
+		"id": "", "outcome": "settled", "applied": [], "pending": []}
+	if entry.is_empty():
+		log.outcome = "event-table-unavailable"
+	else:
+		log.id = str(entry.get("id", ""))
+		if entry.get("once") == true and used.has(key):
+			log.outcome = "already-used"
+		else:
+			var pre := _preconditions_ok(next, entry)
+			if not pre.ok:
+				log.outcome = str(pre.reason)
+				if pre.has("detail"):
+					log["detail"] = pre.detail
+			else:
+				var effects := _apply_effects(next, entry)
+				log.applied = effects.applied
+				log.pending = effects.pending
+				if entry.get("once") == true:
+					used[key] = int(next.get("turn", 1))
+	next["eventUsed"] = used
+	var history: Array = next.get("eventLog", [])
+	history.append(log)
+	next["eventLog"] = history
+	var sudden := DnieperVictory.sudden_death(int(next.get("vp", 0)))
+	if sudden != "":
+		next = DnieperVictory.finish(next, sudden, "sudden-death")
+		return Result.success(next)
+	next["cursor"] = _next_after_event(next)
+	return Result.success(next)
+
+
+static func _entry(data: Dictionary, table: String, code: int) -> Dictionary:
+	var tables: Variant = data.get("view", {}).get("events")
+	if not tables is Dictionary:
+		return {}
+	var rows: Variant = (tables as Dictionary).get(table)
+	if not rows is Dictionary:
+		return {}
+	var raw: Variant = (rows as Dictionary).get(str(code))
+	if raw == null:
+		raw = (rows as Dictionary).get(code)
+	return raw if raw is Dictionary else {}
+
+
+## 只认数据包能支撑的前置：回合区间、天气；其余前置原样标记为不支持。
+static func _preconditions_ok(state: Dictionary, entry: Dictionary) -> Dictionary:
+	var turn := int(state.get("turn", 1))
+	if entry.has("fromTurn") and turn < int(entry.fromTurn):
+		return {"ok": false, "reason": "precondition-turn"}
+	if entry.has("toTurn") and turn > int(entry.toTurn):
+		return {"ok": false, "reason": "precondition-turn"}
+	var weather: Dictionary = state.get("weather", {}) if state.get("weather") is Dictionary else {}
+	if entry.get("ground") is Array:
+		if not (entry.ground as Array).has(str(weather.get("ground", ""))):
+			return {"ok": false, "reason": "precondition-weather"}
+	if entry.get("flight") is Array:
+		if not (entry.flight as Array).has(str(weather.get("flight", ""))):
+			return {"ok": false, "reason": "precondition-weather"}
+	var extra: Variant = entry.get("preconditions")
+	if extra is Dictionary:
+		for name: String in extra:
+			if not name in ["fromTurn", "toTurn", "ground", "flight"]:
+				return {"ok": false, "reason": "precondition-unsupported", "detail": name}
+	return {"ok": true}
+
+
+static func _apply_effects(state: Dictionary, entry: Dictionary) -> Dictionary:
+	var applied := []
+	var pending := []
+	var effects: Variant = entry.get("effects")
+	if not effects is Array:
+		return {"applied": applied, "pending": pending}
+	for raw: Variant in effects:
+		if not raw is Dictionary:
+			pending.append({"kind": "unknown", "raw": raw})
+			continue
+		var effect: Dictionary = raw
+		var kind := str(effect.get("kind", ""))
+		if kind == "noEvent" or kind == "note":
+			applied.append(effect.duplicate(true))
+		elif kind == "autoInitiative":
+			var side := str(effect.get("side", ""))
+			if side == "lastFirst" or side == "currentFirst":
+				side = str(state.get("cursor", {}).get("first",
+					state.get("opening", {}).get("first", "soviet")))
+			if not side in ["axis", "soviet"]:
+				pending.append(effect)
+				continue
+			if str(effect.get("when", "this")) == "next":
+				state["initiativeAutoNext"] = side
+			else:
+				state["initiativeAuto"] = side
+			applied.append(effect.duplicate(true))
+		elif kind == "kgReaction":
+			if effect.get("lock") == true:
+				state["kgReactionModifier"] = -99
+			else:
+				state["kgReactionModifier"] = int(state.get("kgReactionModifier", 0)) \
+					+ int(effect.get("delta", 1))
+			applied.append(effect.duplicate(true))
+		elif kind == "vp":
+			var delta := int(effect.get("delta", 0))
+			state["vp"] = int(state.get("vp", 0)) + delta
+			applied.append(effect.duplicate(true))
+		elif kind == "supply":
+			var side := str(effect.get("side", ""))
+			var hex := str(effect.get("hex", ""))
+			var tokens := int(effect.get("tokens", 0))
+			if not side in ["axis", "soviet"] or hex == "" or tokens <= 0:
+				pending.append(effect)
+				continue
+			var dumps: Dictionary = state.get("supplyDumps", {})
+			var by_hex: Dictionary = dumps.get(side, {})
+			by_hex[hex] = int(by_hex.get(hex, 0)) + tokens
+			dumps[side] = by_hex
+			state["supplyDumps"] = dumps
+			applied.append(effect.duplicate(true))
+		elif kind == "eventFlag":
+			var flag := str(effect.get("flag", ""))
+			if flag == "":
+				pending.append(effect)
+				continue
+			var flags: Dictionary = state.get("eventFlags", {})
+			flags[flag] = int(state.get("turn", 1))
+			state["eventFlags"] = flags
+			applied.append(effect.duplicate(true))
+		else:
+			pending.append(effect)
+	return {"applied": applied, "pending": pending}
+
+
+static func _next_after_event(state: Dictionary) -> Dictionary:
+	var first := str(state.get("cursor", {}).get("first",
+		state.get("opening", {}).get("first", "soviet")))
+	if int(state.get("turn", 1)) <= 1:
+		return {"first": first, "phasing": first, "phase": "aircraft-refit"}
+	return {"first": first, "phasing": first, "phase": "pre-turn", "segment": "initiative"}
