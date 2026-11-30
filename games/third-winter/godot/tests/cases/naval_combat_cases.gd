@@ -82,9 +82,9 @@ static func _test_volley(expect: Callable) -> void:
 
 ## 18.3c-D：舰船目标由攻击方选，登陆艇随机且整堆视为一艘；每舰每阶段只被选一次。
 static func _test_target_rule(expect: Callable) -> void:
-	var ship := Combat.anti_ship_target_rule("ship")
+	var ship := Combat.anti_ship_target_rule({"kind": "ship"})
 	expect.call(ship.selectBy == "attacker" and not ship.has("consolidatedAsOneShip"), "舰船由攻击方选")
-	var lst := Combat.anti_ship_target_rule("lst")
+	var lst := Combat.anti_ship_target_rule({"kind": "lst"})
 	expect.call(lst.selectBy == "random" and lst.consolidatedAsOneShip == true,
 		"登陆艇随机且整堆一艘")
 	expect.call(Combat.can_target_ship_this_phase({"targetedThisPhase": false}).ok, "本阶段未被选可作目标")
