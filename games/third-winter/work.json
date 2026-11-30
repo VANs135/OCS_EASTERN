@@ -27,6 +27,6 @@
   "scenarios": [
     { "scenarioId": "01-dnepr-battles", "path": "scenarios/01-dnepr-battles/scenario.json", "status": "playable" },
     { "scenarioId": "08-korsun-pocket", "path": "scenarios/08-korsun-pocket/scenario.json", "status": "playable" },
-    { "scenarioId": "09-kirovograd-armor-defense", "path": "scenarios/09-kirovograd-armor-defense/scenario.json", "status": "declared" }
+    { "scenarioId": "09-kirovograd-armor-defense", "path": "scenarios/09-kirovograd-armor-defense/scenario.json", "status": "playable" }
   ]
 }

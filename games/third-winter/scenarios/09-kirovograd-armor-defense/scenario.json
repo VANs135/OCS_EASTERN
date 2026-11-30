@@ -3,7 +3,7 @@
   "scenarioId": "09-kirovograd-armor-defense",
   "workId": "third-winter",
   "name": "基洛沃格勒装甲防御",
-  "status": "declared",
+  "status": "playable",
   "seriesVersion": "4.3",
   "implementationVersion": 1,
   "requiredSeriesRules": [
@@ -13,6 +13,6 @@
     "supply.trace",
     "supply.attrition"
   ],
-  "provides": ["weather", "opening", "victory", "map", "oob"],
-  "data": { "version": "2026-11-30", "fingerprint": "pending" }
+  "provides": ["weather", "opening", "reinforcements", "victory", "map", "oob"],
+  "data": { "version": "2026-11-30", "fingerprint": "sha256:2597fadfb717146d" }
 }
