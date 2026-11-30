@@ -16,6 +16,8 @@ const DnieperSupplyStage := preload("res://works/third-winter/rules/dnieper_supp
 const DnieperRebuild := preload("res://works/third-winter/rules/dnieper_rebuild.gd")
 const RebuildView := preload("res://scripts/view/dnieper_rebuild_view.gd")
 const Reserve := preload("res://works/third-winter/rules/dnieper_reserve.gd")
+const FrontBarrage := preload("res://works/third-winter/rules/dnieper_front_barrage.gd")
+const DnieperMenu := preload("res://scripts/view/dnieper_menu.gd")
 
 
 static func project(record: Dictionary, selection: Dictionary, data: Dictionary, viewer: String) -> Dictionary:
@@ -27,6 +29,17 @@ static func project(record: Dictionary, selection: Dictionary, data: Dictionary,
 		"trackers": [], "inventories": [], "aidCounters": [], "auxiliaryCards": [],
 		"mapStacks": stacks, "selectedUnits": [], "targets": [], "route": [],
 	}
+	var front_barrage := FrontBarrage.active(state)
+	if not front_barrage.is_empty():
+		if viewer == "soviet":
+			frame.selectedUnits = selection.get("frontBatteries", [])
+		var center := str(front_barrage.center)
+		frame["frontBarrageCenter"] = layout.call(center)
+		var neighbors: Dictionary = data.view.get("mapGraph", {}).get("neighbors", {})
+		for hex: String in neighbors.get(center, []):
+			var position: Dictionary = layout.call(hex)
+			if not position.is_empty() and hex not in front_barrage.targets:
+				frame.targets.append(position)
 	var selected: Variant = selection.get("hex")
 	if selected is String and not str(selected).is_empty():
 		var placement: Dictionary = layout.call(str(selected))
@@ -48,6 +61,8 @@ static func project(record: Dictionary, selection: Dictionary, data: Dictionary,
 		for row: Dictionary in roster:
 			if str(row.get("hex", "")) == selected_hex:
 				stack.append(row)
+	var actions := _actions(record, data, selection, viewer, rebuild)
+	actions.append_array(_front_assignments(state, data, viewer, unit_id, int(record.revision)))
 	return {
 		"protocolVersion": 1, "revision": int(record.revision), "actor": viewer,
 		"headline": "%s · 第 %d 回合 · %s · %s" % [str(scenario.get("title", "第聂伯河战役")), turn, date, label],
@@ -55,10 +70,12 @@ static func project(record: Dictionary, selection: Dictionary, data: Dictionary,
 		"roster": roster, "stack": stack, "stacking": [], "unitId": unit_id if unit_id != "" else null,
 		"unitIds": [unit_id] if unit_id != "" else [], "hex": selected_hex if selected_hex != "" else null,
 		"route": [],
-		"actions": _actions(record, data, selection, viewer, rebuild), "menu": [],
+		"actions": actions, "menu": [],
 		"ended": cursor.get("phase") == "ended", "victory": state.get("victory"),
 		"rebuild": rebuild,
 		"reserveMarkers": Reserve.balance(state.get("opening", {}).get("units", {}), data),
+		"frontBarrageMarkers": FrontBarrage.markers(state, data) if FrontBarrage.window_open(state, viewer) else [],
+		"frontBarrage": front_barrage,
 		"transportStock": [], "breakdownStock": [], "frame": frame,
 	}
 
@@ -67,6 +84,7 @@ static func project(record: Dictionary, selection: Dictionary, data: Dictionary,
 static func _roster(state: Dictionary, data: Dictionary, viewer: String) -> Array:
 	var cursor: Dictionary = state.get("cursor", {})
 	var phase := str(cursor.get("phase", ""))
+	var assigning := FrontBarrage.assignment_window(state, viewer)
 	if phase == "setup":
 		var done: Dictionary = state.get("setup", {}).get("done", {})
 		if bool(done.get(viewer, false)):
@@ -74,7 +92,7 @@ static func _roster(state: Dictionary, data: Dictionary, viewer: String) -> Arra
 	elif phase in ["movement", "reaction", "combat", "exploitation"]:
 		if DnieperMovement.acting_side(cursor) != viewer:
 			return []
-	else:
+	elif not assigning:
 		return []
 	var definitions: Dictionary = data.get("view", {}).get("catalog", {}).get("definitions", {})
 	var moved := {}
@@ -88,14 +106,21 @@ static func _roster(state: Dictionary, data: Dictionary, viewer: String) -> Arra
 		# 初设是双方各自放置预备，名册同时给出两阵营；进入回合循环后只投影本方。
 		if phase != "setup" and str(unit.get("side", "")) != viewer:
 			continue
+		if assigning and not FrontBarrage.is_army_hq(unit):
+			continue
 		if unit.get("combat") != true or str(unit.get("kind", "")) not in ["land", "hq"] \
 				or str(unit.get("hex", "")) == "":
 			continue
 		var definition: Dictionary = definitions.get(str(unit.get("definition", "")), {})
 		var profile := DnieperMovement.movement_profile(unit, data)
 		var strategic: bool = unit.get("mode") == "strat"
+		var label := str(definition.get("name", id))
+		if assigning:
+			var front := FrontBarrage.assignment_of(state, id)
+			if front > 0:
+				label += " · 第 %d 方面军" % front
 		rows.append({
-			"id": id, "unitId": id, "label": str(definition.get("name", id)),
+			"id": id, "unitId": id, "label": label,
 			"hex": str(unit.get("hex", "")), "kind": str(unit.get("kind", "")),
 			"side": str(unit.get("side", viewer)), "strength": 0 if strategic else unit.get("strength"),
 			"actionRating": 0 if strategic else unit.get("actionRating"),
@@ -315,6 +340,12 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 				pass
 		return supply_rows
 	if phase == "movement":
+		var pending: Variant = state.get("barrage")
+		if pending is Dictionary and pending.get("kind") == "front":
+			return DnieperMenu.build(state, {}, data, viewer, str(pending.target), "", revision) \
+				if pending.get("defender") == viewer else []
+		if viewer != str(cursor.get("phasing", "")):
+			return []
 		var rows := _mode_actions(state, data, str(cursor.get("phasing", "")), selection, revision)
 		rows.append_array(_fuel_actions(state, data, str(cursor.get("phasing", "")), selection, revision))
 		if str(state.get("movementSegment", "")) == "movement":
@@ -328,8 +359,14 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 			rows.append({"key": "action:%d:movement-close" % revision, "label": "结束移动段（6.0）",
 				"actions": [{"type": "complete-campaign-ground-movement"}]})
 		elif str(state.get("movementSegment", "")) == "barrage":
-			rows.append({"key": "action:%d:phase-close" % revision, "label": "结束移动阶段（进入补给）",
-				"actions": [{"type": "complete-campaign-movement-phase"}]})
+			var active := FrontBarrage.active(state)
+			if active.is_empty():
+				rows.append({"key": "action:%d:phase-close" % revision, "label": "结束移动阶段（进入补给）",
+					"actions": [{"type": "complete-campaign-movement-phase"}]})
+			else:
+				var label := "撤回炮兵标记" if active.targets.is_empty() else "结束方面军炮击"
+				rows.append({"key": "action:%d:front-barrage-close" % revision, "label": label,
+					"actions": [{"type": FrontBarrage.CLOSE}]})
 		return rows
 	if phase == "reaction":
 		var side := DnieperMovement.acting_side(cursor)
@@ -380,6 +417,24 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 			"label": "结束清整（换手/下一回合）",
 			"actions": [{"type": "complete-campaign-cleanup"}]}]
 	return []
+
+
+static func _front_assignments(state: Dictionary, data: Dictionary, viewer: String,
+		id: String, revision: int) -> Array:
+	var rows: Array = []
+	if not FrontBarrage.assignment_window(state, viewer):
+		return rows
+	var unit: Dictionary = state.get("opening", {}).get("units", {}).get(id, {})
+	if not FrontBarrage.is_army_hq(unit):
+		return rows
+	for front: Dictionary in FrontBarrage.fronts(state, data):
+		var number := int(front.front)
+		if FrontBarrage.assignment_of(state, id) == number:
+			continue
+		rows.append({"key": "action:%d:assign-army:%d" % [revision, number],
+			"label": "编入第 %d 方面军" % number,
+			"actions": [{"type": FrontBarrage.ASSIGN, "front": number, "armyId": id}]})
+	return rows
 
 
 ## 选中地面单位时给出可切换的模式；战略模式只在移动段、非 ZOC、未移动时出现。

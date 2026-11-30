@@ -14,6 +14,7 @@ const DnieperMenu := preload("res://scripts/view/dnieper_menu.gd")
 const DnieperOpening := preload("res://works/third-winter/scenarios/01-dnepr-battles/opening.gd")
 const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaign.gd")
 const DnieperReinforcement := preload("res://works/third-winter/rules/dnieper_reinforcement.gd")
+const FrontBarrage := preload("res://works/third-winter/rules/dnieper_front_barrage.gd")
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
 const Result := preload("res://scripts/core/result.gd")
 const NativeStore := preload("res://scripts/session/native_store.gd")
@@ -144,6 +145,9 @@ func _render() -> Dictionary:
 func _actor() -> String:
 	if _is_dnieper_session():
 		# 反应阶段由非行动方操作（OCS 2.2），其余阶段沿用当前行动方。
+		var pending: Variant = _record.state.get("barrage")
+		if pending is Dictionary and pending.get("kind") == "front":
+			return str(pending.defender)
 		var cursor: Dictionary = _record.state.get("cursor", {})
 		if cursor.has("phasing"):
 			return DnieperMovement.acting_side(cursor)
@@ -301,6 +305,9 @@ func _run(actions: Array, seat_override: String = "") -> Dictionary:
 	if _is_dnieper_session() and actions.size() == 1 and actions[0] is Dictionary \
 			and str(actions[0].get("type", "")) == "begin-reinforcement-placement":
 		return _begin_reinforcement(str(actions[0].get("orderId", "")))
+	if _is_dnieper_session() and actions.size() == 1 and actions[0] is Dictionary \
+			and str(actions[0].get("type", "")) == "toggle-front-barrage-battery":
+		return _toggle_front_battery(str(actions[0].get("unitId", "")))
 	var next := _record.duplicate(true)
 	var keep_selection := _is_dnieper_session() and actions.size() == 1 and actions[0] is Dictionary \
 		and str(actions[0].get("type", "")) == "set-campaign-mode"
@@ -323,6 +330,21 @@ func _run(actions: Array, seat_override: String = "") -> Dictionary:
 	_record = next
 	# Setup actions do not retain a counter selection; mode changes keep the selected counter.
 	_selection = prior_selection if keep_selection else {}
+	_menu = []
+	_shown = _render()
+	return Result.success(_shown)
+
+
+func _toggle_front_battery(id: String) -> Dictionary:
+	if not FrontBarrage.window_open(_record.state, _actor()) or FrontBarrage.active(_record.state).is_empty() \
+			or _record.state.get("barrage") != null or DnieperMenu.front_barrage_capacity(_record.state, _data, id) <= 0:
+		return Result.failure("front_barrage_battery", "请选择具备免费炮击资格的火炮")
+	var picked: Array = _selection.get("frontBatteries", [])
+	if id in picked:
+		picked.erase(id)
+	else:
+		picked.append(id)
+	_selection["frontBatteries"] = picked
 	_menu = []
 	_shown = _render()
 	return Result.success(_shown)

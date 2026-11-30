@@ -166,6 +166,10 @@ func _draw_markers(frame: Dictionary) -> void:
 		if target is Dictionary:
 			draw_circle(Vector2(float(target.get("x", 0)), float(target.get("y", 0))),
 				30.0, Color(0.25, 1.0, 0.4, 0.28))
+	var front: Variant = frame.get("frontBarrageCenter")
+	if front is Dictionary and not front.is_empty():
+		draw_arc(Vector2(float(front.x), float(front.y)), 32.0, 0.0, TAU, 40,
+			Color(1.0, 0.68, 0.16), 4.0, true)
 	var route: Array = frame.get("route", [])
 	if route.size() > 1:
 		var points := PackedVector2Array()
@@ -282,6 +286,17 @@ func _refresh_ui() -> void:
 	if reserves is Dictionary and reserves.has(view.get("actor")):
 		var balance: Dictionary = reserves[view.actor]
 		_status.text += "\n预备标记 %d/%d 已占用" % [balance.used, balance.limit]
+	var front: Dictionary = view.get("frontBarrage", {})
+	if not front.is_empty():
+		_status.text += "\n第 %d 方面军炮兵 · %s · 已射击 %d/3 格" % [
+			int(front.front), str(front.center), front.targets.size()]
+	else:
+		var ready: Array = []
+		for marker: Dictionary in view.get("frontBarrageMarkers", []):
+			if marker.get("state") == "ready":
+				ready.append(str(int(marker.front)))
+		if not ready.is_empty():
+			_status.text += "\n就绪方面军炮兵 %s · 右键目标格放置" % "、".join(ready)
 	_clear_list()
 	var actions: Array = view.get("actions", [])
 	if not actions.is_empty():

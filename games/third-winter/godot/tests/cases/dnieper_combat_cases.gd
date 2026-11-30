@@ -10,6 +10,8 @@ const DnieperCombat := preload("res://works/third-winter/rules/dnieper_combat.gd
 const DnieperCombatLosses := preload("res://works/third-winter/rules/dnieper_combat_losses.gd")
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
 const DnieperMenu := preload("res://scripts/view/dnieper_menu.gd")
+const FrontBarrage := preload("res://works/third-winter/rules/dnieper_front_barrage.gd")
+const LocalSession := preload("res://scripts/session/local_session.gd")
 
 const SCENARIO := "01-dnepr-battles"
 const BUNDLE_REL := "../../../dist/godot/01-opening-data.json"
@@ -22,6 +24,7 @@ static func run(ctx: Dictionary) -> void:
 	if not bundle.ok:
 		return
 	var data: Dictionary = bundle.value
+	_check_front_barrage(expect, data)
 	_check_losses(expect, data)
 	_check_retreat(ctx, data)
 	_check_attacker_option_retreat(ctx, data)
@@ -449,6 +452,138 @@ static func _record(data: Dictionary) -> Dictionary:
 	record.state.lateTurnSegment = "shooting"
 	record.state.weather = {"ground": "dry", "flight": "normal"}
 	return record
+
+
+## TTW SR §3.4：用真实格网搭小盘面，验证免费窗口与后续正常付费炮击。
+static func _check_front_barrage(expect: Callable, source: Dictionary) -> void:
+	var data := source.duplicate()
+	data["view"] = source.view.duplicate()
+	data.view["catalog"] = source.view.catalog.duplicate()
+	data.view.catalog["definitions"] = source.view.catalog.definitions.duplicate()
+	data.view.catalog.definitions["test:front-gun"] = {"combatStats": {"barrage": 12, "range": 3}}
+	var record: Dictionary = DnieperCampaign.create_record(data.opening, 9.0, data.campaign).value
+	var origin := "D59.29"
+	var center := "D59.30"
+	var neighbors: Dictionary = data.view.mapGraph.neighbors
+	var adjacent := ""
+	for hex: String in neighbors[center]:
+		if hex in neighbors[origin]:
+			adjacent = hex
+			break
+	expect.call(adjacent != "", "方面军测试使用标记格旁的真实相邻格")
+	if adjacent == "":
+		return
+	var front_id := str(data.campaign.fronts[0].hqId)
+	var army := {"hex": origin, "side": "soviet", "kind": "hq", "hqKind": "army", "combat": true,
+		"headquarters": {"throwRange": 10, "mobility": "truck"}}
+	var gun := {"hex": origin, "side": "soviet", "kind": "land", "combat": true, "mobility": "leg",
+		"mode": "combat", "definition": "test:front-gun", "printedRe": 1, "printedSteps": 1}
+	var enemy := {"hex": center, "side": "axis", "kind": "land", "combat": true,
+		"printedRe": 1, "printedSteps": 5, "currentRe": 5}
+	var another: Dictionary = enemy.duplicate()
+	another.hex = adjacent
+	record.state.opening.units = {
+		front_id: {"hex": origin, "side": "soviet", "kind": "hq", "hqKind": "front", "combat": true},
+		"front-test-army": army, "front-test-gun": gun, "front-test-second-gun": gun.duplicate(true),
+		"front-test-center": enemy, "front-test-adjacent": another,
+	}
+	record.state.supplyDumps = {"soviet": {}, "axis": {}}
+	record.state.weather = {"ground": "dry", "flight": "normal"}
+	record.state.cursor = {"phase": "reinforcement", "first": "soviet", "phasing": "soviet"}
+	record.state.reinforcement = {"stage": "opening"}
+	var assigned := _submit(record, data, "soviet", {"type": FrontBarrage.ASSIGN,
+		"armyId": "front-test-army", "front": 1})
+	expect.call(assigned.ok, assigned.get("errorMessage", "增援阶段为集团军 HQ 指定方面军"))
+	if not assigned.ok:
+		return
+	record = assigned.value.record
+	record.state.cursor = {"phase": "movement", "first": "soviet", "phasing": "soviet"}
+	record.state.movementSegment = "barrage"
+	var aim := {"type": FrontBarrage.PLACE, "front": 1, "targetHex": center}
+	var options := DnieperMenu.build(record.state, {}, data, "soviet", center, "", int(record.revision))
+	expect.call(options.any(func(row: Dictionary) -> bool: return row.actions[0].type == FrontBarrage.PLACE),
+		"射击段可从右键菜单放置就绪的标记")
+	var placed := _submit(record, data, "soviet", aim)
+	expect.call(placed.ok, placed.get("errorMessage", "攻击姿态、相邻观察单位和隶属 HQ 合格"))
+	if not placed.ok:
+		return
+	record = placed.value.record
+	var draft_session: RefCounted = LocalSession.resume(data, record).value
+	for id: String in ["front-test-gun", "front-test-second-gun"]:
+		var selected: Dictionary = draft_session.dispatch({"kind": "command",
+			"action": {"type": "toggle-front-barrage-battery", "unitId": id}})
+		expect.call(selected.ok and draft_session.revision() == record.revision, "加入合射名单不推进修订")
+	var combined := DnieperMenu.build(record.state, draft_session._selection, data, "soviet",
+		center, "", int(record.revision))
+	expect.call(combined.any(func(row: Dictionary) -> bool: return row.actions[0].batteries.size() == 2),
+		"玩家选中的相连火炮提供合射入口")
+	var first := {"type": "declare-campaign-barrage", "target": center,
+		"batteries": [{"unitId": "front-test-gun"}]}
+	var fired := _submit(record, data, "soviet", first)
+	expect.call(fired.ok, fired.get("errorMessage", "标记放置后能在空海军射击段免费炮击"))
+	if not fired.ok:
+		return
+	record = fired.value.record
+	expect.call(record.state.barrage.cost == 0 and record.state.supplyDumps.soviet.is_empty(),
+		"无补给堆也能射击，补给账不变")
+	var session: RefCounted = LocalSession.resume(data, record).value
+	var defending: Dictionary = session.dispatch({"kind": "view"})
+	expect.call(defending.value.actor == "axis" and not defending.value.actions.is_empty(),
+		"正常会话将选地形交给轴心方")
+	var settled: Dictionary = session.dispatch({"kind": "apply", "key": defending.value.actions[0].key})
+	expect.call(settled.ok, settled.get("errorMessage", "通过轴心正常按钮结算炮击"))
+	if not settled.ok:
+		return
+	if session.state().get("barrage") is Dictionary:
+		var loss: Dictionary = session.dispatch({"kind": "apply", "key": settled.value.actions[0].key})
+		expect.call(loss.ok, loss.get("errorMessage", "轴心按钮分配炮击步损"))
+		if not loss.ok:
+			return
+	record = session._record
+	first.target = adjacent
+	var repeated := _submit(record, data, "soviet", first)
+	expect.call(not repeated.ok and repeated.errorCode == "barrage_re", "同一炮兵不能借标记射两格")
+	var second := _submit(record, data, "soviet", {"type": "declare-campaign-barrage",
+		"target": adjacent, "batteries": [{"unitId": "front-test-second-gun"}]})
+	expect.call(second.ok and second.value.record.state.barrage.cost == 0,
+		"相连火炮可向标记旁另一格免费射击")
+	if not second.ok:
+		return
+	record = second.value.record
+	var terrain: String = data.view.mapGraph.terrains[adjacent][0]
+	var resolved := _submit(record, data, "axis", {"type": "choose-campaign-barrage-terrain", "terrain": terrain})
+	expect.call(resolved.ok, resolved.get("errorMessage", "相邻格炮击可正常应答"))
+	if not resolved.ok:
+		return
+	record = resolved.value.record
+	var pending: Variant = record.state.get("barrage")
+	if pending is Dictionary:
+		var loss := _submit(record, data, "axis", {"type": "assign-campaign-barrage-loss",
+			"allocation": [{"unitId": "front-test-adjacent", "steps": pending.lossesDue}]})
+		expect.call(loss.ok, loss.get("errorMessage", "完成相邻格的炮击损失"))
+		if not loss.ok:
+			return
+		record = loss.value.record
+	var closed := _submit(record, data, "soviet", {"type": FrontBarrage.CLOSE})
+	expect.call(closed.ok, closed.get("errorMessage", "免费炮击完成后可关闭标记"))
+	if not closed.ok:
+		return
+	record = closed.value.record
+	expect.call(int(FrontBarrage.markers(record.state, data)[0].readyTurn) == 10,
+		"使用后放至九回合后的轨格")
+	record.state.cursor.phase = "combat"
+	record.state.lateTurnSegment = "shooting"
+	DnieperSupply.credit_dump(record.state, "soviet", origin, 20)
+	first.target = center
+	first["supply"] = {"source": {"kind": "dump", "hex": origin}}
+	var normal := _submit(record, data, "soviet", first)
+	expect.call(normal.ok and int(normal.value.record.state.supplyDumps.soviet[origin]) < 20,
+		"同一炮兵在战斗阶段可以再按正常费用炮击")
+	record.state.turn = 10
+	record.state.cursor.phase = "aircraft-refit"
+	var returned := _submit(record, data, "soviet", {"type": "complete-campaign-refit"})
+	expect.call(returned.ok and FrontBarrage.markers(returned.value.record.state, data)[0].state == "ready",
+		"倒计时回合的苏军增援开局恢复标记")
 
 
 static func _submit(record: Dictionary, data: Dictionary, seat: String, action: Dictionary) -> Dictionary:

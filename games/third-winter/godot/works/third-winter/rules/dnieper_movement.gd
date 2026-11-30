@@ -8,6 +8,7 @@ const Result := preload("res://scripts/core/result.gd")
 const TerrainCost := preload("res://works/third-winter/rules/terrain_cost.gd")
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
 const Reserve := preload("res://works/third-winter/rules/dnieper_reserve.gd")
+const FrontBarrage := preload("res://works/third-winter/rules/dnieper_front_barrage.gd")
 
 const TYPE_MOVE := "move-campaign-ground"
 const TYPE_MODE := "set-campaign-mode"
@@ -139,6 +140,10 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 		return _refuse("movement_unit", "请选择本方的地面算子")
 	if unit.get("combat") != true or not (str(unit.get("kind", "")) in ["land", "hq"]):
 		return _refuse("movement_unit", "只有地面战斗算子可以移动")
+	if unit.get("hqKind") == "front":
+		for front: Dictionary in FrontBarrage.fronts(state, data):
+			if str(front.get("hqId", "")) == unit_id and front.get("posture") == "offensive":
+				return _refuse("movement_offensive_front", "攻势姿态的方面军 HQ 不能移动")
 	# OCS 7.0a：反应阶段只有已释放的预备可以移动。
 	if reaction and unit.get("released", false) != true:
 		return _refuse("movement_reserve_release", "反应阶段只有已释放的预备可以移动")
@@ -411,6 +416,8 @@ static func _complete_phase(state: Dictionary, actor: String) -> Dictionary:
 		return Result.failure("movement_wrong_side", "只有当前行动方可以结束移动阶段")
 	if str(state.get("movementSegment", "")) != "barrage":
 		return Result.failure("movement_barrage_open", "先结束普通移动段再关闭移动阶段")
+	if state.get("barrage") != null or not FrontBarrage.active(state).is_empty():
+		return Result.failure("front_barrage_pending", "先结束方面军炮兵标记及待决炮击")
 	var next: Dictionary = state.duplicate(true)
 	next.erase("movementSegment")
 	next.erase("khersonFerryPhase")
@@ -420,6 +427,7 @@ static func _complete_phase(state: Dictionary, actor: String) -> Dictionary:
 	next.erase("combatTargets")
 	next.erase("combatAttackers")
 	next.erase("overrunMarch")
+	next.erase("barrageHistory")
 	next.erase("volgaAdvance")
 	next.cursor = {"first": str(cursor.get("first", actor)), "phasing": actor, "phase": "supply"}
 	return Result.success(next)

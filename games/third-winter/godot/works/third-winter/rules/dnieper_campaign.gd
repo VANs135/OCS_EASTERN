@@ -21,6 +21,7 @@ const DnieperEvents := preload("res://works/third-winter/rules/dnieper_events.gd
 const DnieperInitiative := preload("res://works/third-winter/rules/dnieper_initiative.gd")
 const DnieperVictory := preload("res://works/third-winter/rules/dnieper_victory.gd")
 const ReplacementBank := preload("res://works/third-winter/rules/dnieper_replacement_bank.gd")
+const FrontBarrage := preload("res://works/third-winter/rules/dnieper_front_barrage.gd")
 
 const DNEPER := "01-dnepr-battles"
 const SEAT := "soviet"
@@ -61,6 +62,8 @@ static func create_record(facts: Dictionary, seed: float, campaign_data: Diction
 		"supplyDumps": _opening_dumps(facts.get("dumps", {})),
 		"campaign": {
 			"replacementPools": ReplacementBank.initial(campaign_data.get("replacementPools", {})),
+			"fronts": (campaign_data.get("fronts", []) as Array).duplicate(true),
+			"barrageMarkers": (campaign_data.get("barrageMarkers", []) as Array).duplicate(true),
 			"vp": DnieperVictory.initial(int(facts.get("vp", 0)), campaign_data.get("vp", {}))},
 		"totalTurns": int(facts.get("turns", 63)),
 	}
@@ -97,6 +100,13 @@ static func submit(record: Dictionary, seat: String, command: Dictionary, data: 
 static func apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary = {}) -> Dictionary:
 	var kind := str(action.get("type", ""))
 	var cursor: Dictionary = state.get("cursor", {})
+	match kind:
+		FrontBarrage.ASSIGN:
+			return FrontBarrage.assign(state, actor, action, data)
+		FrontBarrage.PLACE:
+			return FrontBarrage.place(state, actor, action, data)
+		FrontBarrage.CLOSE:
+			return FrontBarrage.close(state, actor, data)
 	# OCS 8.0 突袭与 TTW 2.4e KG 反应跨阶段（移动/反应/进击），在阶段路由之前接管。
 	if kind == DnieperOverrun.TYPE_OVERRUN:
 		return DnieperOverrun.apply(state, actor, action, data,
@@ -107,12 +117,15 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	if str(cursor.get("phase", "")) == "setup":
 		return DnieperSetup.apply(state, actor, action, data)
 	if str(cursor.get("phase", "")) == "aircraft-refit":
-		return _complete_refit(state, actor, kind)
+		return _complete_refit(state, actor, kind, data)
 	if str(cursor.get("phase", "")) == "reinforcement":
 		if str(state.get("reinforcement", {}).get("stage", "")) in ["ordinary", "closing"]:
 			return DnieperReinforcement.apply(state, actor, action, data)
 		return _reinforcement(state, actor, kind)
 	if str(cursor.get("phase", "")) == "movement":
+		if state.get("movementSegment") == "barrage" and kind in [
+				DnieperCombat.TYPE_BARRAGE, DnieperCombat.TYPE_BARRAGE_TERRAIN, DnieperCombat.TYPE_BARRAGE_LOSS]:
+			return DnieperCombat.apply(state, actor, action, data)
 		if kind == "fuel-campaign-unit":
 			return DnieperFuel.apply(state, actor, action, data)
 		return DnieperMovement.apply(state, actor, action, data)
@@ -146,7 +159,7 @@ static func _after_event_cursor(state: Dictionary) -> Dictionary:
 	return {"first": first, "phasing": first, "phase": "pre-turn", "segment": "initiative"}
 
 
-static func _complete_refit(state: Dictionary, actor: String, kind: String) -> Dictionary:
+static func _complete_refit(state: Dictionary, actor: String, kind: String, data: Dictionary) -> Dictionary:
 	if kind != "complete-campaign-refit":
 		return Result.failure("campaign_action_unavailable", "这项战役操作尚未迁移")
 	var cursor: Dictionary = state.cursor
@@ -155,6 +168,7 @@ static func _complete_refit(state: Dictionary, actor: String, kind: String) -> D
 	var next: Dictionary = state.duplicate(true)
 	next.cursor = {"first": str(cursor.first), "phasing": str(cursor.phasing), "phase": "reinforcement"}
 	next.reinforcement = {"stage": "opening"}
+	FrontBarrage.recover(next, actor, data)
 	next.erase("refittedBases")
 	return Result.success(next)
 

@@ -11,6 +11,7 @@ const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd
 const Losses := preload("res://works/third-winter/rules/dnieper_combat_losses.gd")
 const DnieperRebuild := preload("res://works/third-winter/rules/dnieper_rebuild.gd")
 const RebuildView := preload("res://scripts/view/dnieper_rebuild_view.gd")
+const FrontBarrage := preload("res://works/third-winter/rules/dnieper_front_barrage.gd")
 
 
 static func build(state: Dictionary, selection: Dictionary, data: Dictionary,
@@ -34,6 +35,8 @@ static func build(state: Dictionary, selection: Dictionary, data: Dictionary,
 				rows[index].key = "action:%d:rebuild-menu:%d" % [revision, index]
 	elif phase == "movement" and str(state.get("movementSegment", "")) == "movement":
 		rows = _overrun_rows(state, selection, data, viewer, hex, unit_id, revision)
+	elif FrontBarrage.window_open(state, viewer) and state.get("barrage") == null:
+		rows = _front_barrage_rows(state, selection, data, viewer, hex, unit_id, revision)
 	elif phase == "reaction" and str(state.get("lateTurnSegment", "")) == "movement":
 		rows = _release_rows(state, viewer, hex, unit_id, revision)
 		rows.append_array(_overrun_rows(state, selection, data, viewer, hex, unit_id, revision))
@@ -47,6 +50,64 @@ static func build(state: Dictionary, selection: Dictionary, data: Dictionary,
 			rows = _combat_rows(state, selection, data, viewer, hex, unit_id, revision)
 	rows.append_array(_pending_rows(state, data, viewer, hex, revision))
 	return rows
+
+
+static func _front_barrage_rows(state: Dictionary, selection: Dictionary, data: Dictionary,
+		viewer: String, hex: String, unit_id: String, revision: int) -> Array:
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	var rows: Array = []
+	if FrontBarrage.active(state).is_empty():
+		for marker: Dictionary in FrontBarrage.markers(state, data):
+			var number := int(marker.front)
+			if FrontBarrage.placement(state, viewer, data, number, hex).ok:
+				rows.append(_row(revision, rows.size(), "放置第 %d 方面军炮兵标记" % number,
+					[{"type": FrontBarrage.PLACE, "front": number, "targetHex": hex}]))
+		return rows
+	var draft: Array = selection.get("frontBatteries", [])
+	if front_barrage_capacity(state, data, unit_id) > 0:
+		var label := "将该炮移出合射名单" if unit_id in draft else "将该炮加入合射名单"
+		rows.append(_row(revision, rows.size(), label,
+			[{"type": "toggle-front-barrage-battery", "unitId": unit_id}]))
+	if not _enemy_combat_at(units, viewer, hex):
+		return rows
+	var selected := _batteries(state, {"unitIds": draft}, data, viewer, "", hex)
+	if selected.size() > 1 and selected.size() == draft.size():
+		_add_front_volley(rows, state, data, viewer, hex, revision, selected, "所选火炮合射")
+	var definitions: Dictionary = data.get("view", {}).get("catalog", {}).get("definitions", {})
+	for id: String in units:
+		var unit: Dictionary = units[id]
+		var unfired := front_barrage_capacity(state, data, id)
+		if unfired <= 0:
+			continue
+		if _batteries(state, {"unitIds": [id]}, data, viewer, "", hex).is_empty():
+			continue
+		var name := str(definitions.get(str(unit.get("definition", "")), {}).get("name", id))
+		var independent := int(unit.get("printedRe", 1)) > 1
+		for re in range(1, unfired + 1):
+			var label := "%s（%d RE）" % [name, re] if independent else name
+			_add_front_volley(rows, state, data, viewer, hex, revision, [{"unitId": id, "re": re}], label)
+	return rows
+
+
+static func front_barrage_capacity(state: Dictionary, data: Dictionary, id: String) -> int:
+	var unit: Dictionary = state.get("opening", {}).get("units", {}).get(id, {})
+	if unit.get("side") != "soviet" or unit.get("combat") != true or unit.has("reserve") \
+			or unit.get("disorganized") == true or str(unit.get("mode", "combat")) != "combat" \
+			or unit.get("exploit") == true or str(unit.get("hex", "")) == "":
+		return 0
+	var face := _face_stats(unit, data.get("view", {}).get("catalog", {}).get("definitions", {}))
+	var strength: Variant = face.get("barrage")
+	if not (strength is int or strength is float) or float(strength) < 1 or int(face.get("range", -1)) < 0:
+		return 0
+	var capacity := Losses.remaining(unit) if int(unit.get("printedRe", 1)) > 1 else 1
+	return capacity - DnieperCombat._used_re(state, id)
+
+
+static func _add_front_volley(rows: Array, state: Dictionary, data: Dictionary, side: String,
+		hex: String, revision: int, batteries: Array, label: String) -> void:
+	var action := {"type": "declare-campaign-barrage", "target": hex, "batteries": batteries}
+	if DnieperCombat._declare_barrage(state, side, action, data).ok:
+		rows.append(_row(revision, rows.size(), "免费炮击 · %s" % label, [action]))
 
 
 static func _setup_rows(state: Dictionary, data: Dictionary, viewer: String, hex: String,
@@ -282,12 +343,22 @@ static func _pending_rows(state: Dictionary, data: Dictionary, viewer: String, h
 			elif int(current.get("lossesDue", 0)) > 0:
 				var units: Dictionary = state.get("opening", {}).get("units", {})
 				var due := int(current.get("lossesDue", 0))
+				var spread: Array = []
+				var left := due
 				for id: String in current.get("defenders", []):
 					var unit: Dictionary = units.get(id, {})
-					if Losses.remaining(unit) >= due:
+					var capacity := Losses.remaining(unit)
+					if capacity >= due:
 						rows.append(_row(revision, 100 + rows.size(), "损失：%s" % str(unit.get("label", id)),
 							[{"type": "assign-campaign-barrage-loss",
 								"allocation": [{"unitId": id, "steps": due}]}]))
+					if left > 0 and capacity > 0:
+						var steps := mini(left, capacity)
+						spread.append({"unitId": id, "steps": steps})
+						left -= steps
+				if left == 0 and spread.size() > 1:
+					rows.append(_row(revision, 100 + rows.size(), "将 %d 步损失分摊到多枚单位" % due,
+						[{"type": "assign-campaign-barrage-loss", "allocation": spread}]))
 		return rows
 	var combat: Variant = state.get("combat")
 	if combat is Dictionary:

@@ -17,6 +17,7 @@ const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movemen
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
 const Losses := preload("res://works/third-winter/rules/dnieper_combat_losses.gd")
 const DnieperVictory := preload("res://works/third-winter/rules/dnieper_victory.gd")
+const FrontBarrage := preload("res://works/third-winter/rules/dnieper_front_barrage.gd")
 
 const TYPE_SEGMENT := "complete-campaign-late-segment"
 const TYPE_END := "complete-campaign-combat"
@@ -214,10 +215,14 @@ static func _declare_barrage(state: Dictionary, actor: String, action: Dictionar
 			return Result.failure("barrage_mix", "空军炮击不能与火炮合并")
 		return _declare_air_barrage(state, actor, action, data)
 	var cursor: Dictionary = state.get("cursor", {})
-	if not BARRAGE_PHASES.has(str(cursor.get("phase", ""))) or DnieperMovement.acting_side(cursor) != actor:
+	var front_volley := FrontBarrage.window_open(state, actor)
+	if not front_volley and (not BARRAGE_PHASES.has(str(cursor.get("phase", ""))) \
+			or DnieperMovement.acting_side(cursor) != actor):
 		return Result.failure("barrage_phase", "当前阶段不能炮击")
-	if str(state.get("lateTurnSegment", "")) != "shooting":
+	if not front_volley and str(state.get("lateTurnSegment", "")) != "shooting":
 		return Result.failure("barrage_segment", "炮击只在射击段进行")
+	if front_volley and FrontBarrage.active(state).is_empty():
+		return Result.failure("front_barrage_marker", "先在目标格放置就绪的方面军炮兵标记")
 	if state.get("barrage") != null or state.get("combat") != null:
 		return Result.failure("barrage_pending", "先结算当前炮击")
 	var target := str(action.get("target", ""))
@@ -240,6 +245,7 @@ static func _declare_barrage(state: Dictionary, actor: String, action: Dictionar
 	var spotter := _has_spotter(state, actor, target, neighbors)
 	var definitions: Dictionary = data.get("view", {}).get("catalog", {}).get("definitions", {})
 	var batteries := []
+	var origins := []
 	var seen := {}
 	var volley := 0.0
 	for raw: Variant in raw_batteries:
@@ -256,6 +262,9 @@ static func _declare_barrage(state: Dictionary, actor: String, action: Dictionar
 		# OCS 5.7：预备单位未释放前不能炮击；7.0a：反应阶段只有已释放预备中的炮兵。
 		if unit.has("reserve"):
 			return Result.failure("barrage_reserve", "预备单位不能炮击：%s" % unit_id)
+		if front_volley and (str(unit.get("mode", "combat")) != "combat" or unit.get("disorganized") == true \
+				or unit.get("exploit") == true):
+			return Result.failure("front_barrage_mode", "免费炮击要求火炮处于战斗模式：%s" % unit_id)
 		if str(cursor.get("phase", "")) == "reaction" and unit.get("released", false) != true:
 			return Result.failure("barrage_reaction", "反应阶段只有已释放预备中的炮兵可以炮击：%s" % unit_id)
 		var face := _face_stats(unit, definitions)
@@ -279,6 +288,13 @@ static func _declare_barrage(state: Dictionary, actor: String, action: Dictionar
 			return Result.failure("barrage_re", "可用发射 RE 不足：%s" % unit_id)
 		volley += strength * float(firing) / float(printed_re if independent else 1)
 		batteries.append({"unitId": unit_id, "re": firing})
+		origins.append(hex)
+	var positions: Array = []
+	if front_volley:
+		var area := FrontBarrage.check_volley(state, data, target, origins)
+		if not area.ok:
+			return area
+		positions = area.value
 	var table_res := _load_table("ocs-v43-barrage.json")
 	if not table_res.get("ok", false):
 		return table_res
@@ -286,7 +302,28 @@ static func _declare_barrage(state: Dictionary, actor: String, action: Dictionar
 	var column := _barrage_column(table, roundi(volley))
 	if column < 0:
 		return Result.failure("barrage_column", "炮击强度越界")
-	var cost := int((table.get("costs", []) as Array)[column])
+	var cost := 0 if front_volley else int((table.get("costs", []) as Array)[column])
+	var next: Dictionary = state.duplicate(true)
+	if front_volley:
+		FrontBarrage.record_volley(next, target, positions)
+	else:
+		var paid := _pay_barrage(next, actor, action, data, batteries, cost)
+		if not paid.ok:
+			return paid
+	var hedgehog := 0
+	for marker: Dictionary in state.get("opening", {}).get("hedgehogs", []):
+		if marker.get("hex") == target:
+			hedgehog = int(marker.get("level", 0))
+			break
+	next["barrage"] = {"target": target, "defender": defender, "batteries": batteries,
+		"strength": volley, "initialColumn": column, "cost": cost, "hedgehog": hedgehog}
+	if front_volley:
+		next.barrage["kind"] = "front"
+	return Result.success(next)
+
+
+static func _pay_barrage(state: Dictionary, actor: String, action: Dictionary,
+		data: Dictionary, batteries: Array, cost: int) -> Dictionary:
 	var supply: Variant = action.get("supply")
 	if not supply is Dictionary:
 		return Result.failure("barrage_supply", "炮击必须支付初始列费用")
@@ -295,6 +332,7 @@ static func _declare_barrage(state: Dictionary, actor: String, action: Dictionar
 	if str(source.get("kind", "")) != "dump" or dump_hex == "":
 		return Result.failure("barrage_supply", "本版只支持从具象补给堆直取炮击费用")
 	var network := DnieperSupply.network_for(state, data, actor)
+	var units: Dictionary = state.get("opening", {}).get("units", {})
 	for battery: Dictionary in batteries:
 		var unit: Dictionary = units[str(battery.unitId)]
 		var mobility := str(unit.get("mobility", "leg"))
@@ -302,8 +340,6 @@ static func _declare_barrage(state: Dictionary, actor: String, action: Dictionar
 			return Result.failure("barrage_supply", "有火炮 trace 不到该补给堆")
 	if not DnieperSupply.debit_dump(state, actor, dump_hex, cost):
 		return Result.failure("barrage_supply", "补给堆不足以支付 %d T" % cost)
-	state["barrage"] = {"target": target, "defender": defender, "batteries": batteries,
-		"strength": volley, "initialColumn": column, "cost": cost, "hedgehog": 0}
 	return Result.success(state)
 
 
@@ -438,11 +474,14 @@ static func _barrage_terrain(state: Dictionary, actor: String, action: Dictionar
 	var defenders := []
 	var re_total := 0.0
 	var formations := {}
+	var strategic_target := false
 	for id: String in units:
 		var unit: Dictionary = units[id]
 		if str(unit.get("side", "")) != defender or unit.get("combat") != true or str(unit.get("hex", "")) != target:
 			continue
 		defenders.append(id)
+		if unit.get("mode") == "strat":
+			strategic_target = true
 		var re := float(unit.get("currentRe", unit.get("printedRe", 1)))
 		var formation := str(unit.get("formation", ""))
 		if formation == "":
@@ -454,6 +493,9 @@ static func _barrage_terrain(state: Dictionary, actor: String, action: Dictionar
 	var neighbors: Dictionary = data.get("view", {}).get("mapGraph", {}).get("neighbors", {})
 	var spotter := _has_spotter(state, _opponent(defender), target, neighbors)
 	var shifts := _barrage_shifts(re_total, terrain, int(current.get("hedgehog", 0)), spotter)
+	# OCS v4.3 炮击表：目标格任一单位处于战略模式即右移三列。
+	if strategic_target:
+		shifts += 3
 	# 14.7c/10.2b：全部飞机都在起飞基地 10 格内时额外右移一列。
 	if bool(current.get("shortRange", false)):
 		shifts += 1
@@ -497,6 +539,7 @@ static func _barrage_terrain(state: Dictionary, actor: String, action: Dictionar
 	settled_barrage["roll"] = {"code": code, "column": column, "dice": dice, "shift": shifts,
 		"halfDie": half_die, "loss": loss, "disorganize": disorganize}
 	settled_barrage["lossesDue"] = losses_due
+	settled_barrage["defenders"] = defenders
 	next["rng"] = rolls.rng
 	var history: Array = (next.get("barrageHistory", []) as Array).duplicate(true)
 	history.append({"turn": int(next.get("turn", 1)),
