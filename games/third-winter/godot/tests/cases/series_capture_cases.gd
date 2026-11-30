@@ -65,5 +65,6 @@ static func _test_work_delegates(expect: Callable) -> void:
 	var source := FileAccess.get_file_as_string(WORK_PATH)
 	expect.call(source.contains("res://scripts/rules/series/capture.gd"), "作品夺取引用通规捕获模块")
 	expect.call(source.contains("SeriesCapture.dump_taken"), "作品补给堆夺取量调用通规判定")
-	expect.call(source.contains("SeriesCapture.dump_settlement"), "作品补给堆结算调用通规判定")
+	expect.call(source.contains("SpecialCombat.resolve_special_combat"),
+		"作品补给堆结算经通规 9.14 整体判定")
 	expect.call(not source.contains("\"dump\": [0, 25, 25, 50, 50, 75]"), "作品不再保留第二份补给堆夺取表")

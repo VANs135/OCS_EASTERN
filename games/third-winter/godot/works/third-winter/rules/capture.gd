@@ -102,9 +102,10 @@ static func resolve_entry(state: Dictionary, side: String, hex_id: String, ids: 
 			displaced_extenders[str(plan.get("id", ""))] = true
 	if not displaced_extenders.is_empty():
 		transports = transports.filter(func(id): return not displaced_extenders.has(str(id)))
-	var range_error := _assert_air_ranges(aircraft, data)
-	if not range_error.ok:
-		return range_error
+	if bool(objects.airBase) and not aircraft.is_empty():
+		var range_error := _assert_air_ranges(aircraft, data)
+		if not range_error.ok:
+			return range_error
 	var cursor := {"rng": next.get("rng", {})}
 	var rolled: Variant = _roll_transports(next, transports, data, cursor)
 	if rolled is Dictionary:
@@ -112,24 +113,51 @@ static func resolve_entry(state: Dictionary, side: String, hex_id: String, ids: 
 	var groups: Array = rolled
 	var dumps: Dictionary = (next.get("dumps", {}) as Dictionary).duplicate(true)
 	var dump_result: Variant = null
+	var air_base_captured := false
+	var special_objects: Array = []
 	if has_dump:
-		var die: Variant = _roll(cursor)
-		if die is Dictionary:
-			return die
-		var tokens := int(dump.get("tokens", 0))
-		var settled_dump := SeriesCapture.dump_settlement(tokens, int(die))
-		var taken := int(settled_dump.taken)
-		var owner_key := "%s:hex:%s" % [str(objects.owner), hex_id]
-		dumps.erase(owner_key)
-		var captor_key := "%s:hex:%s" % [side, hex_id]
-		var existing: Dictionary = dumps.get(captor_key, {})
-		if taken > 0:
-			dumps[captor_key] = {"side": side, "location": "on-map",
-				"tokens": int(existing.get("tokens", 0)) + taken}
-		dump_result = {"die": int(die), "taken": taken, "destroyed": int(settled_dump.destroyed)}
+		special_objects.append({"kind": "dump", "id": "dump:%s" % hex_id, "hex": hex_id,
+			"owner": str(objects.owner), "spT": int(dump.get("tokens", 0))})
+	if bool(objects.airBase):
+		special_objects.append({"kind": "airBase", "id": "airBase:%s" % hex_id, "hex": hex_id,
+			"owner": str(objects.owner)})
+	if not special_objects.is_empty():
+		var dice: Dictionary = {}
+		if has_dump:
+			var die: Variant = _roll(cursor)
+			if die is Dictionary:
+				return die
+			dice["dump"] = int(die)
+		var special: Dictionary = SpecialCombat.resolve_special_combat({
+			"hex": hex_id,
+			"enteringSide": side,
+			"attackCapableUnitEnters": true,
+			"phase": str(next.get("cursor", {}).get("phase", "")),
+			"objects": special_objects,
+			"dice": dice,
+		})
+		if not special.ok:
+			return special
+		for outcome: Dictionary in special.value.get("objects", []):
+			var kind := str(outcome.get("kind", ""))
+			if kind == "dump":
+				var taken := int(outcome.get("capturedT", 0))
+				var owner_key := "%s:hex:%s" % [str(objects.owner), hex_id]
+				dumps.erase(owner_key)
+				var captor_key := "%s:hex:%s" % [side, hex_id]
+				var existing: Dictionary = dumps.get(captor_key, {})
+				if taken > 0:
+					dumps[captor_key] = {"side": side, "location": "on-map",
+						"tokens": int(existing.get("tokens", 0)) + taken}
+				dump_result = {"die": int(dice.get("dump", 0)), "taken": taken,
+					"destroyed": int(outcome.get("destroyedT", 0))}
+			elif kind == "airBase" and str(outcome.get("result", "")) == "captured":
+				air_base_captured = true
 	var air_bases: Array = (next.get("airBases", []) as Array).duplicate(true)
 	var airstrip_removed: Variant = null
 	for index: int in air_bases.size():
+		if not air_base_captured:
+			break
 		var base: Dictionary = air_bases[index]
 		if str(base.get("side", "")) != str(objects.owner) or str(base.get("hex", "")) != hex_id:
 			continue
@@ -146,7 +174,7 @@ static func resolve_entry(state: Dictionary, side: String, hex_id: String, ids: 
 	var displaced_aircraft: Array = []
 	var aircraft_report: Array = []
 	var pieces: Array = (next.get("pieces", []) as Array).duplicate(true)
-	if not aircraft.is_empty():
+	if air_base_captured and not aircraft.is_empty():
 		var at_risk: Dictionary = {}
 		for piece: Dictionary in aircraft:
 			at_risk[str(piece.get("id", ""))] = true
@@ -159,7 +187,10 @@ static func resolve_entry(state: Dictionary, side: String, hex_id: String, ids: 
 			if air_die is Dictionary:
 				return air_die
 			var loss := air_base_capture_loss(int(air_die), piece.get("active") == true, after_combat)
-			var moved_piece: Dictionary = SpecialCombat.aircraft_after_capture(piece, loss)
+			# 9.14f：幸存飞机一律变非激活；掷出损失的再减编一点。
+			var moved_piece: Dictionary = piece.duplicate(true)
+			moved_piece["active"] = false
+			moved_piece["reduced"] = piece.get("reduced", false) == true or loss
 			var reduced: bool = moved_piece.reduced == true
 			var destinations: Array = []
 			if not (loss and piece.get("reduced") == true):
@@ -175,9 +206,9 @@ static func resolve_entry(state: Dictionary, side: String, hex_id: String, ids: 
 	var hedgehog_after: Variant = null
 	if hedgehog is Dictionary:
 		# OCS 9.14e 夺取工事；TTW 1.1b 再叠加夺取立减一级，不打夺取骰。
-		var captured: Dictionary = SpecialCombat.hedgehog_after_capture(
-			int(hedgehog.get("level", 0)), 1)
-		hedgehog_after = {"side": side, "level": int(captured.level)} if captured.captured else null
+		var after_level := SpecialCombat.hedgehog_level_after_capture(
+			int(hedgehog.get("level", 0)), hedgehog.get("permanent") == true)
+		hedgehog_after = {"side": side, "level": after_level} if after_level > 0 else null
 		hedgehogs[hex_id] = hedgehog_after
 	var capture: Variant = null
 	if not displaced_aircraft.is_empty() or not groups.is_empty() or not pending_extenders.is_empty():

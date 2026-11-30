@@ -24,7 +24,6 @@ static func displacements(state: Dictionary, side: String, ids: Array, data: Dic
 	var network := SupplyTrace.network_for(data, graph, position, side, str(position.get("weather", "freeze")))
 	network.prepare_trace_coverage()
 	var all_hexes: Array = (graph.get("terrains", {}) as Dictionary).keys()
-	all_hexes.sort()
 	var supplied := {}
 	var result: Array = []
 	for id: Variant in ids:
@@ -32,15 +31,17 @@ static func displacements(state: Dictionary, side: String, ids: Array, data: Dic
 		var from := str(unit.get("hex", ""))
 		var extender: Variant = unit.get("extender")
 		var reach := int(extender.get("range", 0)) if extender is Dictionary else 0
-		var destinations: Array = []
-		for hex_id: String in all_hexes:
-			var distance := ReinforcementBoard.hex_distance(from, hex_id)
-			if not supplied.has(hex_id):
-				supplied[hex_id] = network.has_trace(hex_id)
-			if SpecialCombat.extender_destination_allowed({"distance": distance, "reach": reach,
-					"hasTrace": supplied[hex_id], "sameHex": hex_id == from}):
-				destinations.append(hex_id)
-		result.append({"id": str(id), "destinations": destinations})
+		var candidates: Array = SpecialCombat.extender_displacement_candidates(from, reach, all_hexes)
+		var trace_at := func(hex: String, _owner: String) -> bool:
+			if not supplied.has(hex):
+				supplied[hex] = network.has_trace(hex)
+			return bool(supplied[hex])
+		var collapse: Dictionary = SpecialCombat.resolve_extender_collapse({
+			"extender": {"id": str(id), "hex": from, "side": side, "rangeMp": reach},
+			"candidates": candidates,
+			"hasTraceSupplyAt": trace_at,
+		})
+		result.append({"id": str(id), "destinations": (collapse.get("legalHexes", []) as Array).duplicate()})
 	return result
 
 
