@@ -7,16 +7,17 @@ extends RefCounted
 ## 买标记时付费，投送时只查投程并把 `headquartersFuel` 的「本阶段从哪格投」锁上。
 
 const Result := preload("res://scripts/core/result.gd")
+const SeriesFuel := preload("res://scripts/rules/series/fuel.gd")
 const SpPayment := preload("res://works/third-winter/rules/sp_payment.gd")
 
+## 与通规常量 fuel.singleUnitT 同值（12.5c(C)）。
 const SINGLE_UNIT_FUEL_COST := 1
 const BULK_FUEL_COST := 4
 
 
-## 这枚算子是否必须先加油才能用机械面移动（`needsFuel`）。
+## 这枚算子是否必须先加油才能用机械面移动（判定在通规 fuel.gd）。
 static func needs_fuel(unit: Dictionary, side: String) -> bool:
-	return unit.get("combat") == true and str(unit.get("side", "")) == side \
-		and str(unit.get("mobility", "")) != "leg" and unit.get("fueled") != true
+	return SeriesFuel.needs_fuel(unit, side)
 
 
 ## 单枚加油：`dumpId` 必须能追到且在该算子的抽取范围内；付 1T 后把 `fueled` 置真。
@@ -45,18 +46,13 @@ static func fuel_with_dump(state: Dictionary, side: String, unit_id: String, dum
 	return Result.success(state)
 
 
-## OCS 12.5c(C) — 只有无编队且印值 `printedRe <= 1` 的算子算独立单位（TS `isIndependent`）。
-## 缺 `printedRe` 的数据不放行：TS 里 `undefined <= 1` 为假，这里同样按“不独立”处理。
+## OCS 12.5c(C) — 只有无编队且印值 `printedRe <= 1` 的算子算独立单位（判定在通规 fuel.gd）。
 static func is_independent(unit: Dictionary) -> bool:
-	if not str(unit.get("formation", "")).is_empty():
-		return false
-	var printed: Variant = unit.get("printedRe")
-	return (printed is int or printed is float) and int(printed) <= 1
+	return SeriesFuel.is_independent(unit)
 
 
 static func _is_headquarter(unit: Dictionary) -> bool:
-	var flag: Variant = unit.get("headquarters")
-	return flag is Dictionary or (flag is bool and flag == true)
+	return SeriesFuel.is_headquarter(unit)
 
 
 ## OCS 12.5c(C) — 已加油司令部把油投给范围内的独立单位（`fuelScorpionMovement` 的 HQ 分支）。
@@ -83,13 +79,9 @@ static func fuel_with_headquarters(state: Dictionary, side: String, unit_id: Str
 	if marker.is_empty():
 		return Result.failure("fuel_headquarters_unfueled", "这支司令部还没有批量油标记")
 	var used: Variant = marker.get("used")
-	if used != null and used is Dictionary:
-		var cursor: Dictionary = state.get("cursor", {})
-		var same_phase := int((used as Dictionary).get("turn", -1)) == int(cursor.get("turn", -2)) \
-			and str((used as Dictionary).get("phasing", "")) == str(cursor.get("phasing", "")) \
-			and str((used as Dictionary).get("phase", "")) == str(cursor.get("phase", ""))
-		if same_phase and str((used as Dictionary).get("hex", "")) != str(hq.get("hex", "")):
-			return Result.failure("fuel_headquarters_phase", "这支司令部本阶段已从另一格投过油")
+	var cursor: Dictionary = state.get("cursor", {})
+	if SeriesFuel.delivery_used_elsewhere(used, cursor, str(hq.get("hex", ""))):
+		return Result.failure("fuel_headquarters_phase", "这支司令部本阶段已从另一格投过油")
 	var ledger := SpPayment.new(state, side, data)
 	if not ledger.in_throw_range(headquarters_id, str(unit.get("hex", ""))):
 		return Result.failure("fuel_headquarters_range", "该独立单位不在司令部投送范围内")
@@ -98,7 +90,6 @@ static func fuel_with_headquarters(state: Dictionary, side: String, unit_id: Str
 		var row: Dictionary = fuel
 		if str(row.get("id", "")) == headquarters_id and str(row.get("side", "")) == side:
 			var next: Dictionary = row.duplicate(true)
-			var cursor: Dictionary = state.get("cursor", {})
 			next["used"] = {"turn": int(cursor.get("turn", 0)), "phasing": str(cursor.get("phasing", "")),
 				"phase": str(cursor.get("phase", "")), "hex": str(hq.get("hex", ""))}
 			markers.append(next)

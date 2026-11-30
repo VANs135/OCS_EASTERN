@@ -6,6 +6,7 @@ extends RefCounted
 const Rules := preload("res://scripts/rules/series/contracts/compiled_ruleset.gd")
 const Constants := preload("res://scripts/rules/series/constants.gd")
 const Manifests := preload("res://scripts/rules/series/contracts/manifest.gd")
+const Fuel := preload("res://works/third-winter/rules/fuel.gd")
 
 
 static func run(ctx: Dictionary) -> void:
@@ -23,6 +24,8 @@ static func _check_constants(expect: Callable) -> void:
 		expect.call(Constants.VALUES[key].get("overridableAt", []).is_empty(), "%s 默认不许高层覆盖" % key)
 	expect.call(Constants.value_of("stacking.combatReLimit") == 10, "4.8a 堆叠上限为 10 RE")
 	expect.call(Constants.value_of("fuel.singleUnitT") == 1, "12.5c 单单位加油 1T")
+	expect.call(Fuel.SINGLE_UNIT_FUEL_COST == Constants.value_of("fuel.singleUnitT"),
+		"作品燃料常量与通规登记同值")
 
 
 static func _check_compile(expect: Callable) -> void:
