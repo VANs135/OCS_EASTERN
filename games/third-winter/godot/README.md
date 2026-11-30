@@ -132,7 +132,7 @@ godot --headless --path games/third-winter/godot --script res://tests/runner.gd 
 
 ## 当前限制
 
-- 08 可进入原生对局；01–07 已接战役初设盘面；09 的 `scenario.json`/`work.json` 为 `playable`，但 Godot 入口仍为 `fixture`、尚未接线。
+- 08 可进入原生对局；01–07 已接战役初设盘面；09 可进入原生初设与首回合天气。
 - 联机 PVP、联机多人 PVP、单机 PVE、联机 PVE 仅保留入口和状态，没有网络房间或 AI 对手。
 - `AppState` 不持久化；重启客户端后回到默认“单机 SOLO + 08”。
 - 同格多页算子目前只画第一页；分页按钮未接。

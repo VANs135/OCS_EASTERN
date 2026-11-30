@@ -19,7 +19,7 @@
 
 ## 已通过核验
 
-- [x] 2026-12-01，收口 Godot 剧本可玩性登记：新增 `godot/works/third-winter/scenarios/registry.json`、`scenario_registry.gd`、`tests/cases/scenario_registry_cases.gd`。九行登记 `playable/dataStatus/playArea/victory/events`；02–07 按已接作品层入口标 `playable=true`、`dataStatus=wired`，09 的 `scenario.json`/`work.json` 虽已 `playable`，Godot 入口未接线，登记表仍标未接通。用例修正静态调用并交叉核对 09 声明。Godot 六参数 **7211/7211**；第三冬 npm **730/730**；仓根 `check` 通过。`audit:campaign` 对 02–07 仍报 `playArea unconfigured`，消项路径见[九剧本数据盘点](docs/2026-11-30-九剧本数据盘点.md) §15.2。
+- [x] 2026-12-01，收口 Godot 剧本可玩性登记：新增 `godot/works/third-winter/scenarios/registry.json`、`scenario_registry.gd`、`tests/cases/scenario_registry_cases.gd`。九行登记 `playable/dataStatus/playArea/victory/events`；01–09 均已接通作品层入口，02–07 接初设盘面，09 接原生初设与首回合天气，均标 `playable=true`、`dataStatus=wired`。用例修正静态调用并交叉核对 09 声明。Godot 六参数 **7211/7211**；第三冬 npm **730/730**；仓根 `check` 通过。`audit:campaign` 对 02–07 仍报 `playArea unconfigured`，消项路径见[九剧本数据盘点](docs/2026-11-30-九剧本数据盘点.md) §15.2。
 
 - [x] 2026-12-01，Godot 作品层接入剧本 07「胡贝口袋」。新增 `works/third-winter/scenarios/07-hubes-pocket/`（`opening.gd`、`hube_match.gd`、`hube_rules.gd`），复用 01–06 的战役引擎；`scripts/godot-hube-opening-data.mjs` 读 `scenarios/07-hubes-pocket/scenario.json` 的 `playArea`（仅 A 图）生成 `dist/godot/07-opening-data.json`（2,232 格、281 枚地面算子 + 28 条编成/Kessel/KG 初设条目、0 架在盘飞机 + 31 架待放置、15 处机场、1 处工事、6 处铁路端点、19 个补给堆共 66 SP、43 条增援令，包内指纹 `ae59cd88…`，文件指纹 `sha256:7ce1bcbe94959aed`）；`local_session.gd`、`menu.gd`、`native_bridge.gd` 增加 07 分支与 `hube-07.json` 存档；`scenario.json` 升 `playable`、`work.json` 登记。Godot 六参数 **7138/7138**；第三冬 npm **730/730**；仓根 `check` 通过。数据缺口见[九剧本数据盘点](docs/2026-11-30-九剧本数据盘点.md) §14.3。
 
