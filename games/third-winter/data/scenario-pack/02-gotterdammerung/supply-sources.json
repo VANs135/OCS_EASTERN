@@ -1,0 +1,35 @@
+{
+  "schema": "ttw-scenario-supply-sources-v1",
+  "scenarioId": "02-gotterdammerung",
+  "number": 2,
+  "source": "TTBDATA NEW/ttw_scenarios_db.json scenario_N.axis_setup/soviet_setup.supply_sources",
+  "rule": "TTW S02 pp.12–22",
+  "sides": {
+    "axis": {
+      "side": "axis",
+      "raw": null,
+      "status": "missing",
+      "rule": "TTW S02 pp.12–22",
+      "sources": [],
+      "hexes": [],
+      "gaps": [
+        "axis 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补"
+      ]
+    },
+    "soviet": {
+      "side": "soviet",
+      "raw": null,
+      "status": "missing",
+      "rule": "TTW S02 pp.12–22",
+      "sources": [],
+      "hexes": [],
+      "gaps": [
+        "soviet 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补"
+      ]
+    }
+  },
+  "gaps": [
+    "轴心：axis 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补",
+    "苏军：soviet 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补"
+  ]
+}

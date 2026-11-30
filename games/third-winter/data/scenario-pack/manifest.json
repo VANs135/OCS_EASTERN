@@ -56,11 +56,14 @@
         "reinforcements": "02-gotterdammerung/reinforcements.json",
         "objectives": "02-gotterdammerung/objectives.json",
         "terrain": "02-gotterdammerung/terrain.json",
-        "oob": "02-gotterdammerung/oob.json"
+        "oob": "02-gotterdammerung/oob.json",
+        "supplySources": "02-gotterdammerung/supply-sources.json"
       },
-      "fingerprint": "sha256:336011f2209ac56c",
+      "fingerprint": "sha256:7a5b135031c9863a",
       "gaps": [
         "10 个 ref 未在算子库找到定义：17th Air Army HQ Marker、2nd Air Army HQ Marker、5th Air Army HQ Marker、8th Air Army HQ Marker、Pontoon Track Bridge、RVGK-1 Marker、RVGK-2 Marker、Supply Point、Truck Points、Wagon Points",
+        "补给源：轴心：axis 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补",
+        "补给源：苏军：soviet 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补",
         "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
         "地形：map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
         "地形：map_edges.river_class_status=auto_pending_visual 共 3453 条，河流走向未目检"
@@ -104,11 +107,14 @@
         "reinforcements": "03-red-thunder/reinforcements.json",
         "objectives": "03-red-thunder/objectives.json",
         "terrain": "03-red-thunder/terrain.json",
-        "oob": "03-red-thunder/oob.json"
+        "oob": "03-red-thunder/oob.json",
+        "supplySources": "03-red-thunder/supply-sources.json"
       },
-      "fingerprint": "sha256:6a5412596ba6c242",
+      "fingerprint": "sha256:d292cdf183ec77fb",
       "gaps": [
         "10 个 ref 未在算子库找到定义：17th Air Army HQ Marker、2nd Air Army HQ Marker、5th Air Army HQ Marker、Pontoon Track Bridge、RVGK-1 Marker、RVGK-2 Marker、Special Truck Extender、Supply Point、Truck Points、Wagon Points",
+        "补给源：轴心：axis 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补",
+        "补给源：苏军：soviet 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补",
         "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
         "地形：map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
         "地形：map_edges.river_class_status=auto_pending_visual 共 1853 条，河流走向未目检"
@@ -151,11 +157,13 @@
         "reinforcements": "04-mansteins-fire-brigade/reinforcements.json",
         "objectives": "04-mansteins-fire-brigade/objectives.json",
         "terrain": "04-mansteins-fire-brigade/terrain.json",
-        "oob": "04-mansteins-fire-brigade/oob.json"
+        "oob": "04-mansteins-fire-brigade/oob.json",
+        "supplySources": "04-mansteins-fire-brigade/supply-sources.json"
       },
-      "fingerprint": "sha256:874e25ba4fed5b28",
+      "fingerprint": "sha256:0cb32db92dcc627d",
       "gaps": [
         "4 个 ref 未在算子库找到定义：2nd Air Army HQ Marker、Supply Point、Truck Points、Wagon Points",
+        "补给源：轴心：axis 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补",
         "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
         "地形：map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
         "地形：map_edges.river_class_status=auto_pending_visual 共 1143 条，河流走向未目检"
@@ -198,9 +206,10 @@
         "reinforcements": "05-ii-ss-pz-corps-strike/reinforcements.json",
         "objectives": "05-ii-ss-pz-corps-strike/objectives.json",
         "terrain": "05-ii-ss-pz-corps-strike/terrain.json",
-        "oob": "05-ii-ss-pz-corps-strike/oob.json"
+        "oob": "05-ii-ss-pz-corps-strike/oob.json",
+        "supplySources": "05-ii-ss-pz-corps-strike/supply-sources.json"
       },
-      "fingerprint": "sha256:d3d25ba316d17720",
+      "fingerprint": "sha256:c5719de80911f9dd",
       "gaps": [
         "7 个 ref 未在算子库找到定义：2nd Air Army HQ Marker、5th Air Army HQ Marker、Pontoon Track Bridge、RVGK-2 Marker、Supply Point、Truck Points、Wagon Points",
         "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
@@ -245,9 +254,10 @@
         "reinforcements": "06-rumanian-finish/reinforcements.json",
         "objectives": "06-rumanian-finish/objectives.json",
         "terrain": "06-rumanian-finish/terrain.json",
-        "oob": "06-rumanian-finish/oob.json"
+        "oob": "06-rumanian-finish/oob.json",
+        "supplySources": "06-rumanian-finish/supply-sources.json"
       },
-      "fingerprint": "sha256:0017fb75b23fcb56",
+      "fingerprint": "sha256:0e2d6f009a686851",
       "gaps": [
         "8 个 ref 未在算子库找到定义：17th Air Army HQ Marker、5th Air Army HQ Marker、Pontoon Track Bridge、RVGK-1 Marker、Special Truck Extender、Supply Point、Truck Points、Wagon Points",
         "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
@@ -292,11 +302,14 @@
         "reinforcements": "07-hubes-pocket/reinforcements.json",
         "objectives": "07-hubes-pocket/objectives.json",
         "terrain": "07-hubes-pocket/terrain.json",
-        "oob": "07-hubes-pocket/oob.json"
+        "oob": "07-hubes-pocket/oob.json",
+        "supplySources": "07-hubes-pocket/supply-sources.json"
       },
-      "fingerprint": "sha256:6f2149fd1bc86d6a",
+      "fingerprint": "sha256:fd61625c03e57acb",
       "gaps": [
         "5 个 ref 未在算子库找到定义：2nd Air Army HQ Marker、5th Air Army HQ Marker、Supply Point、Truck Points、Wagon Points",
+        "补给源：苏军：soviet 原文未点名图幅，按剧本 A 图派生",
+        "补给源：苏军：苏军“前线以东”条件未数据化；东/北缘源未按前线裁剪",
         "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
         "地形：map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
         "地形：map_edges.river_class_status=auto_pending_visual 共 1143 条，河流走向未目检"
@@ -341,5 +354,5 @@
       "fingerprint": "sha256:b7862c04c7b88f9a"
     }
   ],
-  "packFingerprint": "sha256:a86a073ba84c8932"
+  "packFingerprint": "sha256:139eb74eacd2e8b5"
 }

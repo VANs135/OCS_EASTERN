@@ -12,12 +12,12 @@ const outputRoot = resolve(workRoot, 'data', 'scenario-pack')
 const defaultSourceRoot = 'D:/war game/OCS各作数据库/OCS第三个冬天'
 
 const scenarios = [
-  { scenarioId: '02-gotterdammerung', number: 2, turns: 27, panels: ['A', 'B', 'C', 'D'] },
-  { scenarioId: '03-red-thunder', number: 3, turns: 6, panels: ['A', 'C'] },
-  { scenarioId: '04-mansteins-fire-brigade', number: 4, turns: 9, panels: ['A'] },
-  { scenarioId: '05-ii-ss-pz-corps-strike', number: 5, turns: 6, panels: ['A'] },
-  { scenarioId: '06-rumanian-finish', number: 6, turns: 6, panels: ['C'] },
-  { scenarioId: '07-hubes-pocket', number: 7, turns: 8, panels: ['A'] },
+  { scenarioId: '02-gotterdammerung', number: 2, turns: 27, panels: ['A', 'B', 'C', 'D'], rule: 'TTW S02 pp.12–22' },
+  { scenarioId: '03-red-thunder', number: 3, turns: 6, panels: ['A', 'C'], rule: 'TTW S03 pp.23–33' },
+  { scenarioId: '04-mansteins-fire-brigade', number: 4, turns: 9, panels: ['A'], rule: 'TTW S04 pp.34–37' },
+  { scenarioId: '05-ii-ss-pz-corps-strike', number: 5, turns: 6, panels: ['A'], rule: 'TTW S05 pp.38–43' },
+  { scenarioId: '06-rumanian-finish', number: 6, turns: 6, panels: ['C'], rule: 'TTW S06 pp.44–49' },
+  { scenarioId: '07-hubes-pocket', number: 7, turns: 8, panels: ['A'], rule: 'TTW S07 pp.50–53' },
 ]
 
 const unitTables = [
@@ -339,9 +339,181 @@ function compactEdge(edge) {
   })
 }
 
-async function buildMapSlices(sourceRoot, panels) {
-  const hexTable = await readJson(sourceRoot, '地图数据库/map_hexes.json')
-  const edgeTable = await readJson(sourceRoot, '地图数据库/map_edges.json')
+// TTW SR §2.1a / §3.1a 的基线图缘。只列规则原文点名的边；
+// 日期换手与剧本专属额外格在 supply-sources.json 的 transfers / 显式来源中表达。
+const RULE_2_1A_EDGES = { A: ['north', 'west'], C: ['west', 'south'], D: ['south'] }
+const RULE_3_1A_EDGES = { B: ['east', 'north'], D: ['east'] }
+
+function hexParts(printed) {
+  const match = /^([A-D])(\d{1,3})\.(\d{1,2})$/.exec(printed)
+  if (!match) return undefined
+  return { panel: match[1], col: Number(match[2]), row: Number(match[3]) }
+}
+
+function compareHex(left, right) {
+  const a = hexParts(left)
+  const b = hexParts(right)
+  if (!a || !b) return String(left).localeCompare(String(right))
+  return a.panel.localeCompare(b.panel) || a.col - b.col || a.row - b.row
+}
+
+function normalizeHex(printed) {
+  const parts = hexParts(printed)
+  if (!parts) return undefined
+  return `${parts.panel}${parts.col}.${String(parts.row).padStart(2, '0')}`
+}
+
+function parseHexes(text) {
+  const seen = new Set()
+  for (const match of String(text).matchAll(/\b([A-D]\d{1,3}\.\d{1,2})\b/g)) {
+    const hex = normalizeHex(match[1])
+    if (hex) seen.add(hex)
+  }
+  return [...seen].sort(compareHex)
+}
+
+function detectPanels(text) {
+  const panels = new Set()
+  for (const match of String(text).matchAll(/Map\s*([A-D])/gi)) panels.add(match[1].toUpperCase())
+  for (const match of String(text).matchAll(/([A-D])\s*图/g)) panels.add(match[1].toUpperCase())
+  return [...panels].sort()
+}
+
+function detectEdges(text) {
+  const edges = []
+  if (/东(缘|图缘)/.test(text)) edges.push('east')
+  if (/西(缘|图缘)/.test(text)) edges.push('west')
+  if (/南(缘|图缘)/.test(text)) edges.push('south')
+  if (/北(缘|图缘)/.test(text)) edges.push('north')
+  return edges
+}
+
+function panelBounds(hexTable) {
+  const bounds = new Map()
+  for (const hex of hexTable.items) {
+    const current = bounds.get(hex.panel) ?? { minCol: Infinity, maxCol: -Infinity, minRow: Infinity, maxRow: -Infinity }
+    current.minCol = Math.min(current.minCol, hex.col)
+    current.maxCol = Math.max(current.maxCol, hex.col)
+    current.minRow = Math.min(current.minRow, hex.row)
+    current.maxRow = Math.max(current.maxRow, hex.row)
+    bounds.set(hex.panel, current)
+  }
+  return bounds
+}
+
+function edgeHexes(edges, hexTable, bounds, scenarioPanels, panel, edge) {
+  const limit = bounds.get(panel)
+  if (!limit) return []
+  const target = edge === 'east' ? limit.maxCol : edge === 'west' ? limit.minCol : edge === 'north' ? limit.maxRow : limit.minRow
+  const panelSet = new Set(scenarioPanels)
+  const seen = new Set()
+  for (const item of edges.items) {
+    const parts = hexParts(item.hex_a)
+    if (!parts || parts.panel !== panel) continue
+    if ((edge === 'east' || edge === 'west' ? parts.col : parts.row) !== target) continue
+    if (!item.road_present && !item.rail_present) continue
+    const outside = !item.hex_b || !panelSet.has(item.hex_b[0])
+    if (!outside) continue
+    seen.add(item.hex_a)
+  }
+  return [...seen].sort(compareHex)
+}
+
+function ruleEdgeSources(rule, panels, key, hexTable, bounds, edgeTable, scenarioPanels) {
+  const sources = []
+  const gaps = []
+  for (const panel of panels) {
+    const panelEdges = key[panel] ?? []
+    if (!panelEdges.length) {
+      gaps.push(`${rule} 未给 ${panel} 图图缘；不臆造`)
+      continue
+    }
+    sources.push({
+      kind: 'map-edge',
+      rule,
+      panel,
+      edges: panelEdges,
+      hexes: [...new Set(panelEdges.flatMap((edge) => edgeHexes(edgeTable, hexTable, bounds, scenarioPanels, panel, edge)))].sort(compareHex),
+    })
+  }
+  return { sources, gaps }
+}
+
+function buildSupplySide(side, raw, scenario, mapTables) {
+  const gaps = []
+  const sources = []
+  if (typeof raw !== 'string' || !raw.trim()) {
+    gaps.push(`${side} 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补`)
+    return { side, raw: null, status: 'missing', rule: scenario.rule, sources, hexes: [], gaps }
+  }
+  const text = raw.trim()
+  const hexes = parseHexes(text)
+  if (hexes.length) sources.push({ kind: 'explicit', rule: scenario.rule, hexes })
+  const panels = detectPanels(text)
+  const effectivePanels = panels.length ? panels : scenario.panels
+  if (/2\.1a/.test(text)) {
+    const derived = ruleEdgeSources('TTW SR §2.1a', effectivePanels, RULE_2_1A_EDGES, mapTables.hexTable, mapTables.bounds, mapTables.edgeTable, scenario.panels)
+    sources.push(...derived.sources)
+    gaps.push(...derived.gaps)
+  } else if (/3\.1a/.test(text)) {
+    const derived = ruleEdgeSources('TTW SR §3.1a', effectivePanels, RULE_3_1A_EDGES, mapTables.hexTable, mapTables.bounds, mapTables.edgeTable, scenario.panels)
+    sources.push(...derived.sources)
+    gaps.push(...derived.gaps)
+  } else {
+    const edgeNames = detectEdges(text)
+    if (edgeNames.length) {
+      for (const panel of effectivePanels) {
+        sources.push({
+          kind: 'map-edge',
+          rule: scenario.rule,
+          panel,
+          edges: edgeNames,
+          hexes: [...new Set(edgeNames.flatMap((edge) => edgeHexes(mapTables.edgeTable, mapTables.hexTable, mapTables.bounds, scenario.panels, panel, edge)))].sort(compareHex),
+        })
+      }
+      if (!panels.length) gaps.push(`${side} 原文未点名图幅，按剧本 ${scenario.panels.join(',')} 图派生`)
+    }
+  }
+  if (scenario.number === 7 && side === 'soviet') {
+    gaps.push('苏军“前线以东”条件未数据化；东/北缘源未按前线裁剪')
+  }
+  for (const source of sources) if (!source.hexes.length) gaps.push(`${side} ${source.kind} 来源派生 0 格`)
+  const allHexes = [...new Set(sources.flatMap((source) => source.hexes))].sort(compareHex)
+  return {
+    side,
+    raw: text,
+    status: sources.length ? 'parsed' : 'missing',
+    rule: scenario.rule,
+    sources,
+    hexes: allHexes,
+    gaps,
+  }
+}
+
+async function buildSupplySources(sourceRoot, scenariosList, mapTables) {
+  const db = await readJson(sourceRoot, 'TTBDATA NEW/ttw_scenarios_db.json')
+  const out = new Map()
+  for (const scenario of scenariosList) {
+    const record = db[`scenario_${scenario.number}`] ?? {}
+    const sides = {
+      axis: buildSupplySide('axis', record.axis_setup?.supply_sources, scenario, mapTables),
+      soviet: buildSupplySide('soviet', record.soviet_setup?.supply_sources, scenario, mapTables),
+    }
+    const gaps = [...sides.axis.gaps.map((gap) => `轴心：${gap}`), ...sides.soviet.gaps.map((gap) => `苏军：${gap}`)]
+    out.set(scenario.number, {
+      schema: 'ttw-scenario-supply-sources-v1',
+      scenarioId: scenario.scenarioId,
+      number: scenario.number,
+      source: 'TTBDATA NEW/ttw_scenarios_db.json scenario_N.axis_setup/soviet_setup.supply_sources',
+      rule: scenario.rule,
+      sides,
+      gaps,
+    })
+  }
+  return out
+}
+
+async function buildMapSlices(hexTable, edgeTable, panels) {
   const slices = new Map()
   for (const panel of panels) {
     const hexes = hexTable.items.filter((hex) => hex.panel === panel).map(compactHex)
@@ -374,7 +546,11 @@ async function buildMapSlices(sourceRoot, panels) {
 async function renderPack(sourceRoot) {
   const definitionIndex = await buildDefinitionIndex(sourceRoot)
   const panels = [...new Set(scenarios.flatMap((scenario) => scenario.panels))].sort()
-  const mapSlices = await buildMapSlices(sourceRoot, panels)
+  const hexTable = await readJson(sourceRoot, '地图数据库/map_hexes.json')
+  const edgeTable = await readJson(sourceRoot, '地图数据库/map_edges.json')
+  const mapTables = { hexTable, edgeTable, bounds: panelBounds(hexTable) }
+  const mapSlices = await buildMapSlices(hexTable, edgeTable, panels)
+  const supplySources = await buildSupplySources(sourceRoot, scenarios, mapTables)
   const files = new Map()
   const mapEntries = []
   const mapFingerprints = {}
@@ -448,9 +624,11 @@ async function renderPack(sourceRoot) {
 
     const oob = await buildOob(sourceRoot, scenario, sourceSetup, sourceReinforcements, definitionIndex)
     const oobText = pan(oob.data)
+    const supply = supplySources.get(scenario.number)
+    const supplyText = pan(supply)
 
     const missingObjectives = requiredObjectiveKeys.filter((key) => sourceObjectives[key] === undefined)
-    const gaps = [...oob.data.gaps, ...terrainGaps.map((gap) => `地形：${gap}`)]
+    const gaps = [...oob.data.gaps, ...supply.gaps.map((gap) => `补给源：${gap}`), ...terrainGaps.map((gap) => `地形：${gap}`)]
     if (missingObjectives.length) gaps.push(`胜利条件缺字段：${missingObjectives.join('、')}`)
 
     const relativeFiles = {
@@ -459,15 +637,17 @@ async function renderPack(sourceRoot) {
       objectives: `${scenario.scenarioId}/objectives.json`,
       terrain: `${scenario.scenarioId}/terrain.json`,
       oob: `${scenario.scenarioId}/oob.json`,
+      supplySources: `${scenario.scenarioId}/supply-sources.json`,
     }
     files.set(relativeFiles.setup, setupText)
     files.set(relativeFiles.reinforcements, reinforcementsText)
     files.set(relativeFiles.objectives, objectivesText)
     files.set(relativeFiles.terrain, terrainText)
     files.set(relativeFiles.oob, oobText)
+    files.set(relativeFiles.supplySources, supplyText)
 
-    const contents = { setup: setupText, reinforcements: reinforcementsText, objectives: objectivesText, terrain: terrainText, oob: oobText }
-    const fingerprint = sha(['setup', 'reinforcements', 'objectives', 'terrain', 'oob'].map((key) => `${key}\n${contents[key]}`).join('\n'))
+    const contents = { setup: setupText, reinforcements: reinforcementsText, objectives: objectivesText, terrain: terrainText, oob: oobText, supplySources: supplyText }
+    const fingerprint = sha(['setup', 'reinforcements', 'objectives', 'terrain', 'oob', 'supplySources'].map((key) => `${key}\n${contents[key]}`).join('\n'))
 
     manifestScenarios.push(prune({
       scenarioId: scenario.scenarioId,

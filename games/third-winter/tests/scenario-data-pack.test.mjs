@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 
 const packRoot = new URL('../data/scenario-pack/', import.meta.url)
-const fileOrder = ['setup', 'reinforcements', 'objectives', 'terrain', 'oob']
+const fileOrder = ['setup', 'reinforcements', 'objectives', 'terrain', 'oob', 'supplySources']
 
 const expected = {
   '02-gotterdammerung': { number: 2, turns: 27, panels: ['A', 'B', 'C', 'D'] },

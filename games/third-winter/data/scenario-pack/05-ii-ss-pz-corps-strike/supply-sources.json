@@ -1,0 +1,139 @@
+{
+  "schema": "ttw-scenario-supply-sources-v1",
+  "scenarioId": "05-ii-ss-pz-corps-strike",
+  "number": 5,
+  "source": "TTBDATA NEW/ttw_scenarios_db.json scenario_N.axis_setup/soviet_setup.supply_sources",
+  "rule": "TTW S05 pp.38–43",
+  "sides": {
+    "axis": {
+      "side": "axis",
+      "raw": "按2.1a，仅Map A。A7.01与A12.01亦为轴心国补给源。",
+      "status": "parsed",
+      "rule": "TTW S05 pp.38–43",
+      "sources": [
+        {
+          "kind": "explicit",
+          "rule": "TTW S05 pp.38–43",
+          "hexes": [
+            "A7.01",
+            "A12.01"
+          ]
+        },
+        {
+          "kind": "map-edge",
+          "rule": "TTW SR §2.1a",
+          "panel": "A",
+          "edges": [
+            "north",
+            "west"
+          ],
+          "hexes": [
+            "A1.04",
+            "A1.06",
+            "A1.11",
+            "A1.13",
+            "A1.14",
+            "A1.16",
+            "A1.18",
+            "A1.20",
+            "A1.22",
+            "A1.24",
+            "A1.26",
+            "A1.30",
+            "A1.31",
+            "A1.33",
+            "A1.35",
+            "A5.35",
+            "A8.35",
+            "A12.35",
+            "A19.35",
+            "A25.35",
+            "A26.35",
+            "A38.35",
+            "A42.35",
+            "A48.35",
+            "A50.35",
+            "A59.35"
+          ]
+        }
+      ],
+      "hexes": [
+        "A1.04",
+        "A1.06",
+        "A1.11",
+        "A1.13",
+        "A1.14",
+        "A1.16",
+        "A1.18",
+        "A1.20",
+        "A1.22",
+        "A1.24",
+        "A1.26",
+        "A1.30",
+        "A1.31",
+        "A1.33",
+        "A1.35",
+        "A5.35",
+        "A7.01",
+        "A8.35",
+        "A12.01",
+        "A12.35",
+        "A19.35",
+        "A25.35",
+        "A26.35",
+        "A38.35",
+        "A42.35",
+        "A48.35",
+        "A50.35",
+        "A59.35"
+      ],
+      "gaps": []
+    },
+    "soviet": {
+      "side": "soviet",
+      "raw": "Map A东缘任何道路或铁路进入处。",
+      "status": "parsed",
+      "rule": "TTW S05 pp.38–43",
+      "sources": [
+        {
+          "kind": "map-edge",
+          "rule": "TTW S05 pp.38–43",
+          "panel": "A",
+          "edges": [
+            "east"
+          ],
+          "hexes": [
+            "A62.00",
+            "A62.02",
+            "A62.03",
+            "A62.13",
+            "A62.14",
+            "A62.15",
+            "A62.18",
+            "A62.20",
+            "A62.24",
+            "A62.26",
+            "A62.30",
+            "A62.31"
+          ]
+        }
+      ],
+      "hexes": [
+        "A62.00",
+        "A62.02",
+        "A62.03",
+        "A62.13",
+        "A62.14",
+        "A62.15",
+        "A62.18",
+        "A62.20",
+        "A62.24",
+        "A62.26",
+        "A62.30",
+        "A62.31"
+      ],
+      "gaps": []
+    }
+  },
+  "gaps": []
+}

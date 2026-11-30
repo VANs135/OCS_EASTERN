@@ -1,0 +1,107 @@
+{
+  "schema": "ttw-scenario-supply-sources-v1",
+  "scenarioId": "06-rumanian-finish",
+  "number": 6,
+  "source": "TTBDATA NEW/ttw_scenarios_db.json scenario_N.axis_setup/soviet_setup.supply_sources",
+  "rule": "TTW S06 pp.44–49",
+  "sides": {
+    "axis": {
+      "side": "axis",
+      "raw": "按2.1a，仅Map C。",
+      "status": "parsed",
+      "rule": "TTW S06 pp.44–49",
+      "sources": [
+        {
+          "kind": "map-edge",
+          "rule": "TTW SR §2.1a",
+          "panel": "C",
+          "edges": [
+            "west",
+            "south"
+          ],
+          "hexes": [
+            "C1.05",
+            "C1.06",
+            "C1.07",
+            "C1.14",
+            "C1.19",
+            "C1.21",
+            "C1.28",
+            "C1.31",
+            "C5.00",
+            "C14.00",
+            "C17.00",
+            "C19.00",
+            "C23.00",
+            "C25.00",
+            "C28.00",
+            "C31.00",
+            "C32.00",
+            "C34.00",
+            "C38.00",
+            "C40.00",
+            "C44.00",
+            "C46.00"
+          ]
+        }
+      ],
+      "hexes": [
+        "C1.05",
+        "C1.06",
+        "C1.07",
+        "C1.14",
+        "C1.19",
+        "C1.21",
+        "C1.28",
+        "C1.31",
+        "C5.00",
+        "C14.00",
+        "C17.00",
+        "C19.00",
+        "C23.00",
+        "C25.00",
+        "C28.00",
+        "C31.00",
+        "C32.00",
+        "C34.00",
+        "C38.00",
+        "C40.00",
+        "C44.00",
+        "C46.00"
+      ],
+      "gaps": []
+    },
+    "soviet": {
+      "side": "soviet",
+      "raw": "Map C东缘任何道路或铁路进入处。",
+      "status": "parsed",
+      "rule": "TTW S06 pp.44–49",
+      "sources": [
+        {
+          "kind": "map-edge",
+          "rule": "TTW S06 pp.44–49",
+          "panel": "C",
+          "edges": [
+            "east"
+          ],
+          "hexes": [
+            "C62.07",
+            "C62.14",
+            "C62.25",
+            "C62.30",
+            "C62.34"
+          ]
+        }
+      ],
+      "hexes": [
+        "C62.07",
+        "C62.14",
+        "C62.25",
+        "C62.30",
+        "C62.34"
+      ],
+      "gaps": []
+    }
+  },
+  "gaps": []
+}

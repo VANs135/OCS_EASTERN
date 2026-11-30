@@ -1,0 +1,44 @@
+{
+  "schema": "ttw-scenario-supply-sources-v1",
+  "scenarioId": "04-mansteins-fire-brigade",
+  "number": 4,
+  "source": "TTBDATA NEW/ttw_scenarios_db.json scenario_N.axis_setup/soviet_setup.supply_sources",
+  "rule": "TTW S04 pp.34–37",
+  "sides": {
+    "axis": {
+      "side": "axis",
+      "raw": null,
+      "status": "missing",
+      "rule": "TTW S04 pp.34–37",
+      "sources": [],
+      "hexes": [],
+      "gaps": [
+        "axis 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补"
+      ]
+    },
+    "soviet": {
+      "side": "soviet",
+      "raw": "A62.20 与 A62.26。",
+      "status": "parsed",
+      "rule": "TTW S04 pp.34–37",
+      "sources": [
+        {
+          "kind": "explicit",
+          "rule": "TTW S04 pp.34–37",
+          "hexes": [
+            "A62.20",
+            "A62.26"
+          ]
+        }
+      ],
+      "hexes": [
+        "A62.20",
+        "A62.26"
+      ],
+      "gaps": []
+    }
+  },
+  "gaps": [
+    "轴心：axis 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补"
+  ]
+}
