@@ -195,6 +195,11 @@ static func _complete_cleanup(state: Dictionary, actor: String) -> Dictionary:
 # ── 地面炮击（OCS 10.0） ──────────────────────────────────────────
 
 static func _declare_barrage(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
+	if action.get("aircraft") is Array and not (action.get("aircraft") as Array).is_empty():
+		# 14.7a：空军不能与火炮/舰炮合并成一次炮击。
+		if action.get("batteries") is Array and not (action.get("batteries") as Array).is_empty():
+			return Result.failure("barrage_mix", "空军炮击不能与火炮合并")
+		return _declare_air_barrage(state, actor, action, data)
 	var cursor: Dictionary = state.get("cursor", {})
 	if not BARRAGE_PHASES.has(str(cursor.get("phase", ""))) or DnieperMovement.acting_side(cursor) != actor:
 		return Result.failure("barrage_phase", "当前阶段不能炮击")
@@ -235,9 +240,11 @@ static func _declare_barrage(state: Dictionary, actor: String, action: Dictionar
 		var unit: Dictionary = units.get(unit_id, {})
 		if unit.is_empty() or str(unit.get("side", "")) != actor or unit.get("combat") != true:
 			return Result.failure("barrage_battery", "火炮必须是本方地面单位：%s" % unit_id)
-		# OCS 5.7：预备单位未释放前不能炮击。
+		# OCS 5.7：预备单位未释放前不能炮击；7.0a：反应阶段只有已释放预备中的炮兵。
 		if unit.has("reserve"):
 			return Result.failure("barrage_reserve", "预备单位不能炮击：%s" % unit_id)
+		if str(cursor.get("phase", "")) == "reaction" and unit.get("released", false) != true:
+			return Result.failure("barrage_reaction", "反应阶段只有已释放预备中的炮兵可以炮击：%s" % unit_id)
 		var face := _face_stats(unit, definitions)
 		var raw_strength: Variant = face.get("barrage")
 		if not (raw_strength is int or raw_strength is float):
@@ -287,6 +294,113 @@ static func _declare_barrage(state: Dictionary, actor: String, action: Dictionar
 	return Result.success(state)
 
 
+## OCS 10.2/14.7：空军炮击与地面火炮同表，无补给费用，最多四架；
+## 结算后飞机立即转为 Inactive（本版不做 Flak/拦截与返航移动）。
+static func _declare_air_barrage(state: Dictionary, actor: String, action: Dictionary,
+		data: Dictionary) -> Dictionary:
+	var cursor: Dictionary = state.get("cursor", {})
+	# 10.0e-D：战斗阶段只有炮兵可以炮击。
+	if str(cursor.get("phase", "")) == "combat":
+		return Result.failure("barrage_air_phase", "战斗阶段只有炮兵可以炮击")
+	if not BARRAGE_PHASES.has(str(cursor.get("phase", ""))) or DnieperMovement.acting_side(cursor) != actor:
+		return Result.failure("barrage_phase", "当前阶段不能炮击")
+	if str(state.get("lateTurnSegment", "")) != "shooting":
+		return Result.failure("barrage_segment", "炮击只在射击段进行")
+	if state.get("barrage") != null or state.get("combat") != null:
+		return Result.failure("barrage_pending", "先结算当前炮击")
+	var target := str(action.get("target", ""))
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	var defender := _opponent(actor)
+	var defenders := []
+	for id: String in units:
+		var unit: Dictionary = units[id]
+		if str(unit.get("side", "")) == defender and unit.get("combat") == true and str(unit.get("hex", "")) == target:
+			defenders.append(id)
+	if target == "" or defenders.is_empty():
+		return Result.failure("barrage_target", "目标格没有敌方战斗单位")
+	if _phase_barraged(state, target):
+		return Result.failure("barrage_target_used", "该格本阶段已经炮击过")
+	var raw_air: Array = action.get("aircraft")
+	if raw_air.size() > 4:
+		return Result.failure("barrage_aircraft", "单次空军炮击最多四架飞机")
+	var pieces := _piece_index(state)
+	var definitions: Dictionary = data.get("view", {}).get("catalog", {}).get("definitions", {})
+	var neighbors: Dictionary = data.get("view", {}).get("mapGraph", {}).get("neighbors", {})
+	var ids := []
+	var strength := 0.0
+	var short_range := true
+	for raw: Variant in raw_air:
+		var piece_id := _battery_id(raw)
+		if piece_id == "" or ids.has(piece_id):
+			return Result.failure("barrage_aircraft", "飞机名单重复或为空")
+		var piece: Dictionary = pieces.get(piece_id, {})
+		if piece.is_empty() or str(piece.get("kind", "")) != "aircraft" \
+				or str(piece.get("side", "")) != actor or piece.get("active") != true:
+			return Result.failure("barrage_aircraft", "只有本方现役飞机可以炮击：%s" % piece_id)
+		var location: Variant = piece.get("location")
+		if not location is Dictionary or str((location as Dictionary).get("kind", "")) != "hex":
+			return Result.failure("barrage_aircraft", "该飞机不在机场：%s" % piece_id)
+		var base_hex := str((location as Dictionary).get("hex", ""))
+		var factor := _aircraft_bombing(piece, definitions)
+		var range := _aircraft_range(piece, definitions)
+		if factor <= 0:
+			return Result.failure("barrage_aircraft", "该飞机没有轰炸值：%s" % piece_id)
+		if base_hex == "" or _distance(neighbors, base_hex, target, range) > range:
+			return Result.failure("barrage_range", "目标超出飞机航程：%s" % piece_id)
+		if _distance(neighbors, base_hex, target, 10) > 10:
+			short_range = false
+		strength += factor
+		ids.append(piece_id)
+	var table_res := _load_table("ocs-v43-barrage.json")
+	if not table_res.get("ok", false):
+		return table_res
+	var table: Dictionary = table_res.value
+	var column := _barrage_column(table, roundi(strength))
+	if column < 0:
+		return Result.failure("barrage_column", "炮击强度越界")
+	var next: Dictionary = state.duplicate(true)
+	next["barrage"] = {"target": target, "defender": defender, "batteries": [],
+		"aircraft": ids, "strength": strength, "initialColumn": column, "cost": 0,
+		"hedgehog": 0, "kind": "air", "shortRange": short_range}
+	return Result.success(next)
+
+
+static func _battery_id(raw: Variant) -> String:
+	if raw is Dictionary:
+		return str((raw as Dictionary).get("unitId", (raw as Dictionary).get("id", "")))
+	return str(raw)
+
+
+static func _piece_index(state: Dictionary) -> Dictionary:
+	var index := {}
+	for raw: Variant in state.get("opening", {}).get("pieces", []):
+		if raw is Dictionary:
+			index[str((raw as Dictionary).get("id", ""))] = raw
+	return index
+
+
+## 飞机受损后翻到减损面：取 moveStats 的轰炸值。
+static func _aircraft_bombing(piece: Dictionary, definitions: Dictionary) -> float:
+	var definition: Dictionary = definitions.get(str(piece.get("definition", "")), {})
+	var key := "moveStats" if piece.get("reduced") == true else "combatStats"
+	var stats: Variant = definition.get(key)
+	if not stats is Dictionary:
+		stats = definition.get("combatStats")
+	if not stats is Dictionary:
+		return 0.0
+	var value: Variant = (stats as Dictionary).get("bombing")
+	return float(value) if value is int or value is float else 0.0
+
+
+static func _aircraft_range(piece: Dictionary, definitions: Dictionary) -> int:
+	var definition: Dictionary = definitions.get(str(piece.get("definition", "")), {})
+	var stats: Variant = definition.get("combatStats")
+	if not stats is Dictionary:
+		return 0
+	var value: Variant = (stats as Dictionary).get("range")
+	return int(value) if value is int or value is float else 0
+
+
 static func _barrage_terrain(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
 	var barrage: Variant = state.get("barrage")
 	if not barrage is Dictionary:
@@ -324,6 +438,9 @@ static func _barrage_terrain(state: Dictionary, actor: String, action: Dictionar
 	var neighbors: Dictionary = data.get("view", {}).get("mapGraph", {}).get("neighbors", {})
 	var spotter := _has_spotter(state, _opponent(defender), target, neighbors)
 	var shifts := _barrage_shifts(re_total, terrain, int(current.get("hedgehog", 0)), spotter)
+	# 14.7c/10.2b：全部飞机都在起飞基地 10 格内时额外右移一列。
+	if bool(current.get("shortRange", false)):
+		shifts += 1
 	var rolls := CombatRolls.new(state.get("rng", {}), {})
 	var dice := rolls.two({"kind": "barrage"})
 	if rolls.failed():
@@ -349,6 +466,13 @@ static func _barrage_terrain(state: Dictionary, actor: String, action: Dictionar
 	if disorganize:
 		for id: String in defenders:
 			next.opening.units[id]["disorganized"] = true
+	# 14.7b/10.2a：炮击结算后飞机立即转为 Inactive。
+	if str(current.get("kind", "")) == "air":
+		var pieces := _piece_index(next)
+		for raw: Variant in current.get("aircraft", []):
+			var piece_id := str(raw)
+			if pieces.has(piece_id):
+				(pieces[piece_id] as Dictionary)["active"] = false
 	var steps_total := 0
 	for id: String in defenders:
 		steps_total += Losses.remaining(next.opening.units[id])
@@ -363,6 +487,7 @@ static func _barrage_terrain(state: Dictionary, actor: String, action: Dictionar
 		"phasing": str(next.get("cursor", {}).get("phasing", "")),
 		"phase": str(next.get("cursor", {}).get("phase", "")),
 		"target": target, "batteries": (current.get("batteries", []) as Array).duplicate(true),
+		"aircraft": (current.get("aircraft", []) as Array).duplicate(true),
 		"roll": settled_barrage.roll})
 	next["barrageHistory"] = history
 	if losses_due > 0:

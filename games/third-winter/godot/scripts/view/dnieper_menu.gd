@@ -96,27 +96,77 @@ static func _barrage_rows(state: Dictionary, selection: Dictionary, data: Dictio
 	if not _enemy_combat_at(units, viewer, hex):
 		return []
 	var batteries := _batteries(state, selection, data, viewer, unit_id, hex)
-	if batteries.is_empty():
-		return []
 	var dumps: Dictionary = state.get("supplyDumps", {}).get(viewer, {})
 	var network := DnieperSupply.network_for(state, data, viewer)
 	var rows := []
-	for dump_hex: String in dumps:
-		if int(dumps[dump_hex]) <= 0:
-			continue
-		var traceable := true
-		for battery: Dictionary in batteries:
-			var unit: Dictionary = units[str(battery.unitId)]
-			if not network.can_use_dump(str(unit.get("hex", "")), dump_hex,
-					str(unit.get("mobility", "leg"))):
-				traceable = false
-				break
-		if not traceable:
-			continue
-		rows.append(_row(revision, rows.size(), "炮击", [{"type": "declare-campaign-barrage",
-			"batteries": batteries, "target": hex,
-			"supply": {"source": {"kind": "dump", "hex": dump_hex}}}]))
+	if not batteries.is_empty():
+		for dump_hex: String in dumps:
+			if int(dumps[dump_hex]) <= 0:
+				continue
+			var traceable := true
+			for battery: Dictionary in batteries:
+				var unit: Dictionary = units[str(battery.unitId)]
+				if not network.can_use_dump(str(unit.get("hex", "")), dump_hex,
+						str(unit.get("mobility", "leg"))):
+					traceable = false
+					break
+			if not traceable:
+				continue
+			rows.append(_row(revision, rows.size(), "炮击", [{"type": "declare-campaign-barrage",
+				"batteries": batteries, "target": hex,
+				"supply": {"source": {"kind": "dump", "hex": dump_hex}}}]))
+	# OCS 10.2/14.7：现役飞机可对同格做空军炮击（无补给费，最多四架）；战斗阶段只有炮兵。
+	var aircraft := _aircraft_for(state, data, viewer, hex)
+	if not aircraft.is_empty() and str(cursor.get("phase", "")) != "combat" \
+			and not DnieperCombat._phase_barraged(state, hex):
+		rows.append(_row(revision, rows.size(), "空军炮击", [{"type": "declare-campaign-barrage",
+			"aircraft": aircraft, "target": hex}]))
 	return rows
+
+
+## 按轰炸值从高到低挑最多四架现役飞机；只用同一基地出发的航程判定。
+static func _aircraft_for(state: Dictionary, data: Dictionary, viewer: String, target: String) -> Array:
+	var definitions: Dictionary = data.get("view", {}).get("catalog", {}).get("definitions", {})
+	var neighbors: Dictionary = data.get("view", {}).get("mapGraph", {}).get("neighbors", {})
+	var candidates := []
+	for raw: Variant in state.get("opening", {}).get("pieces", []):
+		if not raw is Dictionary:
+			continue
+		var piece: Dictionary = raw
+		if str(piece.get("kind", "")) != "aircraft" or str(piece.get("side", "")) != viewer \
+				or piece.get("active") != true:
+			continue
+		var location: Variant = piece.get("location")
+		if not location is Dictionary or str((location as Dictionary).get("kind", "")) != "hex":
+			continue
+		var base_hex := str((location as Dictionary).get("hex", ""))
+		if base_hex == "":
+			continue
+		var definition: Dictionary = definitions.get(str(piece.get("definition", "")), {})
+		var key := "moveStats" if piece.get("reduced") == true else "combatStats"
+		var stats: Variant = definition.get(key)
+		if not stats is Dictionary:
+			stats = definition.get("combatStats")
+		if not stats is Dictionary:
+			continue
+		var bombing: Variant = (stats as Dictionary).get("bombing")
+		var range: Variant = (stats as Dictionary).get("range")
+		if not (bombing is int or bombing is float) or float(bombing) < 1:
+			continue
+		if not (range is int or range is float):
+			continue
+		var distance := DnieperCombat._distance(neighbors, base_hex, target, int(range))
+		if distance > int(range):
+			continue
+		candidates.append({"id": str(piece.get("id", "")), "bombing": float(bombing)})
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a.bombing) > float(b.bombing))
+	var chosen := []
+	for candidate: Dictionary in candidates:
+		if chosen.size() >= 4:
+			break
+		chosen.append(str(candidate.id))
+	return chosen
 
 
 ## OCS 8.0：移动段右键相邻敌格给出突袭；攻方补给按普通战斗 1T/攻击步。
