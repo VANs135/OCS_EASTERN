@@ -14,6 +14,7 @@ const SpPayment := preload("res://works/third-winter/rules/sp_payment.gd")
 const StepLoss := preload("res://scripts/rules/series/step_loss.gd")
 const Stacking := preload("res://works/third-winter/rules/stacking.gd")
 const GroundModeActions := preload("res://works/third-winter/rules/ground_mode_actions.gd")
+const SeriesArtillery := preload("res://scripts/rules/series/artillery.gd")
 const TableLoader := preload("res://scripts/rules/series/table_loader.gd")
 
 const SERIES_TABLE_DIR_REL := "../../../packages/series/data/tables"
@@ -146,10 +147,10 @@ static func _prepare_barrage(state: Dictionary, actor: String, action: Dictionar
 	for battery: Dictionary in volley_batteries:
 		var bid := str(battery.get("unitId", ""))
 		var unit: Dictionary = state.get("units", {}).get(bid, {})
-		var face: Variant = unit.get("artillery")
+		var face: Variant = SeriesArtillery.barrage_face(unit)
 		var mode: Dictionary = modes.ground_mode_effect(_ground_state(unit))
 		var eligible: bool = not unit.is_empty() and str(unit.get("side")) == actor \
-			and mode.get("canBarrage", true) == true and face != null \
+			and SeriesArtillery.can_barrage(unit, mode) \
 			and int(face.get("strength", 0)) > 0 and int(face.get("range", 0)) > 0 \
 			and str(unit.get("hex")) != target \
 			and _hex_distance(str(unit.get("hex")), target) <= int(face.get("range"))
