@@ -48,7 +48,7 @@ static func complete_movement(state: Dictionary, actor: String, data: Dictionary
 
 ## OCS 12.9 — 补给阶段只处理需要追溯补给的战斗单位与指挥部。
 static func requires_supply(unit: Dictionary) -> bool:
-	return SupplyRequirements.requires_trace(unit)
+	return SupplyRequirements.requires_trace_supply(unit)
 
 
 ## result per out-of-supply hex, in hex order (src/match/scorpion-attrition.ts).

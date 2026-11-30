@@ -1,34 +1,53 @@
 extends RefCounted
 
 ## OCS v4.3 §12.9a–c — 专门补给等级。
+## 结构照搬斯摩棱斯克 `trace-supply.ts` 的 `requiresTraceSupply`（＝单位是否战斗单位）、
+## `UnitSupplyAssessment.status` 四档分类，以及 `workbench-air.ts` 的整备补给来源合并。
 ## 非战斗单位（SP、运输点数、环形工事、空军基地、港口）永远不需要追溯或燃料补给；
-## 指挥部与战斗单位一样需要补给；空军基地整备飞机需要图上补给（直拖或 HQ 投送），飞机本身除此之外不需要补给。
-## 单位类别字段沿用 modes.gd 的 noncombatKind 口径；具体支付与状态写入留在作品层。
+## 指挥部在单位库里记 `combat=true`，因此与战斗单位同口径；飞机不按地面单位追溯，
+## 整备只用图上补给（直拖或 HQ 投送）。具体支付与状态写入留在作品层。
 
-const NONCOMBAT_KINDS := ["sp", "transport_point", "supply_extender", "hedgehog", "port", "air_base"]
+const STATUS_NOT_REQUIRED := "notRequired"
+const STATUS_IN_SUPPLY := "inSupply"
+const STATUS_CAN_EAT_OFF_MAP := "canEatOffTheMap"
+const STATUS_OUT_OF_SUPPLY := "outOfSupply"
 
 
-## 12.9a：非战斗单位不参加追溯补给。12.9b：指挥部按战斗单位处理。
-static func requires_trace(unit: Dictionary) -> bool:
+## 12.9a/b：非战斗单位不参加追溯补给；指挥部按战斗单位处理。
+static func requires_trace_supply(unit: Dictionary) -> bool:
 	if _is_aircraft(unit):
 		return false
-	if unit.get("combat") == true:
-		return true
-	return unit.get("headquarters") != null
+	return unit.get("combat") == true
 
 
-## 12.9a：非战斗单位也不需要燃料补给；其余需要追溯补给的陆地单位同理。
+## 12.9a：非战斗单位也不需要燃料补给；判据与追溯补给相同。
 static func requires_fuel(unit: Dictionary) -> bool:
-	return requires_trace(unit)
+	return requires_trace_supply(unit)
 
 
-## 12.9c：空军基地整备飞机只能使用图上补给——直拖或 HQ 投送，抽象追溯不算。
-static func refit_supply_methods() -> Array:
-	return ["direct", "hq"]
+## 12.6c–d / 12.9a：补给状态四档分类，与 Smolensk `UnitSupplyAssessment.status` 同字面。
+## `canEatOffTheMap` 表示无抽象追溯、但可由图上补给直接供养。
+static func supply_status(unit: Dictionary, has_trace: bool, can_eat_off_the_map := false) -> String:
+	if not requires_trace_supply(unit):
+		return STATUS_NOT_REQUIRED
+	if has_trace:
+		return STATUS_IN_SUPPLY
+	if can_eat_off_the_map:
+		return STATUS_CAN_EAT_OFF_MAP
+	return STATUS_OUT_OF_SUPPLY
 
 
-static func refit_supply_allowed(method: String) -> bool:
-	return refit_supply_methods().has(method)
+## 12.9c：空军基地整备飞机只能使用图上补给——12.3a 直拖可达 ∪ 12.3b HQ 投送可达。
+## 两路来源合并去重，保持各自原有顺序。
+static func refit_supply_sources(direct_sources: Array, hq_sources: Array) -> Array:
+	var merged: Array = []
+	for source: Variant in direct_sources:
+		if not merged.has(source):
+			merged.append(source)
+	for source: Variant in hq_sources:
+		if not merged.has(source):
+			merged.append(source)
+	return merged
 
 
 static func _is_aircraft(unit: Dictionary) -> bool:
