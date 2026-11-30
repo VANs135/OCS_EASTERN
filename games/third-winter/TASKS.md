@@ -19,6 +19,8 @@
 
 ## 已通过核验
 
+- [x] 2026-11-30，阶段 4 机制去重收口（A1–A7）。A1 堆叠 `226d0db`、A3 工事 `465e0f0`、A4 延伸器 `b000fa6`、A5 运输队缴获 `8cc0339`、A6/A7 Godot 01 燃油取值与损失分配 `9257ea6`：只改判定调用，动作 `type`、存档字段与导出名未动。A5 的 08 缴获骰表与 `settleScorpionTransports` 结算留在作品层；A6 只复用 `single_unit_tokens()`，取油距离与具象补给站口径保留 01（通规没有单枚燃油窗口函数，`bulk_window_open` 仅覆盖 12.5c-A/B，不改用）；A7 逐点均摊改走 `combat_loss_order.gd`，01 的 HQ 歼灭 VP、残部与 Kessel 返还在作品层。A2 核对后 01 已在用 `series/combat.combatLossAllocation`，降为 B 类。B 类（损耗、燃油、拆解/吸收、补给阶段、堆叠入口）两侧同源，仅入口名不同，按清单只登记不改名。Godot 六参数 **5387/5387**，第三冬 npm **709/709**，series **73/73**，仓根检查通过。
+
 - [x] 2026-11-30，战斗损失分配与燃料付款判定上提（`a16c608` 及本次提交）。§9.11c 逐点均摊与首点领导判定在 `scripts/rules/series/combat_loss_order.gd`，作品 `combat_losses.gd` 只核对参战资格；12.5c 批量油窗口、付款合计与油源数在 `series/fuel.gd`，作品 `fuel.gd` 只取事实，付款算术不再留第二份。
 
 - [x] 2026-11-30，地面堆叠归位并入（专线 `d361620`）。通规 `scripts/rules/series/stacking.gd` 是唯一实现，作品 `works/third-winter/rules/stacking.gd` 只做转发；契约键 `stacking.combatReLimit`（§4.8a，10 RE）已在 `constants.gd` / `constants.ts` 登记，并作为 `ground.stacking` 能力点写入 Godot `ruleset.gd`、`work.json` 与 01/08/09 剧本清单；TS `campaign-stacking/combat/breakdown` 改取 `@ocs-eastern/series/stacking`，不再保留字面量 10 的第二入口。
