@@ -9,10 +9,10 @@ const Result := preload("res://scripts/core/result.gd")
 const Rng := preload("res://scripts/core/rng.gd")
 const ReinforcementBoard := preload("res://works/third-winter/rules/reinforcement_board.gd")
 const Extender := preload("res://works/third-winter/rules/extender.gd")
+const SeriesCapture := preload("res://scripts/rules/series/capture.gd")
 
-## capturePercent（packages/series/src/tables/capture.ts），按骰面前 1–6 取百分比。
+## 运输队夺取表（packages/series/src/tables/capture.ts）；补给堆行在通规模块。
 const CAPTURE_PERCENT := {
-	"dump": [0, 25, 25, 50, 50, 75],
 	"trucks": [0, 0, 25, 50, 50, 75],
 	"wagons": [0, 0, 25, 50, 75, 100],
 }
@@ -20,6 +20,8 @@ const CAPTURE_PERCENT := {
 
 ## capturedAmount：按类别与骰面取可夺取数量，沿用 TS 的 Math.round（正数半值进位）。
 static func captured_amount(quantity: int, category: String, die: int) -> int:
+	if category == "dump":
+		return SeriesCapture.dump_taken(quantity, die)
 	var percents: Array = CAPTURE_PERCENT.get(category, [])
 	if die < 1 or die > percents.size():
 		return 0
@@ -114,7 +116,8 @@ static func resolve_entry(state: Dictionary, side: String, hex_id: String, ids: 
 		if die is Dictionary:
 			return die
 		var tokens := int(dump.get("tokens", 0))
-		var taken := captured_amount(tokens, "dump", int(die))
+		var settled_dump := SeriesCapture.dump_settlement(tokens, int(die))
+		var taken := int(settled_dump.taken)
 		var owner_key := "%s:hex:%s" % [str(objects.owner), hex_id]
 		dumps.erase(owner_key)
 		var captor_key := "%s:hex:%s" % [side, hex_id]
@@ -122,7 +125,7 @@ static func resolve_entry(state: Dictionary, side: String, hex_id: String, ids: 
 		if taken > 0:
 			dumps[captor_key] = {"side": side, "location": "on-map",
 				"tokens": int(existing.get("tokens", 0)) + taken}
-		dump_result = {"die": int(die), "taken": taken, "destroyed": tokens - taken}
+		dump_result = {"die": int(die), "taken": taken, "destroyed": int(settled_dump.destroyed)}
 	var air_bases: Array = (next.get("airBases", []) as Array).duplicate(true)
 	var airstrip_removed: Variant = null
 	for index: int in air_bases.size():
