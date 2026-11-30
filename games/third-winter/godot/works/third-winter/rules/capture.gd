@@ -10,6 +10,7 @@ const Rng := preload("res://scripts/core/rng.gd")
 const ReinforcementBoard := preload("res://works/third-winter/rules/reinforcement_board.gd")
 const Extender := preload("res://works/third-winter/rules/extender.gd")
 const SeriesCapture := preload("res://scripts/rules/series/capture.gd")
+const SpecialCombat := preload("res://scripts/rules/series/special_combat.gd")
 
 ## 运输队夺取表（packages/series/src/tables/capture.ts）；补给堆行在通规模块。
 const CAPTURE_PERCENT := {
@@ -28,9 +29,9 @@ static func captured_amount(quantity: int, category: String, die: int) -> int:
 	return int(roundf(float(quantity) * float(percents[die - 1]) / 100.0))
 
 
-## airBaseCaptureLoss：骰面 +（飞机在场 2）+（战后 2）≤ 6 即损失。
+## airBaseCaptureLoss：OCS 9.14f 的夺取表判定由通规模块给出。
 static func air_base_capture_loss(die: int, active: bool, after_combat: bool) -> bool:
-	return die + (2 if active else 0) + (2 if after_combat else 0) <= 6
+	return SpecialCombat.air_base_capture_loss(die, active, after_combat)
 
 
 ## scorpionCaptureAt：探测目标格内属于对方、可被夺取的对象。
@@ -158,15 +159,13 @@ static func resolve_entry(state: Dictionary, side: String, hex_id: String, ids: 
 			if air_die is Dictionary:
 				return air_die
 			var loss := air_base_capture_loss(int(air_die), piece.get("active") == true, after_combat)
-			var reduced: bool = piece.get("reduced") == true or loss
+			var moved_piece: Dictionary = SpecialCombat.aircraft_after_capture(piece, loss)
+			var reduced: bool = moved_piece.reduced == true
 			var destinations: Array = []
 			if not (loss and piece.get("reduced") == true):
 				destinations = air_destinations(piece, reduced, hex_id, air_bases, data)
 			aircraft_report.append({"id": piece_id, "die": int(air_die), "loss": loss,
 				"eliminated": destinations.is_empty()})
-			var moved_piece: Dictionary = piece.duplicate(true)
-			moved_piece["active"] = false
-			moved_piece["reduced"] = reduced
 			if destinations.is_empty():
 				moved_piece["location"] = {"kind": "dead-pile"}
 			else:
@@ -175,8 +174,10 @@ static func resolve_entry(state: Dictionary, side: String, hex_id: String, ids: 
 	var hedgehogs: Dictionary = (next.get("hedgehogs", {}) as Dictionary).duplicate(true)
 	var hedgehog_after: Variant = null
 	if hedgehog is Dictionary:
-		# TTW 1.1b — 夺取立减一级，不打夺取骰，也没有应答。
-		hedgehog_after = {"side": side, "level": 1} if int(hedgehog.get("level", 0)) == 2 else null
+		# OCS 9.14e 夺取工事；TTW 1.1b 再叠加夺取立减一级，不打夺取骰。
+		var captured: Dictionary = SpecialCombat.hedgehog_after_capture(
+			int(hedgehog.get("level", 0)), 1)
+		hedgehog_after = {"side": side, "level": int(captured.level)} if captured.captured else null
 		hedgehogs[hex_id] = hedgehog_after
 	var capture: Variant = null
 	if not displaced_aircraft.is_empty() or not groups.is_empty() or not pending_extenders.is_empty():
@@ -572,7 +573,10 @@ static func air_destinations(piece: Dictionary, reduced: bool, from_hex: String,
 			continue
 		if not hexes.has(base_hex):
 			continue
-		if float(ReinforcementBoard.hex_distance(from_hex, base_hex)) <= printed * 2.0:
+		var distance := float(ReinforcementBoard.hex_distance(from_hex, base_hex))
+		if SpecialCombat.aircraft_can_displace_to({"distance": distance, "printedRange": printed,
+				"friendlyBase": str(base.get("side", "")) == str(piece.get("side", "")),
+				"sameHex": base_hex == from_hex}):
 			destinations.append({"kind": "hex", "hex": base_hex})
 	destinations.append({"kind": "off-map-air"})
 	return destinations

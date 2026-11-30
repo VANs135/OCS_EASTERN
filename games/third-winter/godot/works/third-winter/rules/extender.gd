@@ -8,6 +8,7 @@ const Result := preload("res://scripts/core/result.gd")
 const ReinforcementBoard := preload("res://works/third-winter/rules/reinforcement_board.gd")
 const SupplyPosition := preload("res://works/third-winter/rules/supply_position.gd")
 const SupplyTrace := preload("res://works/third-winter/rules/supply_trace.gd")
+const SpecialCombat := preload("res://scripts/rules/series/special_combat.gd")
 
 
 ## 崩溃落点：先移除所有待崩溃延补队，再按剩余补给网算每枚的射程内 trace 格。
@@ -33,11 +34,11 @@ static func displacements(state: Dictionary, side: String, ids: Array, data: Dic
 		var reach := int(extender.get("range", 0)) if extender is Dictionary else 0
 		var destinations: Array = []
 		for hex_id: String in all_hexes:
-			if hex_id == from or ReinforcementBoard.hex_distance(from, hex_id) > reach:
-				continue
+			var distance := ReinforcementBoard.hex_distance(from, hex_id)
 			if not supplied.has(hex_id):
 				supplied[hex_id] = network.has_trace(hex_id)
-			if supplied[hex_id]:
+			if SpecialCombat.extender_destination_allowed({"distance": distance, "reach": reach,
+					"hasTrace": supplied[hex_id], "sameHex": hex_id == from}):
 				destinations.append(hex_id)
 		result.append({"id": str(id), "destinations": destinations})
 	return result
