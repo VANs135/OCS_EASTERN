@@ -19,3 +19,11 @@ static func can_barrage(unit: Dictionary, mode_effect: Dictionary) -> bool:
 ## 13.4b — 炮兵的防御战斗值按括号 1 计，与非炮兵区分开，供战斗层取用。
 static func defense_strength(unit: Dictionary) -> float:
 	return 1.0 if barrage_face(unit) != null else 0.0
+
+
+## 10.1b — 一次火炮轰炸的补给消耗取轰炸表初始列的值；作品/剧本可对表值按比例修正，
+## 并给出最低支付量。基础值为 0 表示没有轰炸，不收费用。
+static func supply_cost(base_cost: int, factor: float = 1.0, minimum: int = 0) -> int:
+	if base_cost <= 0:
+		return 0
+	return maxi(minimum, int(floor(float(base_cost) * factor)))
