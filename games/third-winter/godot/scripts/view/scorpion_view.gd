@@ -17,6 +17,7 @@ const SupplyPhase := preload("res://works/third-winter/rules/supply_phase.gd")
 const StepLoss := preload("res://scripts/rules/series/step_loss.gd")
 const Remnants := preload("res://works/third-winter/rules/remnants.gd")
 const Hedgehogs := preload("res://works/third-winter/rules/hedgehogs.gd")
+const AirfieldWork := preload("res://works/third-winter/rules/airfield_work.gd")
 const GroundMove := preload("res://works/third-winter/rules/ground_move.gd")
 const Fuel := preload("res://works/third-winter/rules/fuel.gd")
 const TransportPoints := preload("res://works/third-winter/rules/transport_points.gd")
@@ -1302,6 +1303,7 @@ static func menu_entries(state: Dictionary, side: String, selection: Dictionary,
 	_append_kessel_rows(state, side, selection, data, menu)
 	_append_engage_menu(state, side, selection, data, menu)
 	_append_hedgehog_menu(state, side, selection, data, menu)
+	_append_airfield_menu(state, side, selection, data, menu)
 	_append_combat_menu(state, side, data, menu)
 	_append_barrage_menu(state, side, selection, data, menu)
 	_append_air_launch_menu(state, side, selection, data, menu)
@@ -2122,6 +2124,90 @@ static func _hedgehog_plan(subset: Array, total: int) -> Array:
 		if left == 0:
 			return plan
 	return []
+
+
+## OCS 15.2–15.4 — 机场/跑道施工：worker 取当前选中的静止战斗单位，目标格取选中格。
+## 菜单只列操作与花费，资格仍由 rules/series/airfield_work 判定。
+static func _append_airfield_menu(state: Dictionary, side: String, selection: Dictionary,
+		data: Dictionary, menu: Array) -> void:
+	var cursor: Dictionary = state.get("cursor", {})
+	if str(cursor.get("phase", "")) != "movement" or str(cursor.get("phasing", "")) != side:
+		return
+	var ids: Array = selection.get("unitIds", [])
+	if ids.is_empty() and selection.get("unitId") != null:
+		ids = [selection.get("unitId")]
+	var worker_ids: Array = []
+	var workers: Array = []
+	for entry: Variant in ids:
+		var worker := Hedgehogs.stationary_worker(state, side, str(entry))
+		if worker.is_empty():
+			continue
+		workers.append(worker)
+		worker_ids.append(str(entry))
+	if workers.is_empty():
+		return
+	var hex_id := str(selection.get("hex", workers[0].get("hex", "")))
+	var graph: Dictionary = data.get("view", {}).get("mapGraph", {})
+	if hex_id.is_empty() or not graph.get("terrains", {}).has(hex_id):
+		return
+	var current: Variant = AirfieldWork.current_base(state, hex_id)
+	if current is Dictionary and str((current as Dictionary).get("side", "")) != side:
+		return
+	var level := int((current as Dictionary).get("level", 0)) if current is Dictionary else 0
+	var engineer := worker_ids.size() == 1 \
+		and Hedgehogs.can_engineer_at(state, side, str(worker_ids[0]), hex_id, graph)
+	var local_re := AirfieldWork.local_re(state, side, worker_ids, hex_id)
+	var turn := int(cursor.get("turn", 0))
+	var built := int((state.get("airfieldBuiltAt", {}) as Dictionary).get(hex_id, -1)) == turn
+	var reduced := int((state.get("airfieldReducedAt", {}) as Dictionary).get(hex_id, -1)) == turn
+	var ledger := SpPayment.new(state, side, data)
+	if engineer and not built and level < AirfieldWork.max_level():
+		var facts: Variant = null
+		if current is Dictionary:
+			facts = {"side": str(current.get("side", "")), "level": level, "strip": current.has("strip")}
+		_append_airfield_payment_rows(menu, "新建机场" if current == null else "机场升级", "build",
+			hex_id, [str(worker_ids[0])], ledger.available(workers), AirfieldWork.token_cost("build", facts))
+	if current is Dictionary and level > 1 and not reduced and (engineer or local_re >= 1):
+		menu.append({"label": "机场降级 · 格 %s（免费）" % hex_id, "group": "机场",
+			"actions": [{"type": "work-airfield", "operation": "reduce", "hex": hex_id,
+				"unitIds": worker_ids.duplicate(), "payments": []}]})
+	if side == "axis" and engineer and current == null and not built \
+			and not AirfieldWork.airstrip_pool(state, data).is_empty():
+		_append_airfield_payment_rows(menu, "修建简易跑道", "build-strip", hex_id,
+			[str(worker_ids[0])], ledger.available(workers), AirfieldWork.token_cost("build-strip"))
+
+
+## 机场施工付款行：先列单源，再列至多三源组合；规则层仍按 payments 总额复核。
+static func _append_airfield_payment_rows(menu: Array, title: String, operation: String,
+		hex_id: String, worker_ids: Array, sources: Array, cost: int) -> void:
+	var usable: Array = []
+	for source: Dictionary in sources:
+		if int(source.get("tokens", 0)) > 0:
+			usable.append(source)
+	if usable.is_empty():
+		return
+	var subsets: Array = []
+	_hedgehog_subsets(usable, 3, subsets)
+	var seen := {}
+	var emitted := 0
+	for subset: Array in subsets:
+		var plan := _hedgehog_plan(subset, cost)
+		if plan.is_empty():
+			continue
+		var signature := ""
+		var labels: Array = []
+		for payment: Dictionary in plan:
+			signature += "%s:%d|" % [str(payment.dumpId), int(payment.tokens)]
+			labels.append("%s %dT" % [_tail(str(payment.dumpId)), int(payment.tokens)])
+		if seen.has(signature):
+			continue
+		seen[signature] = true
+		menu.append({"label": "%s · 格 %s（%dT · %s）" % [title, hex_id, cost, " + ".join(labels)],
+			"group": "机场", "actions": [{"type": "work-airfield", "operation": operation,
+				"hex": hex_id, "unitIds": worker_ids.duplicate(), "payments": plan}]})
+		emitted += 1
+		if emitted >= 8:
+			return
 
 
 static func _append_combat_menu(state: Dictionary, side: String, data: Dictionary, menu: Array) -> void:

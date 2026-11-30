@@ -18,6 +18,7 @@ const Combat := preload("res://works/third-winter/rules/combat.gd")
 const CombatResult := preload("res://works/third-winter/rules/combat_result.gd")
 const Barrage := preload("res://works/third-winter/rules/barrage.gd")
 const Hedgehogs := preload("res://works/third-winter/rules/hedgehogs.gd")
+const AirfieldWork := preload("res://works/third-winter/rules/airfield_work.gd")
 const Capture := preload("res://works/third-winter/rules/capture.gd")
 const Crt := preload("res://scripts/rules/series/crt.gd")
 const TransportPoints := preload("res://works/third-winter/rules/transport_points.gd")
@@ -181,6 +182,9 @@ static func _dispatch(state: Dictionary, actor: String, action: Dictionary, data
 	# OCS 13.3 工事作业：构筑（8T）/ 拆除（0T），限本方移动阶段。
 	if action.get("type") == "work-hedgehog":
 		return Hedgehogs.work(state, actor, action, data)
+	# OCS 15.2–15.4 机场/跑道施工：与工事同一移动阶段窗口，判定在通规 series。
+	if action.get("type") == "work-airfield":
+		return AirfieldWork.work(state, actor, action, data)
 	# OCS 10.0 地面炮兵炮击：声明 / 选地形 / 分配射击损失；空中炮击共用同一条应答链。
 	if action.get("type") in ["declare-artillery-barrage", "choose-barrage-terrain", "assign-barrage-loss"]:
 		var applied := Barrage.apply(state, actor, action, data)

@@ -19,6 +19,9 @@
 
 ## 已通过核验
 
+- [x] 2026-11-30，§15.2–§15.4、§13.8d 机场施工作品命令接通。新增 `works/third-winter/rules/airfield_work.gd`，按工事命令同形接入 `{type:"work-airfield", operation, hex, unitIds, payments}`；`scorpion_match.gd` 分派，`scorpion_view.gd` 在移动阶段右键菜单列出新建/升级/降级/跑道与 4T／3T／1T 付款行。阶段门、工程单位与格内 1 RE 资格事实、费用扣除、施工后等级写回及 `airfieldCapacityChoice` 均在作品层，资格与拒绝码复用 `scripts/rules/series/airfield_work.gd`。新增 `tests/cases/session_airfield_cases.gd`（新建、降级、跑道、拒绝路径与菜单）。Godot 六参数 **5786/5786**；第三冬 npm **728/730**（仅已知 307、369 外部库漂移）；仓根 `check` 的边界检查与 typecheck 通过，third-winter 测试失败同为上述两项。
+- 数据缺口（只登记，不改地形库与地图素材库）：08 数据包 `view.catalog.definitions` 只有 `Air Strip 1–4` 的美术映射，没有跑道 marker 定义；实库 `build-strip` 会以 `airfield-strip-pool-empty` 拒绝。数据包补齐 marker 定义后，作品命令与菜单即可直接使用。
+
 - [x] 2026-11-30，§15.2–§15.4、§13.8d 机场施工判定上提 Godot 通规。新增 `scripts/rules/series/airfield_work.gd`：修建/升级/降级/简易跑道的拒绝码、运输点费用与施工后等级；三级上限与 4T／3T／1T 取 `constants.gd` 的 `airbase.*` 契约常量，不在模块内写字面量。条款登记 `airbase.work`（`ruleset.gd` `CLAUSES`）。新增 `series_airfield_work_cases.gd`。Godot 六参数 **5486/5486**；第三冬 npm **726/730**（4 项均为外部数据库城市数/轨距/专规族计数漂移，本次只改 GDScript）；仓根 `check` 的 series **78/78**、probe-mini **6/6** 与边界检查通过，仅 third-winter 外部数据失败。
 
 - [x] 2026-11-30，§13.7a 编队追溯判定上提 Godot 通规。新增 `scripts/rules/series/formation.gd`：同编队成员没有全员共用来源时生成待选分组，保留成员顺序并排序来源；作品 `supply_phase.open_window` 只收集成员与 `direct:`／`hq:` 来源名，`splits` 由通规返回，删除作品内的共同来源枚举。条款登记 `formation.splitSources`（`ruleset.gd` `CLAUSES`）。新增 `series_formation_cases.gd`。Godot 六参数 **5450/5450**；第三冬 npm **727/730**（同 3 项外部数据城市数/轨距计数漂移）；仓根 `check` 的 series **78/78**、probe-mini **6/6** 通过，仅 third-winter 外部数据 3 项失败。

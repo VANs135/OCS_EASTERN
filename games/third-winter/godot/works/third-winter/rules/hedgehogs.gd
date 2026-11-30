@@ -86,7 +86,7 @@ static func work(state: Dictionary, side: String, action: Dictionary, data: Dict
 		return Result.failure("hedgehog_workers", "须选择互不重复的作业单位")
 	var workers: Array = []
 	for id: String in unit_ids:
-		var worker := _stationary_worker(state, side, str(id))
+		var worker := stationary_worker(state, side, str(id))
 		if worker.is_empty():
 			return Result.failure("hedgehog_workers", "工事作业须由静止的战斗模式合格单位承担")
 		workers.append(worker)
@@ -97,7 +97,7 @@ static func work(state: Dictionary, side: String, action: Dictionary, data: Dict
 			local = false
 		local_re += int(worker.get("printedRe", 0)) - int(worker.get("stepsLost", 0))
 	var eligible_local := local and local_re >= 1
-	var eligible_engineer := workers.size() == 1 and _can_engineer_at(state, side,
+	var eligible_engineer := workers.size() == 1 and can_engineer_at(state, side,
 		str(unit_ids[0]), hex_id, graph)
 	if not eligible_local and not eligible_engineer:
 		return Result.failure("hedgehog_workers", "须选择格内 1 RE 本地单位，或两格内的工程合格单位")
@@ -146,7 +146,7 @@ static func work(state: Dictionary, side: String, action: Dictionary, data: Dict
 
 
 ## scorpionStationaryCombatWorker：战斗模式、未移动、未空运、非预备/进击的本方战斗单位。
-static func _stationary_worker(state: Dictionary, side: String, id: String) -> Dictionary:
+static func stationary_worker(state: Dictionary, side: String, id: String) -> Dictionary:
 	var unit: Dictionary = state.get("units", {}).get(id, {})
 	if unit.is_empty() or str(unit.get("side", "")) != side or unit.get("combat") != true:
 		return {}
@@ -161,9 +161,9 @@ static func _stationary_worker(state: Dictionary, side: String, id: String) -> D
 
 
 ## scorpionCanEngineerAt：非 Kessel 司令部、距目标 ≤2 格，且腿式可通达（直连或经一格中转）。
-static func _can_engineer_at(state: Dictionary, side: String, id: String, hex_id: String,
+static func can_engineer_at(state: Dictionary, side: String, id: String, hex_id: String,
 		graph: Dictionary) -> bool:
-	var worker := _stationary_worker(state, side, id)
+	var worker := stationary_worker(state, side, id)
 	if worker.is_empty():
 		return false
 	var headquarters: Variant = worker.get("headquarters")
