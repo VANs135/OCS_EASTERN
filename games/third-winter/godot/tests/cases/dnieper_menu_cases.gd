@@ -84,8 +84,23 @@ static func _check_combat_menu(ctx: Dictionary, data: Dictionary) -> void:
 	if not resolve.is_empty():
 		var resolved: Dictionary = session.dispatch({"kind": "apply", "key": str(resolve.key)})
 		expect.call(resolved.ok, resolved.get("errorMessage", "右键菜单可结算战斗"))
-		expect.call(session.state().get("combat") == null or str(session.state().combat.step) == "advance",
-			"结算后战斗结束或进入推进")
+		# 守方结果与推进由各自席位提交（菜单由对应 viewer 生成）。
+		if session.state().get("combat") != null and str(session.state().combat.step) == "defender-result":
+			var defender_menu := DnieperMenu.build(session.state(), {}, data, "axis",
+				str(pick.target), "", int(session.revision()))
+			var settle := _first_menu(defender_menu, "settle-campaign-combat-defender")
+			expect.call(not settle.is_empty(), "守方右键给出损失/撤退结算")
+			if not settle.is_empty():
+				var settled: Dictionary = session.dispatch({"kind": "command", "seat": "axis",
+					"action": settle.actions[0]})
+				expect.call(settled.ok, settled.get("errorMessage", "守方结果可提交"))
+		if session.state().get("combat") != null and str(session.state().combat.step) == "advance":
+			var advance_menu := DnieperMenu.build(session.state(), {}, data, "soviet",
+				str(pick.target), "", int(session.revision()))
+			var advance := _first_menu(advance_menu, "advance-campaign-combat")
+			if not advance.is_empty():
+				session.dispatch({"kind": "command", "seat": "soviet", "action": advance.actions[0]})
+		expect.call(session.state().get("combat") == null, "结算后战斗收口")
 
 
 static func _check_barrage_menu(ctx: Dictionary, data: Dictionary) -> void:

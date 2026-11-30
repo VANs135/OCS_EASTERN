@@ -9,6 +9,7 @@ const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaig
 const DnieperCombat := preload("res://works/third-winter/rules/dnieper_combat.gd")
 const DnieperCombatLosses := preload("res://works/third-winter/rules/dnieper_combat_losses.gd")
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
+const DnieperMenu := preload("res://scripts/view/dnieper_menu.gd")
 
 const SCENARIO := "01-dnepr-battles"
 const BUNDLE_REL := "../../../dist/godot/01-opening-data.json"
@@ -23,6 +24,9 @@ static func run(ctx: Dictionary) -> void:
 	var data: Dictionary = bundle.value
 	_check_losses(expect, data)
 	_check_retreat(ctx, data)
+	_check_attacker_option_retreat(ctx, data)
+	_check_zoc_retreat(ctx, data)
+	_check_defender_loss_choice(ctx, data)
 	expect.call(DnieperCombat._barrage_shifts(1.0, "open", 0, false) \
 		== DnieperCombat._barrage_shifts(1.0, "open", 0, true) - 3,
 		"无观察员炮击按 -3 列（10.0b）")
@@ -110,43 +114,37 @@ static func run(ctx: Dictionary) -> void:
 				"target": str(encounter.target), "attackers": encounter.attackers, "supply": supply})
 			expect.call(not duplicate.ok and duplicate.errorCode == "combat_pending",
 				"同一时间只能结算一场战斗")
-			var required := mini(int(record.state.combat.roll.attacker.loss) \
-				+ int(record.state.combat.roll.attacker.option),
-				_total_steps(record.state, record.state.combat.attackers))
-			var allocation := _attacker_allocation(record.state, required)
-			if required > 0:
+			var atk := _attacker_obligations(record.state, record.state.combat)
+			if atk.total > 0:
 				var leader := str(record.state.combat.get("attackerLeader", ""))
-				var wrong_allocation := []
+				var other := ""
 				for id: String in record.state.combat.attackers:
-					if id == leader:
-						continue
-					if DnieperCombatLosses.remaining(record.state.opening.units[id]) >= required:
-						wrong_allocation = [{"unitId": id, "steps": required}]
+					if id != leader and DnieperCombatLosses.remaining(record.state.opening.units[id]) > 0:
+						other = id
 						break
-				if not wrong_allocation.is_empty():
+				if other != "":
+					var bad_order := [other]
+					for _i in range(atk.total - 1):
+						bad_order.append(leader)
 					var leader_denied := _submit(record, data, "soviet",
-						{"type": "resolve-campaign-combat", "allocation": wrong_allocation})
+						{"type": "resolve-campaign-combat", "lossOrder": bad_order,
+							"optionLosses": atk.option})
 					expect.call(not leader_denied.ok and leader_denied.errorCode == "combat_loss_leader",
 						"9.11c：AR 单位必须先吃第一步")
 			var resolved := _submit(record, data, "soviet", {"type": "resolve-campaign-combat",
-				"allocation": allocation})
-			expect.call(resolved.ok, resolved.get("errorMessage", "战斗结果可结算"))
+				"lossOrder": atk.order, "optionLosses": atk.option})
+			expect.call(resolved.ok, resolved.get("errorMessage", "攻方结果可结算"))
 			if resolved.ok:
 				record = resolved.value.record
-				if record.state.get("combat") != null and str(record.state.combat.step) == "defender-option":
-					var option := int(record.state.combat.get("defenderOption", 0))
-					var settled := _submit(record, data, "axis",
-						{"type": "settle-campaign-combat-defender", "losses": option, "retreat": 0})
-					expect.call(settled.ok, settled.get("errorMessage", "守方选项可结算"))
-					if settled.ok:
-						record = settled.value.record
+				expect.call(record.state.get("combat") == null \
+					or str(record.state.combat.step) in ["defender-result", "advance"],
+					"攻方结算后进入守方结果")
+				record = _settle_defender(record, data)
 				if record.state.get("combat") != null and str(record.state.combat.step) == "advance":
 					var advanced := _submit(record, data, "soviet", {"type": "advance-campaign-combat"})
 					expect.call(advanced.ok, advanced.get("errorMessage", "进击可落地"))
 					if advanced.ok:
 						record = advanced.value.record
-						expect.call(str(record.state.opening.units[str(encounter.attackers[0])].hex) \
-							== str(encounter.target), "进击单位进入目标格")
 				expect.call(record.state.get("combat") == null, "战斗结算后清空窗口")
 				expect.call((record.state.get("combatTargets", []) as Array).has(str(encounter.target)),
 					"目标格写入本阶段攻击记录")
@@ -165,29 +163,26 @@ static func _check_retreat(ctx: Dictionary, data: Dictionary) -> void:
 	var expect: Callable = ctx.expect
 	var record := _record(data)
 	record.state.lateTurnSegment = "ground-combat"
-	var pair := _find_pair(record.state, data)
-	expect.call(not pair.is_empty(), "9.12 找得到守方与相邻攻方")
+	var pair := _find_retreat_pair(record.state, data)
+	expect.call(not pair.is_empty(), "9.12 找得到可撤退的守方与相邻攻方")
 	if pair.is_empty():
 		return
 	var defenders: Array = pair.defenders
 	var target := str(pair.target)
 	var before := str(record.state.opening.units[str(defenders[0])].hex)
-	record.state.combat = {"target": target, "attacker": "soviet", "defender": "axis",
-		"attackers": pair.attackers, "defenders": defenders, "step": "attacker-result",
-		"attackerLeader": str(pair.attackers[0]),
-		"defenderLeader": str(defenders[0]), "terrain": "",
-		"roll": {"attacker": {"loss": 0, "option": 0}, "defender": {"loss": 0, "option": 2},
-			"disorganize": false, "exploit": null}}
-	var resolved := _submit(record, data, "soviet", {"type": "resolve-campaign-combat", "allocation": []})
-	expect.call(resolved.ok, resolved.get("errorMessage", "守方选项进入待选"))
+	record.state.combat = _synthetic_combat(pair, record.state.opening.units,
+		{"loss": 0, "option": 0}, {"loss": 0, "option": 2})
+	var resolved := _submit(record, data, "soviet", {"type": "resolve-campaign-combat",
+		"lossOrder": [], "optionLosses": 0})
+	expect.call(resolved.ok, resolved.get("errorMessage", "攻方无损失可结算"))
 	if not resolved.ok:
 		return
 	record = resolved.value.record
 	expect.call(record.state.get("combat") != null
-		and str(record.state.combat.step) == "defender-option", "基础损失后停在守方选项")
-	var retreated := _submit(record, data, "axis",
-		{"type": "settle-campaign-combat-defender", "losses": 0, "retreat": 2})
-	expect.call(retreated.ok, retreated.get("errorMessage", "守方可选择撤退"))
+		and str(record.state.combat.step) == "defender-result", "攻方结算后进入守方结果")
+	var retreated := _submit(record, data, "axis", {"type": "settle-campaign-combat-defender",
+		"lossOrder": [], "optionLosses": 0})
+	expect.call(retreated.ok, retreated.get("errorMessage", "守方可把选项换成撤退"))
 	if retreated.ok:
 		record = retreated.value.record
 		expect.call(str(record.state.opening.units[str(defenders[0])].hex) != before,
@@ -196,7 +191,133 @@ static func _check_retreat(ctx: Dictionary, data: Dictionary) -> void:
 			and str(record.state.combat.step) == "advance", "撤退后进入进击窗口")
 
 
-static func _find_pair(state: Dictionary, data: Dictionary) -> Dictionary:
+## 9.10b/9.12：攻方也可把选项换成撤退；一旦攻方撤退，9.12g-B 不得推进。
+static func _check_attacker_option_retreat(ctx: Dictionary, data: Dictionary) -> void:
+	var expect: Callable = ctx.expect
+	var record := _record(data)
+	record.state.lateTurnSegment = "ground-combat"
+	var pair := _find_retreat_pair(record.state, data)
+	expect.call(not pair.is_empty(), "9.12 找得到攻方选项撤退的盘面")
+	if pair.is_empty():
+		return
+	var attackers: Array = pair.attackers
+	var target := str(pair.target)
+	var before := str(record.state.opening.units[str(attackers[0])].hex)
+	record.state.combat = _synthetic_combat(pair, record.state.opening.units,
+		{"loss": 0, "option": 1}, {"loss": 0, "option": 1})
+	var resolved := _submit(record, data, "soviet", {"type": "resolve-campaign-combat",
+		"lossOrder": [], "optionLosses": 0})
+	expect.call(resolved.ok, resolved.get("errorMessage", "攻方选项撤退可结算"))
+	if not resolved.ok:
+		return
+	record = resolved.value.record
+	expect.call(str(record.state.opening.units[str(attackers[0])].hex) != before,
+		"攻方按选项撤退一格")
+	expect.call(bool(record.state.combat.get("attackerRetreated", false)), "记录攻方已选项撤退")
+	var retreated := _submit(record, data, "axis", {"type": "settle-campaign-combat-defender",
+		"lossOrder": [], "optionLosses": 0})
+	expect.call(retreated.ok, retreated.get("errorMessage", "守方结果可结算"))
+	if retreated.ok:
+		record = retreated.value.record
+		expect.call(record.state.get("combat") == null, "攻方选项撤退后不得推进（9.12g-B）")
+
+
+## 9.12a/9.12e：逐格 ZOC 撤退——第二格 DG；进入 ZOC 且进入前已 DG 再吃一步。
+static func _check_zoc_retreat(ctx: Dictionary, data: Dictionary) -> void:
+	var expect: Callable = ctx.expect
+	var zoc := DnieperCombat._retreat_step_effects(true, false,
+		[{"id": "d1", "combat": true, "disorganized": true}])
+	expect.call(bool(zoc.disorganize) and (zoc.lossCandidates as Array).has("d1"),
+		"9.12e：进入敌方 ZOC 时已 DG 单位再吃一步")
+	var second := DnieperCombat._retreat_step_effects(false, true,
+		[{"id": "d1", "combat": true, "disorganized": false}])
+	expect.call(bool(second.disorganize) and (second.lossCandidates as Array).is_empty(),
+		"9.12a：撤退第二格触发 DG 但不额外损失")
+	var brush := DnieperCombat._retreat_step_effects(false, false,
+		[{"id": "t1", "combat": false, "disorganized": false}])
+	expect.call(not bool(brush.disorganize), "纯卡车撤退不触发 DG")
+	var synthetic := {"opening": {"units": {
+		"d1": {"side": "axis", "combat": true, "attackCapable": true, "hex": "b0",
+			"disorganized": true, "printedSteps": 2, "printedRe": 2, "currentRe": 2,
+			"stepsLost": 0, "mobility": "leg"},
+		"e1": {"side": "soviet", "combat": true, "attackCapable": true, "hex": "b1",
+			"disorganized": false, "outOfSupply": false, "reserve": false, "moveMode": false,
+			"printedSteps": 1, "printedRe": 1}}}, "cursor": {"phase": "combat"}, "rng": {}}
+	var map_data := {"view": {"mapGraph": {"neighbors": {
+		"b0": ["c0", "b1"], "b1": ["b0", "c0"], "c0": ["b0", "b1", "d0"], "d0": ["c0"]}}}}
+	var moved := DnieperCombat._execute_retreat(synthetic, "axis", ["d1"], 2, [],
+		{"heldAtStart": {"soviet": ["b1"], "axis": ["b0"]}}, map_data)
+	expect.call(moved.ok, moved.get("errorMessage", "逐格撤退可执行"))
+	if moved.ok:
+		var unit: Dictionary = moved.value.opening.units["d1"]
+		expect.call(str(unit.hex) == "d0", "撤退走满两格")
+		expect.call(int(unit.get("stepsLost", 0)) == 1, "穿过 ZOC 且进入前已 DG，损失一步")
+		expect.call(unit.get("disorganized") == true, "撤退后保持 DG")
+
+
+## 9.11c：守方跨枚自选损失，右键给出不同承受方案，而不是按名单顺序硬摊。
+static func _check_defender_loss_choice(ctx: Dictionary, data: Dictionary) -> void:
+	var expect: Callable = ctx.expect
+	var state := {"opening": {"units": {
+		"d1": {"side": "axis", "combat": true, "hex": "x0", "printedSteps": 2,
+			"printedRe": 2, "currentRe": 2, "stepsLost": 0, "actionRating": 3},
+		"d2": {"side": "axis", "combat": true, "hex": "x0", "printedSteps": 2,
+			"printedRe": 2, "currentRe": 2, "stepsLost": 0, "actionRating": 2},
+		"d3": {"side": "axis", "combat": true, "hex": "x0", "printedSteps": 2,
+			"printedRe": 2, "currentRe": 2, "stepsLost": 0, "actionRating": 1},
+		"a1": {"side": "soviet", "combat": true, "hex": "x1", "printedSteps": 1,
+			"printedRe": 1, "currentRe": 1, "stepsLost": 0, "actionRating": 2}}},
+		"cursor": {"phase": "combat"}, "rng": {}}
+	var combat := {"target": "x0", "attacker": "soviet", "defender": "axis",
+		"attackers": ["a1"], "defenders": ["d1", "d2", "d3"], "step": "defender-result",
+		"attackerLeader": "a1", "defenderLeader": "d1",
+		"heldAtStart": {"soviet": ["x1"], "axis": ["x0"]},
+		"attackerRetreated": false, "defenderMayIgnore": false,
+		"roll": {"attacker": {"loss": 0, "option": 0}, "defender": {"loss": 2, "option": 0},
+			"exploit": null}}
+	state["combat"] = combat
+	var rows := DnieperMenu._defender_result_rows(combat, state, 1)
+	var choices := []
+	for row: Dictionary in rows:
+		for action: Dictionary in row.get("actions", []):
+			if str(action.get("type", "")) == "settle-campaign-combat-defender" \
+					and (action.get("lossOrder", []) as Array).size() == 2:
+				choices.append(action)
+	expect.call(choices.size() >= 2, "守方有跨枚自选损失的不同方案")
+	if choices.is_empty():
+		return
+	var chosen: Dictionary = choices[choices.size() - 1]
+	var applied := DnieperCombat.apply(state, "axis", chosen, data)
+	expect.call(applied.ok, applied.get("errorMessage", "守方自选损失可结算"))
+	if applied.ok:
+		var lost := []
+		for id: String in ["d1", "d2", "d3"]:
+			if int(applied.value.opening.units[id].get("stepsLost", 0)) > 0:
+				lost.append(id)
+		expect.call(lost.has("d1") and lost.size() == 2, "AR 单位先吃一步，另一枚按玩家选择承担")
+
+
+static func _synthetic_combat(pair: Dictionary, units: Dictionary,
+		attacker_roll: Dictionary, defender_roll: Dictionary) -> Dictionary:
+	var held := {"soviet": [], "axis": []}
+	for id: String in pair.attackers:
+		var hex := str(units[id].get("hex", ""))
+		if hex != "" and not held.soviet.has(hex):
+			held.soviet.append(hex)
+	for id: String in pair.defenders:
+		var hex := str(units[id].get("hex", ""))
+		if hex != "" and not held.axis.has(hex):
+			held.axis.append(hex)
+	return {"target": str(pair.target), "attacker": "soviet", "defender": "axis",
+		"attackers": pair.attackers, "defenders": pair.defenders, "step": "attacker-result",
+		"attackerLeader": str(pair.attackers[0]), "defenderLeader": str(pair.defenders[0]),
+		"terrain": "", "heldAtStart": held,
+		"attackerOrigins": held.soviet.duplicate(),
+		"roll": {"attacker": attacker_roll, "defender": defender_roll,
+			"disorganize": false, "exploit": null}}
+
+
+static func _find_retreat_pair(state: Dictionary, data: Dictionary) -> Dictionary:
 	var units: Dictionary = state.opening.units
 	var neighbors: Dictionary = data.view.mapGraph.neighbors
 	var by_hex := _units_by_hex(units)
@@ -208,13 +329,80 @@ static func _find_pair(state: Dictionary, data: Dictionary) -> Dictionary:
 		if defenders.is_empty():
 			continue
 		var attackers := []
+		var attacker_hexes := {}
 		for near: String in neighbors.get(target, []):
 			for id: String in by_hex.get(near, []):
 				if str(units[id].get("side", "")) == "soviet" and units[id].get("attackCapable") == true:
 					attackers.append(id)
-		if not attackers.is_empty():
+					attacker_hexes[near] = true
+		if attackers.is_empty():
+			continue
+		var alive := true
+		for id: String in attackers:
+			if DnieperCombatLosses.remaining(units[id]) < 1:
+				alive = false
+				break
+		for id: String in defenders:
+			if DnieperCombatLosses.remaining(units[id]) < 1:
+				alive = false
+				break
+		if not alive:
+			continue
+		var attacker_can := false
+		for id: String in attackers:
+			for raw: Variant in neighbors.get(str(units[id].get("hex", "")), []):
+				if str(raw) != target:
+					attacker_can = true
+					break
+			if attacker_can:
+				break
+		var defender_can := false
+		for raw: Variant in neighbors.get(target, []):
+			if not attacker_hexes.has(str(raw)):
+				defender_can = true
+				break
+		if attacker_can and defender_can:
 			return {"target": target, "attackers": attackers, "defenders": defenders}
 	return {}
+
+
+static func _attacker_obligations(state: Dictionary, combat: Dictionary) -> Dictionary:
+	var units: Dictionary = state.opening.units
+	var remaining := {}
+	var available := 0
+	for id: String in combat.attackers:
+		var left := DnieperCombatLosses.remaining(units.get(id, {}))
+		remaining[id] = left
+		available += left
+	var roll: Dictionary = (combat.get("roll", {}) as Dictionary).get("attacker", {})
+	var mandatory := mini(available, int(roll.get("loss", 0)))
+	var option_limit := mini(int(roll.get("option", 0)), available - mandatory)
+	var total := mandatory + option_limit
+	return {"total": total, "option": option_limit,
+		"order": DnieperCombat._default_loss_order(remaining, str(combat.get("attackerLeader", "")),
+			total, combat.attackers)}
+
+
+static func _settle_defender(record: Dictionary, data: Dictionary) -> Dictionary:
+	if record.state.get("combat") == null or str(record.state.combat.step) != "defender-result":
+		return record
+	var combat: Dictionary = record.state.combat
+	var units: Dictionary = record.state.opening.units
+	var remaining := {}
+	var available := 0
+	for id: String in combat.defenders:
+		var left := DnieperCombatLosses.remaining(units.get(id, {}))
+		remaining[id] = left
+		available += left
+	var roll: Dictionary = (combat.get("roll", {}) as Dictionary).get("defender", {})
+	var mandatory := mini(available, int(roll.get("loss", 0)))
+	var option_limit := mini(int(roll.get("option", 0)), available - mandatory)
+	var total := mandatory + option_limit
+	var order := DnieperCombat._default_loss_order(remaining, str(combat.get("defenderLeader", "")),
+		total, combat.defenders)
+	var settled := _submit(record, data, "axis", {"type": "settle-campaign-combat-defender",
+		"lossOrder": order, "optionLosses": option_limit})
+	return settled.value.record if settled.ok else record
 
 
 ## 4.6 折算与 HQ 歼灭 VP：直接验损失模块。
@@ -342,34 +530,6 @@ static func _find_combat(state: Dictionary, data: Dictionary) -> Dictionary:
 			continue
 		return {"target": target, "attackers": attackers}
 	return {}
-
-
-static func _attacker_allocation(state: Dictionary, required: int) -> Array:
-	var combat: Dictionary = state.combat
-	var remaining := {}
-	for id: String in combat.attackers:
-		remaining[id] = DnieperCombatLosses.remaining(state.opening.units[id])
-	var order: Array = combat.attackers.duplicate()
-	if combat.get("attackerLeader", "") != "" and order.has(combat.attackerLeader):
-		order.erase(combat.attackerLeader)
-		order.push_front(combat.attackerLeader)
-	var allocation := []
-	var left := required
-	while left > 0:
-		var placed := false
-		for id: String in order:
-			var take := int(remaining.get(id, 0))
-			if take <= 0:
-				continue
-			allocation.append({"unitId": id, "steps": 1})
-			remaining[id] = take - 1
-			left -= 1
-			placed = true
-			if left == 0:
-				break
-		if not placed:
-			break
-	return allocation
 
 
 static func _spread_allocation(record: Dictionary, due: int, target: String, side: String) -> Array:

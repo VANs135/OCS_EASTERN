@@ -120,11 +120,10 @@ function groundUnit(counter) {
   }
   // 12.3b：只有印刷了 dropRange 的 HQ 才建立投送源；方面军司令部（dropRange 为空）不投送。
   const canThrow = headquarters && typeof throwRange === 'number'
-  // OCS 4.3「4.6 团级当量」：RE 印在算子上，多军力单位每损 1 点军力 RE 减 1。
-  // 只有 RE ≥ 2 的两面算子才是多步单位：01 里 512 枚 1 RE 的两面算子（营/团级）只有 1 步，
-  // 把 move 面一律当第二步会把它们算成可损失的单位。
+  // OCS 9.11：多步单位「每个 RE 一步」，所以步数取印刷 RE；1 RE 单位只有 1 步。
+  // 不能按 move 面一律记 2 步：4 RE 师应为 4 步，否则已有 2 步损的师会被算成 0 步。
   const printedRe = typeof source.re === 'number' ? source.re : 0
-  const printedSteps = source.faces.move && printedRe >= 2 ? 2 : 1
+  const printedSteps = printedRe >= 1 ? printedRe : 1
   // 初设已有步损的算子必须按 4.6 折算当前 RE，否则补给需求与重建都会按满编算。
   const currentRe = Math.max(0, printedRe - (counter.stepsLost ?? 0))
   return { ...profile, definition: counter.definition, hex, printedRe: source.re, actionRating: rating,

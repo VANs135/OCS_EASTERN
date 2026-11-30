@@ -179,60 +179,92 @@ static func _pending_rows(state: Dictionary, data: Dictionary, viewer: String, h
 	var combat: Variant = state.get("combat")
 	if combat is Dictionary:
 		var current: Dictionary = combat
-		if str(current.get("step", "")) == "attacker-result" \
-				and str(current.get("attacker", "")) == viewer and str(current.get("target", "")) == hex:
-			var allocation := _auto_allocation(current, state)
-			if allocation.ok:
-				rows.append(_row(revision, 200, "结算战斗",
-					[{"type": "resolve-campaign-combat", "allocation": allocation.value}]))
-		elif str(current.get("step", "")) == "defender-option" \
-				and str(current.get("defender", "")) == viewer and str(current.get("target", "")) == hex:
-			var option := int(current.get("defenderOption", 0))
-			rows.append(_row(revision, 202, "选项：损失 %d 步" % option,
-				[{"type": "settle-campaign-combat-defender", "losses": option, "retreat": 0}]))
-			rows.append(_row(revision, 203, "选项：撤退 %d 格" % option,
-				[{"type": "settle-campaign-combat-defender", "losses": 0, "retreat": option}]))
-		elif str(current.get("step", "")) == "advance" and str(current.get("attacker", "")) == viewer \
-				and str(current.get("target", "")) == hex:
+		var step := str(current.get("step", ""))
+		var target := str(current.get("target", ""))
+		if step == "attacker-result" and str(current.get("attacker", "")) == viewer and target == hex:
+			rows.append_array(_attacker_result_rows(current, state, revision))
+		elif step == "defender-result" and str(current.get("defender", "")) == viewer and target == hex:
+			rows.append_array(_defender_result_rows(current, state, revision))
+		elif step == "advance" and str(current.get("attacker", "")) == viewer and target == hex:
 			rows.append(_row(revision, 201, "推进战斗", [{"type": "advance-campaign-combat"}]))
 	return rows
 
 
-static func _auto_allocation(combat: Dictionary, state: Dictionary) -> Dictionary:
+## 攻方结果：吃成步损或把选项换成撤退（9.10d：撤退则不给进击标记）。
+static func _attacker_result_rows(combat: Dictionary, state: Dictionary, revision: int) -> Array:
 	var units: Dictionary = state.get("opening", {}).get("units", {})
-	var available := 0
-	for id: String in combat.get("attackers", []):
-		available += Losses.remaining(units.get(id, {}))
-	var roll: Dictionary = combat.get("roll", {})
-	var required := mini(int(roll.get("attacker", {}).get("loss", 0)) \
-		+ int(roll.get("attacker", {}).get("option", 0)), available)
-	var remaining := required
-	var left := {}
-	for id: String in combat.get("attackers", []):
-		left[id] = Losses.remaining(units.get(id, {}))
-	var order: Array = combat.get("attackers", []).duplicate()
+	var ids: Array = combat.get("attackers", [])
 	var leader := str(combat.get("attackerLeader", ""))
-	if leader != "" and order.has(leader):
-		order.erase(leader)
-		order.push_front(leader)
-	var allocation := {}
-	while remaining > 0:
-		var placed := false
-		for id: String in order:
-			if remaining <= 0:
-				break
-			if int(left.get(id, 0)) <= 0:
-				continue
-			allocation[id] = int(allocation.get(id, 0)) + 1
-			left[id] = int(left[id]) - 1
-			remaining -= 1
-			placed = true
-		if not placed:
-			break
+	var result: Dictionary = (combat.get("roll", {}) as Dictionary).get("attacker", {})
+	var remaining := {}
+	var available := 0
+	for id: String in ids:
+		var left := Losses.remaining(units.get(id, {}))
+		remaining[id] = left
+		available += left
+	var loss := int(result.get("loss", 0))
+	var option := int(result.get("option", 0))
+	var mandatory := mini(available, loss)
+	var option_limit := mini(option, available - mandatory)
+	var total := mandatory + option_limit
 	var rows := []
+	var order := DnieperCombat._default_loss_order(remaining, leader, total, ids)
+	if total == 0 or order.size() == total:
+		rows.append(_row(revision, 200, "结算战斗（损失 %d 步）" % total,
+			[{"type": "resolve-campaign-combat", "lossOrder": order, "optionLosses": option_limit}]))
+	if option > 0:
+		var retreat_order := DnieperCombat._default_loss_order(remaining, leader, mandatory, ids)
+		rows.append(_row(revision, 210, "选项：撤退 %d 格" % option,
+			[{"type": "resolve-campaign-combat", "lossOrder": retreat_order, "optionLosses": 0}]))
+	return rows
+
+
+## 守方结果：逐枚选择谁挨打（9.11c），或把选项换成撤退/忽略（9.10c）。
+static func _defender_result_rows(combat: Dictionary, state: Dictionary, revision: int) -> Array:
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	var ids: Array = combat.get("defenders", [])
+	var leader := str(combat.get("defenderLeader", ""))
+	var result: Dictionary = (combat.get("roll", {}) as Dictionary).get("defender", {})
+	var remaining := {}
+	var available := 0
+	for id: String in ids:
+		var left := Losses.remaining(units.get(id, {}))
+		remaining[id] = left
+		available += left
+	var loss := int(result.get("loss", 0))
+	var option := int(result.get("option", 0))
+	var mandatory := mini(available, loss)
+	var option_limit := mini(option, available - mandatory)
+	var total := mandatory + option_limit
+	var rows := []
+	var candidates := DnieperCombat._candidate_allocations(remaining, leader, total, ids)
+	for index in range(candidates.size()):
+		var alloc: Dictionary = candidates[index]
+		var order := DnieperCombat._order_from_counts(alloc, leader, ids)
+		var label := "结算守方结果" if total == 0 else "损失：" + _allocation_label(alloc, units)
+		rows.append(_row(revision, 300 + index, label,
+			[{"type": "settle-campaign-combat-defender", "lossOrder": order,
+				"optionLosses": option_limit}]))
+	if option > 0:
+		var base := DnieperCombat._default_loss_order(remaining, leader, mandatory, ids)
+		rows.append(_row(revision, 350, "选项：撤退 %d 格" % option,
+			[{"type": "settle-campaign-combat-defender", "lossOrder": base, "optionLosses": 0}]))
+	if bool(combat.get("defenderMayIgnore", false)):
+		var base2 := DnieperCombat._default_loss_order(remaining, leader, mandatory, ids)
+		rows.append(_row(revision, 351, "忽略选项（损失 %d 步）" % mandatory,
+			[{"type": "settle-campaign-combat-defender", "lossOrder": base2, "optionLosses": 0,
+				"ignoreDefenderOption": true}]))
+	return rows
+
+
+static func _allocation_label(allocation: Dictionary, units: Dictionary) -> String:
+	var parts := []
 	for id: String in allocation:
-		rows.append({"unitId": id, "steps": int(allocation[id])})
-	return {"ok": remaining == 0, "value": rows}
+		var steps := int(allocation[id])
+		if steps <= 0:
+			continue
+		parts.append("%s×%d" % [str(units.get(id, {}).get("label", id)), steps])
+	return " + ".join(parts) if not parts.is_empty() else "无"
 
 
 static func _batteries(state: Dictionary, selection: Dictionary, data: Dictionary,
