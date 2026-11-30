@@ -27,6 +27,10 @@ const SCORPION_BREAKOUT_ALLOWED := false
 const BID_MAX_VP := 4
 const SIDES := ["axis", "soviet"]
 
+## TTW S08 p.54 — 苏军弹幕标记仅第 1 回合可用；随机事件仅普通事件 41–42。
+const SCORPION_BARRAGE_LAST_TURN := 1
+const SCORPION_RANDOM_EVENT_ROLLS := [41, 42]
+
 
 ## TTW S09 p.62 — 轴心国炮兵开火费用减半（向下取整），但至少 1T。
 static func kirovograd_artillery_cost(base_cost: int, side: String) -> int:
@@ -65,6 +69,58 @@ static func scorpion_supply_source_entry_refusal(hex: String, enemy_source_hexes
 			return {"code": "s08:enemy-supply-source-entry",
 				"message": "单位不得进入敌方图缘补给源格（可轰炸）（TTW S08 p.54）"}
 	return null
+
+
+## TTW S08 p.54 — 第 1 回合（26 Jan）双方不收 SP 或可变增援。
+static func scorpion_first_turn_award_refusal(turn: int, award: String, receives: bool) -> Variant:
+	if turn != 1 or not receives:
+		return null
+	if award == "sp" or award == "variable-reinforcement":
+		return {"code": "s08:first-turn-award",
+			"message": "第 1 回合双方不收 SP 或可变增援（TTW S08 p.54）"}
+	return null
+
+
+## TTW S08 p.54 — 本剧本不使用 Front HQ。
+static func scorpion_front_hq_refusal(uses_front_hq: bool) -> Variant:
+	if uses_front_hq:
+		return {"code": "s08:front-hq-unused", "message": "本剧本不使用 Front HQ（TTW S08 p.54）"}
+	return null
+
+
+## TTW S08 p.54 — 苏军全部按第 1/2 乌克兰方面军进攻姿态计。
+static func scorpion_front_posture_refusal(fronts: Array) -> Variant:
+	var seen := {}
+	for entry: Variant in fronts:
+		if not entry is Dictionary:
+			return {"code": "s08:front-posture", "message": "方面军姿态数据必须是对象（TTW S08 p.54）"}
+		var front := int(entry.get("front", 0))
+		if (front != 1 and front != 2) or seen.has(front) \
+				or str(entry.get("posture", "")) != "offensive":
+			return {"code": "s08:front-posture",
+				"message": "苏军只归属第 1/2 乌克兰方面军并保持进攻姿态（TTW S08 p.54）"}
+		seen[front] = true
+	if seen.size() != 2:
+		return {"code": "s08:front-posture",
+			"message": "苏军须同时归属第 1/2 乌克兰方面军（TTW S08 p.54）"}
+	return null
+
+
+## TTW S08 p.54 — 苏军两个弹幕标记仅第 1 回合可用（3.4）。
+static func scorpion_barrage_marker_refusal(turn: int) -> Variant:
+	if turn != SCORPION_BARRAGE_LAST_TURN:
+		return {"code": "s08:barrage-turn",
+			"message": "苏军弹幕标记仅第 1 回合可用（TTW S08 p.54、3.4）"}
+	return null
+
+
+## TTW S08 p.54 — 随机事件仅普通事件 41–42（重掷计数器）可用。
+static func scorpion_random_event_refusal(event: Dictionary) -> Variant:
+	if str(event.get("category", "")) == "common" \
+			and SCORPION_RANDOM_EVENT_ROLLS.has(int(event.get("roll", 0))):
+		return null
+	return {"code": "s08:random-event",
+		"message": "本剧本随机事件仅普通事件 41–42 可用（TTW S08 p.54）"}
 
 
 ## TTW S08 p.54 — 可选秘密竞价：双方秘密出 0–4 VP，胜方选边，初设 VP 标记向所选边的
@@ -167,8 +223,34 @@ static func overlay(scenario_id: String) -> Dictionary:
 					"ttw.s08.breakoutAllowed": {"add": SCORPION_BREAKOUT_ALLOWED,
 						"rule": "TTW S08 p.54"},
 					"ttw.s08.bidMaxVp": {"add": BID_MAX_VP, "rule": "TTW S08 p.54"},
+					"ttw.s08.barrageMarkerLastTurn": {"add": SCORPION_BARRAGE_LAST_TURN,
+						"rule": "TTW S08 p.54"},
+					"ttw.s08.randomEventRolls": {"add": SCORPION_RANDOM_EVENT_ROLLS,
+						"rule": "TTW S08 p.54"},
+					"ttw.s08.sovietRerollCounter": {"add": true, "rule": "TTW S08 p.54"},
 				},
 				"judges": {
+					"firstTurnAward": {
+						"rule": "TTW S08 p.54",
+						"veto": func(facts): return scorpion_first_turn_award_refusal(
+							int(facts.turn), str(facts.award), bool(facts.receives)),
+					},
+					"frontHq": {
+						"rule": "TTW S08 p.54",
+						"veto": func(facts): return scorpion_front_hq_refusal(bool(facts.usesFrontHq)),
+					},
+					"frontPosture": {
+						"rule": "TTW S08 p.54",
+						"veto": func(facts): return scorpion_front_posture_refusal(facts.fronts),
+					},
+					"barrageMarker": {
+						"rule": "TTW S08 p.54",
+						"veto": func(facts): return scorpion_barrage_marker_refusal(int(facts.turn)),
+					},
+					"randomEvent": {
+						"rule": "TTW S08 p.54",
+						"veto": func(facts): return scorpion_random_event_refusal(facts.event),
+					},
 					"breakout": {
 						"rule": "TTW S08 p.54",
 						"veto": func(facts): return scorpion_breakout_refusal(facts),
