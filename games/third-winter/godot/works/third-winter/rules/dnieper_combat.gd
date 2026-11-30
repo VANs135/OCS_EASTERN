@@ -10,6 +10,7 @@ extends RefCounted
 
 const Result := preload("res://scripts/core/result.gd")
 const Crt := preload("res://scripts/rules/series/crt.gd")
+const SeriesLossOrder := preload("res://scripts/rules/series/combat_loss_order.gd")
 const CombatRolls := preload("res://works/third-winter/rules/combat_rolls.gd")
 const CombatResult := preload("res://works/third-winter/rules/combat_result.gd")
 const CombatTerrain := preload("res://works/third-winter/rules/combat_terrain.gd")
@@ -1340,24 +1341,18 @@ static func _enumerate_allocations(remaining: Dictionary, leader: String, requir
 
 
 ## OCS 9.11c：AR 单位必须吃第一点；未人人一步前不得有单位吃第二点。
+## 逐轮均摊判定在通规 combat_loss_order.gd，本层只保留 01 的错误码与未知单位提示。
 static func _combat_loss_allocation(remaining: Dictionary, leader: String, order: Array,
 		required: int) -> Dictionary:
-	if order.size() != required or (required > 0 and (order.is_empty() or str(order[0]) != leader)):
-		return Result.failure("combat_loss_leader", "损失须从 AR 单位开始，并恰好分配 %d 步" % required)
-	var assigned := {}
 	for raw: Variant in order:
-		var id := str(raw)
-		if not remaining.has(id):
-			return Result.failure("combat_loss", "只能分配参战单位：%s" % id)
-		var received := int(assigned.get(id, 0))
-		var least := 999999
-		for key: String in remaining:
-			if int(assigned.get(key, 0)) < int(remaining[key]):
-				least = mini(least, int(assigned.get(key, 0)))
-		if int(remaining[id]) <= received or received > least:
-			return Result.failure("combat_loss_even", "未人人一步前任何单位不能吃第二步")
-		assigned[id] = received + 1
-	return Result.success(assigned)
+		if not remaining.has(str(raw)):
+			return Result.failure("combat_loss", "只能分配参战单位：%s" % str(raw))
+	var validated := SeriesLossOrder.validate(remaining, leader, order, required)
+	if not validated.get("ok", false):
+		if str(validated.get("errorCode", "")) == "loss_order_leader":
+			return Result.failure("combat_loss_leader", "损失须从 AR 单位开始，并恰好分配 %d 步" % required)
+		return Result.failure("combat_loss_even", "未人人一步前任何单位不能吃第二步")
+	return Result.success(validated.value.allocation)
 
 
 ## OCS 9.13b：进击标记资格——非突袭、战斗阶段、选项全吃损失、至多两处相邻出发格、逐单位 AR 达标且非 DG。

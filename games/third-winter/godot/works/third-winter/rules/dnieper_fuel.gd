@@ -7,10 +7,10 @@ extends RefCounted
 ## 在 HQ 当前面的投送范围内。编队/HQ 批量油和燃油阶段清理仍未迁移。
 
 const Result := preload("res://scripts/core/result.gd")
+const SeriesFuel := preload("res://scripts/rules/series/fuel.gd")
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
 
 const TYPE_FUEL := "fuel-campaign-unit"
-const TOKENS := 1
 ## 未选单位时列出全部具象站，只用于总览，不参与距离判定。
 const DRAW_MOBILITY := "truck"
 
@@ -41,7 +41,7 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	if not _drawable(state, data, actor, source_hex, unit):
 		return Result.failure("fuel_source", "该补给站不在单位的直拖范围，也不在任何本方 HQ 的投送范围内")
 	var next: Dictionary = state.duplicate(true)
-	if not DnieperSupply.debit_dump(next, actor, source_hex, TOKENS):
+	if not DnieperSupply.debit_dump(next, actor, source_hex, SeriesFuel.single_unit_tokens()):
 		return Result.failure("fuel_source", "该补给站没有足够的 T")
 	next.opening.units[unit_id].fueled = true
 	return Result.success(next)
