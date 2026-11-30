@@ -3,6 +3,7 @@
 const Supply := preload("res://works/third-winter/rules/dnieper_supply.gd")
 const Losses := preload("res://works/third-winter/rules/dnieper_combat_losses.gd")
 const ReplacementBank := preload("res://works/third-winter/rules/dnieper_replacement_bank.gd")
+const Consolidation := preload("res://scripts/rules/series/consolidation.gd")
 
 const SPECIAL_CATEGORIES := ["artillery", "assault", "flak", "aa", "hq", "pontoon", "tiger"]
 
@@ -286,10 +287,15 @@ static func _consolidate(state: Dictionary, actor: String, action: Dictionary, d
 		return _fail("campaign_consolidation_face_mismatch", "两面印刷值不同的单位不能合并")
 	var keep_steps := _steps_on_counter(keep, printed)
 	var remove_steps := _steps_on_counter(discard, printed)
-	if keep_steps <= 0 or remove_steps <= 0:
-		return _fail("campaign_consolidation_invalid_steps", "合并单位步数不合法")
-	var after := mini(printed, keep_steps + remove_steps)
-	var overflow := keep_steps + remove_steps - after
+	var keep_facts := _consolidation_facts(keep, keep_profile, keep_steps, printed)
+	keep_facts["id"] = str(action.get("keepId", ""))
+	var remove_facts := _consolidation_facts(discard, remove_profile, remove_steps, printed)
+	remove_facts["id"] = str(action.get("removeId", ""))
+	var plan := Consolidation.multi_step_plan(keep_facts, remove_facts)
+	if not plan.ok:
+		return _fail(_consolidation_error(str(plan.reason)), _consolidation_message(str(plan.reason)))
+	var after := int(plan.plan.steps_after)
+	var overflow := int(plan.plan.overflow_lost)
 	keep["currentRe"] = after
 	keep["stepsLost"] = printed - after
 	discard["consolidated"] = true
@@ -438,19 +444,15 @@ static func _consolidation_groups(state: Dictionary, actor: String, data: Dictio
 		if str(unit.get("side", "")) != actor or str(unit.get("kind", "")) != "land" \
 				or str(unit.get("rvgkBox", "")) != "":
 			continue
-		if bool(unit.get("consolidated", false)) or bool(unit.get("disorganized", false)) \
-				or _in_dead_pile(unit) or str(unit.get("hex", "")) == "":
-			continue
-		var stocks := str(unit.get("internalStocks", ""))
-		if stocks == "low" or stocks == "exhausted":
+		if bool(unit.get("consolidated", false)) or _in_dead_pile(unit) or str(unit.get("hex", "")) == "":
 			continue
 		var profile := _profile(data, unit)
 		var printed := int(profile.get("printedSteps", 1))
 		var steps := _steps_on_counter(unit, printed)
-		var face_key := str(profile.get("faceKey", ""))
-		if printed < 2 or steps <= 0 or steps > printed or face_key == "":
+		var facts := _consolidation_facts(unit, profile, steps, printed)
+		if Consolidation.unit_rejection(facts) != "":
 			continue
-		var key := "%s|%s" % [face_key, str(unit.get("hex", ""))]
+		var key := Consolidation.group_key(facts)
 		if not grouped.has(key):
 			grouped[key] = []
 		grouped[key].append({"counterId": str(raw_id), "steps": steps, "printedSteps": printed})
@@ -460,6 +462,54 @@ static func _consolidation_groups(state: Dictionary, actor: String, data: Dictio
 		if group.size() >= 2:
 			groups.append(group)
 	return groups
+
+
+## 01 的重建档案把战斗面与移动面合成一个 faceKey，这里只做事实适配，不重复判定。
+static func _consolidation_facts(counter: Dictionary, profile: Dictionary, steps: int,
+		printed: int) -> Dictionary:
+	var face_key := str(profile.get("faceKey", ""))
+	return {
+		"id": str(counter.get("id", counter.get("counterId", ""))),
+		"combat_face_key": face_key,
+		"move_face_key": face_key,
+		"disorganized": bool(counter.get("disorganized", false)),
+		"internal_stocks": str(counter.get("internalStocks", "")) in ["low", "exhausted"],
+		"location_key": str(counter.get("hex", "")),
+		"steps": steps,
+		"printed_steps": printed,
+	}
+
+
+static func _consolidation_error(reason: String) -> String:
+	match reason:
+		"different-location":
+			return "campaign_consolidation_different_location"
+		"different-printed-faces", "missing-printed-face":
+			return "campaign_consolidation_face_mismatch"
+		"invalid-current-steps":
+			return "campaign_consolidation_invalid_steps"
+		"unit-is-disorganized":
+			return "campaign_consolidation_disorganized"
+		"internal-stocks-low-or-exhausted":
+			return "campaign_consolidation_internal_stocks"
+		_:
+			return "campaign_consolidation_not_multi_step"
+
+
+static func _consolidation_message(reason: String) -> String:
+	match reason:
+		"different-location":
+			return "必须同格才能合并"
+		"different-printed-faces", "missing-printed-face":
+			return "两面印刷值不同的单位不能合并"
+		"invalid-current-steps":
+			return "合并单位步数不合法"
+		"unit-is-disorganized":
+			return "DG 单位不能合并"
+		"internal-stocks-low-or-exhausted":
+			return "部队储备低下或耗尽的单位不能合并"
+		_:
+			return "只有相同步数的多步单位可以合并"
 
 
 static func _restore_in_place(counter: Dictionary, steps_after: int, printed: int, from_dead: bool,
