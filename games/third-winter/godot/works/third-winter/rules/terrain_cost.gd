@@ -5,6 +5,7 @@ extends RefCounted
 ## Columns of the TEC are Track, Truck and Leg; Axis Player Booklet p.8.
 
 const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
+const SeriesEngineering := preload("res://scripts/rules/series/engineering.gd")
 const MOBILITY_INDEX := {"track": 0, "truck": 1, "leg": 2}
 
 const DRY := {
@@ -32,7 +33,7 @@ const MAJOR_FREEZE := [4, 6, 2]
 
 ## TTW 1.5 — a pontoon track bridges an ordinary river with no printed crossing.
 static func admits_pontoon_track_bridge(barrier: String, routes: Array) -> bool:
-	return (barrier == "minor" or barrier == "major") and routes.is_empty()
+	return SeriesEngineering.admits_bridge(barrier, routes)
 
 
 static func ground_cell_cost(terrains: Array, mobility: String, ground: String, data: Dictionary = {}) -> Variant:
