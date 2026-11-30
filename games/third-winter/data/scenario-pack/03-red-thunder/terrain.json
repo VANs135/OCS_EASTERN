@@ -13,8 +13,8 @@
       "path": "../maps/A.json",
       "hexes": 2232,
       "edges": 6891,
-      "featureEdges": 2443,
-      "fingerprint": "sha256:cfb0661485eff01f"
+      "featureEdges": 2446,
+      "fingerprint": "sha256:ddb6b4628cf12d8d"
     },
     {
       "panel": "C",
@@ -22,18 +22,18 @@
       "hexes": 2232,
       "edges": 6891,
       "featureEdges": 2043,
-      "fingerprint": "sha256:8e77494862f36e10"
+      "fingerprint": "sha256:e80ce9d67753e447"
     }
   ],
   "counts": {
     "panels": 2,
     "hexes": 4464,
     "edges": 13782,
-    "featureEdges": 4486
+    "featureEdges": 4489
   },
   "gaps": [
-    "map_hexes.meta.fields 不含 supply_source；items.supply_source 字段 8928/8928 条存在、8928 条为 null；未建 supply_sources.json",
-    "map_hexes.meta.fields 不含 entry_letter；items.entry_letter 字段 8928/8928 条存在、8928 条为 null；未建 entry_hexes.json",
+    "map_hexes.meta.fields 不含 supply_source；items.supply_source 字段 8925/8925 条存在、8925 条为 null；未建 supply_sources.json",
+    "map_hexes.meta.fields 不含 entry_letter；items.entry_letter 字段 8925/8925 条存在、8925 条为 null；未建 entry_hexes.json",
     "map_edges.river_class_status=auto_pending_visual 共 1853 条，河流走向未目检"
   ]
 }

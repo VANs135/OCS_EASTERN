@@ -9862,9 +9862,10 @@
       "hex_id": "C26.01",
       "col": 26,
       "row": 1,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -9872,9 +9873,10 @@
       "hex_id": "C26.02",
       "col": 26,
       "row": 2,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open",
         "Village"
       ],
@@ -9886,9 +9888,10 @@
       "hex_id": "C26.03",
       "col": 26,
       "row": 3,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -10288,9 +10291,10 @@
       "hex_id": "C27.04",
       "col": 27,
       "row": 4,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -10298,9 +10302,10 @@
       "hex_id": "C27.05",
       "col": 27,
       "row": 5,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -18122,9 +18127,10 @@
       "hex_id": "C47.07",
       "col": 47,
       "row": 7,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -18486,9 +18492,10 @@
       "hex_id": "C48.05",
       "col": 48,
       "row": 5,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -18496,9 +18503,10 @@
       "hex_id": "C48.06",
       "col": 48,
       "row": 6,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -18869,9 +18877,10 @@
       "hex_id": "C49.05",
       "col": 49,
       "row": 5,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -18879,9 +18888,10 @@
       "hex_id": "C49.06",
       "col": 49,
       "row": 6,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -19237,9 +19247,10 @@
       "hex_id": "C50.03",
       "col": 50,
       "row": 3,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -19247,9 +19258,10 @@
       "hex_id": "C50.04",
       "col": 50,
       "row": 4,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -34505,7 +34517,6 @@
       "hex_b": "C48.08",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -34515,7 +34526,6 @@
       "hex_b": "C48.07",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -34525,7 +34535,6 @@
       "hex_b": "C48.08",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -34665,7 +34674,6 @@
       "hex_b": "C49.04",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -34772,7 +34780,6 @@
       "hex_b": "C49.04",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -35032,7 +35039,6 @@
       "hex_b": "C49.04",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -35042,7 +35048,6 @@
       "hex_b": "C50.03",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -35108,7 +35113,6 @@
       "hex_b": "C49.05",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -35117,8 +35121,7 @@
       "hex_a": "C49.04",
       "hex_b": "C50.04",
       "dir_a": "2",
-      "edge_terrain": "lake",
-      "river_class": "major",
+      "edge_terrain": "blocked",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -35127,8 +35130,7 @@
       "hex_a": "C49.04",
       "hex_b": "C50.03",
       "dir_a": "3",
-      "edge_terrain": "lake",
-      "river_class": "minor",
+      "edge_terrain": "blocked",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -35154,7 +35156,6 @@
       "hex_b": "C50.04",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -35317,7 +35318,6 @@
       "hex_b": "C51.02",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -35423,7 +35423,6 @@
       "hex_b": "C50.03",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -35433,7 +35432,6 @@
       "hex_b": "C51.03",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -35443,7 +35441,6 @@
       "hex_b": "C51.02",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -35536,7 +35533,6 @@
       "hex_b": "C50.04",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -35545,8 +35541,7 @@
       "hex_a": "C50.03",
       "hex_b": "C51.04",
       "dir_a": "2",
-      "edge_terrain": "lake",
-      "river_class": "minor",
+      "edge_terrain": "blocked",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -35556,7 +35551,6 @@
       "hex_b": "C51.03",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -35677,7 +35671,6 @@
       "hex_b": "C52.00",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -35687,7 +35680,6 @@
       "hex_b": "C51.02",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -35697,7 +35689,6 @@
       "hex_b": "C52.01",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -35709,7 +35700,6 @@
       "rail_present": true,
       "rail_class": "single",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "bridge": true,
       "blocked_kind": "sea"
@@ -36019,7 +36009,6 @@
       "hex_b": "C53.00",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -36415,7 +36404,6 @@
       "hex_b": "C53.01",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -36425,7 +36413,6 @@
       "hex_b": "C54.00",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -36435,7 +36422,6 @@
       "hex_b": "C54.01",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -36445,7 +36431,6 @@
       "hex_b": "C54.00",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -36583,7 +36568,6 @@
       "hex_b": "C54.01",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -36787,7 +36771,6 @@
       "hex_b": "C54.01",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -36797,7 +36780,6 @@
       "hex_b": "C55.01",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -36807,7 +36789,6 @@
       "hex_b": "C55.00",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -36816,7 +36797,6 @@
       "hex_a": "C54.00",
       "dir_a": "4",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -36826,7 +36806,6 @@
       "hex_b": "C54.02",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -36836,7 +36815,6 @@
       "hex_b": "C55.02",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -36846,7 +36824,6 @@
       "hex_b": "C55.01",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -36987,7 +36964,6 @@
       "hex_b": "C55.03",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -36997,7 +36973,6 @@
       "hex_b": "C55.02",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -37213,7 +37188,6 @@
       "hex_b": "C55.01",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -37223,7 +37197,6 @@
       "hex_b": "C56.00",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -37233,7 +37206,6 @@
       "hex_b": "C55.02",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -37243,7 +37215,6 @@
       "hex_b": "C56.01",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -37253,7 +37224,6 @@
       "hex_b": "C56.00",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -37295,7 +37265,6 @@
       "hex_b": "C55.03",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -37305,7 +37274,6 @@
       "hex_b": "C56.02",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -37315,7 +37283,6 @@
       "hex_b": "C56.01",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -37443,7 +37410,6 @@
       "hex_b": "C56.03",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -37453,7 +37419,6 @@
       "hex_b": "C56.02",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -37519,7 +37484,6 @@
       "hex_b": "C56.03",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -37638,7 +37602,6 @@
       "hex_b": "C56.01",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -37648,7 +37611,6 @@
       "hex_b": "C57.01",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -37658,7 +37620,6 @@
       "hex_b": "C57.00",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -37667,7 +37628,6 @@
       "hex_a": "C56.00",
       "dir_a": "4",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -37677,7 +37637,6 @@
       "hex_b": "C56.02",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -37687,7 +37646,6 @@
       "hex_b": "C57.02",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -37697,7 +37655,6 @@
       "hex_b": "C57.01",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -37798,7 +37755,6 @@
       "hex_b": "C56.03",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -37808,7 +37764,6 @@
       "hex_b": "C57.03",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -37818,7 +37773,6 @@
       "hex_b": "C57.02",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -37962,7 +37916,6 @@
       "hex_b": "C56.04",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -37972,7 +37925,6 @@
       "hex_b": "C57.04",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -37982,7 +37934,6 @@
       "hex_b": "C57.03",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -38054,7 +38005,6 @@
       "hex_b": "C56.05",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -38064,7 +38014,6 @@
       "hex_b": "C57.05",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -38074,7 +38023,6 @@
       "hex_b": "C57.04",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -38097,7 +38045,6 @@
       "road_present": true,
       "road_subclass": "Secondary Road",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "bridge": true,
       "blocked_kind": "sea"
@@ -38108,7 +38055,6 @@
       "hex_b": "C57.05",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -38126,7 +38072,6 @@
       "hex_b": "C57.01",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -38136,7 +38081,6 @@
       "hex_b": "C58.00",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -38146,7 +38090,6 @@
       "hex_b": "C57.02",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -38156,7 +38099,6 @@
       "hex_b": "C58.01",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -38166,7 +38108,6 @@
       "hex_b": "C58.00",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -38299,7 +38240,6 @@
       "hex_b": "C57.03",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -38309,7 +38249,6 @@
       "hex_b": "C58.02",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -38319,7 +38258,6 @@
       "hex_b": "C58.01",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -38436,7 +38374,6 @@
       "hex_b": "C57.04",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -38446,7 +38383,6 @@
       "hex_b": "C58.03",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -38456,7 +38392,6 @@
       "hex_b": "C58.02",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -38482,7 +38417,6 @@
       "hex_b": "C57.05",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -38492,7 +38426,6 @@
       "hex_b": "C58.04",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -38502,7 +38435,6 @@
       "hex_b": "C58.03",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -38512,7 +38444,6 @@
       "hex_b": "C57.06",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -38522,7 +38453,6 @@
       "hex_b": "C58.05",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -38532,7 +38462,6 @@
       "hex_b": "C58.04",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -38590,7 +38519,6 @@
       "hex_b": "C58.01",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -38600,7 +38528,6 @@
       "hex_b": "C59.01",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -38610,7 +38537,6 @@
       "hex_b": "C59.00",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -38619,7 +38545,6 @@
       "hex_a": "C58.00",
       "dir_a": "4",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -38629,7 +38554,6 @@
       "hex_b": "C58.02",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -38639,7 +38563,6 @@
       "hex_b": "C59.02",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -38649,7 +38572,6 @@
       "hex_b": "C59.01",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -38747,7 +38669,6 @@
       "hex_b": "C58.03",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -38757,7 +38678,6 @@
       "hex_b": "C59.03",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -38767,7 +38687,6 @@
       "hex_b": "C59.02",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -38905,7 +38824,6 @@
       "hex_b": "C58.04",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -38915,7 +38833,6 @@
       "hex_b": "C59.04",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -38925,7 +38842,6 @@
       "hex_b": "C59.03",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -38983,7 +38899,6 @@
       "hex_b": "C58.05",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -38993,7 +38908,6 @@
       "hex_b": "C59.05",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -39003,7 +38917,6 @@
       "hex_b": "C59.04",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -39021,7 +38934,6 @@
       "hex_b": "C59.05",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39039,7 +38951,6 @@
       "hex_b": "C59.01",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39049,7 +38960,6 @@
       "hex_b": "C60.00",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -39059,7 +38969,6 @@
       "hex_b": "C59.02",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39069,7 +38978,6 @@
       "hex_b": "C60.01",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39079,7 +38987,6 @@
       "hex_b": "C60.00",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39100,7 +39007,6 @@
       "hex_b": "C60.10",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -39118,7 +39024,6 @@
       "hex_b": "C60.11",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -39128,7 +39033,6 @@
       "hex_b": "C60.10",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -39146,7 +39050,6 @@
       "hex_b": "C60.12",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -39156,7 +39059,6 @@
       "hex_b": "C60.11",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -39185,7 +39087,6 @@
       "hex_b": "C60.12",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -39262,7 +39163,6 @@
       "hex_b": "C59.03",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -39272,7 +39172,6 @@
       "hex_b": "C60.02",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -39282,7 +39181,6 @@
       "hex_b": "C60.01",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39364,7 +39262,6 @@
       "hex_b": "C59.04",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -39374,7 +39271,6 @@
       "hex_b": "C60.03",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -39384,7 +39280,6 @@
       "hex_b": "C60.02",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39469,7 +39364,6 @@
       "hex_b": "C59.05",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39479,7 +39373,6 @@
       "hex_b": "C60.04",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39489,7 +39382,6 @@
       "hex_b": "C60.03",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39499,7 +39391,6 @@
       "hex_b": "C59.06",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39509,7 +39400,6 @@
       "hex_b": "C60.05",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39519,7 +39409,6 @@
       "hex_b": "C60.04",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39712,7 +39601,6 @@
       "hex_b": "C60.01",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39722,7 +39610,6 @@
       "hex_b": "C61.01",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39732,7 +39619,6 @@
       "hex_b": "C61.00",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -39741,7 +39627,6 @@
       "hex_a": "C60.00",
       "dir_a": "4",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -39751,7 +39636,6 @@
       "hex_b": "C60.02",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -39761,7 +39645,6 @@
       "hex_b": "C61.02",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39771,7 +39654,6 @@
       "hex_b": "C61.01",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39847,7 +39729,6 @@
       "hex_b": "C60.03",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39857,7 +39738,6 @@
       "hex_b": "C61.03",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39934,7 +39814,6 @@
       "hex_b": "C60.04",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39944,7 +39823,6 @@
       "hex_b": "C61.04",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -39954,7 +39832,6 @@
       "hex_b": "C61.03",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40050,7 +39927,6 @@
       "hex_b": "C60.05",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40060,7 +39936,6 @@
       "hex_b": "C61.05",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40070,7 +39945,6 @@
       "hex_b": "C61.04",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40080,7 +39954,6 @@
       "hex_b": "C61.06",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40090,7 +39963,6 @@
       "hex_b": "C61.05",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40100,7 +39972,6 @@
       "hex_b": "C61.07",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -40112,7 +39983,6 @@
       "road_present": true,
       "road_subclass": "Secondary Road",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "bridge": true,
       "blocked_kind": "lake"
@@ -40123,7 +39993,6 @@
       "hex_b": "C61.07",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -40133,7 +40002,6 @@
       "hex_b": "C61.09",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -40143,7 +40011,6 @@
       "hex_b": "C60.10",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -40153,7 +40020,6 @@
       "hex_b": "C61.10",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -40163,7 +40029,6 @@
       "hex_b": "C61.09",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -40173,7 +40038,6 @@
       "hex_b": "C61.01",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40183,7 +40047,6 @@
       "hex_b": "C62.00",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -40193,7 +40056,6 @@
       "hex_b": "C61.02",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40203,7 +40065,6 @@
       "hex_b": "C62.01",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40213,7 +40074,6 @@
       "hex_b": "C62.00",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40276,7 +40136,6 @@
       "hex_b": "C61.03",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40286,7 +40145,6 @@
       "hex_b": "C62.02",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40296,7 +40154,6 @@
       "hex_b": "C62.01",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40389,7 +40246,6 @@
       "hex_b": "C61.04",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40399,7 +40255,6 @@
       "hex_b": "C62.03",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40409,7 +40264,6 @@
       "hex_b": "C62.02",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40451,7 +40305,6 @@
       "hex_b": "C61.05",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40461,7 +40314,6 @@
       "hex_b": "C62.04",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40471,7 +40323,6 @@
       "hex_b": "C62.03",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40481,7 +40332,6 @@
       "hex_b": "C61.06",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40491,7 +40341,6 @@
       "hex_b": "C62.05",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40501,7 +40350,6 @@
       "hex_b": "C62.04",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40519,7 +40367,6 @@
       "hex_b": "C61.08",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -40529,7 +40376,6 @@
       "hex_b": "C61.09",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -40539,7 +40385,6 @@
       "hex_b": "C62.08",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -40549,7 +40394,6 @@
       "hex_b": "C62.07",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -40559,7 +40403,6 @@
       "hex_b": "C62.01",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40569,7 +40412,6 @@
       "hex_b": "D1.01",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40579,7 +40421,6 @@
       "hex_b": "D1.00",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -40588,7 +40429,6 @@
       "hex_a": "C62.00",
       "dir_a": "4",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -40598,7 +40438,6 @@
       "hex_b": "C62.02",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40608,7 +40447,6 @@
       "hex_b": "D1.02",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40618,7 +40456,6 @@
       "hex_b": "D1.01",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40670,7 +40507,6 @@
       "hex_b": "C62.03",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40680,7 +40516,6 @@
       "hex_b": "D1.03",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40690,7 +40525,6 @@
       "hex_b": "D1.02",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40830,7 +40664,6 @@
       "hex_b": "C62.04",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40840,7 +40673,6 @@
       "hex_b": "D1.04",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40850,7 +40682,6 @@
       "hex_b": "D1.03",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40916,7 +40747,6 @@
       "hex_b": "C62.05",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40926,7 +40756,6 @@
       "hex_b": "D1.05",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40936,7 +40765,6 @@
       "hex_b": "D1.04",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },
@@ -40946,7 +40774,6 @@
       "hex_b": "D1.05",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "sea"
     },

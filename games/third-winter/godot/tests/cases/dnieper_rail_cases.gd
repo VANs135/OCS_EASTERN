@@ -13,10 +13,11 @@ const BUNDLE_REL := "../../../dist/godot/01-opening-data.json"
 const BUNDLE_08_REL := "../../../dist/godot/08-opening-data.json"
 const SCENARIO_08 := "08-korsun-pocket"
 
-const RAIL_EDGES := 1831
-const SINGLE_EDGES := 1478
+# 随源库验收基线：铁路边数随地图库改动同步更新，不是规则常量。
+const RAIL_EDGES := 1833
+const SINGLE_EDGES := 1480
 const DOUBLE_EDGES := 353
-const STANDARD_EDGES := 1545
+const STANDARD_EDGES := 1547
 const BROAD_EDGES := 286
 const OPENING_MARKERS := 8
 

@@ -20,7 +20,7 @@ import { campaignArrivalCandidates } from '../src/ttw/campaign/arrival-sites.ts'
 import { buildDnieperCampaignState } from '../src/import/ttw-dnieper-campaign.ts'
 import { rebuildProfile } from './dnieper-rebuild-table.mjs'
 
-// 剧本 01 是覆盖全部专规的验收底座：774 条初设、A-D 四图 8680 格、63 回合。
+// 剧本 01 是覆盖全部专规的验收底座：774 条初设、A-D 四图当前可玩格、63 回合。
 // 本导出器只产出原生引擎需要的最小只读切片（初设算子 + 地图图 + 印刷目录），
 // 不重算任何规则，数值一律来自 TypeScript 权威层。
 const dist = fileURLToPath(new URL('../../../dist/', import.meta.url))
@@ -247,10 +247,6 @@ const edgeKeyOf = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`)
 const gauge = dnieperInitialRailGauge({ map: playable, railAt: terrain.railAt })
 const mapGraph = { neighbors: {}, cities: {}, terrains: {}, edges: {}, railGauge: {} }
 const seenEdges = new Set()
-const dnieperAdjacency = new Map()
-const dnieperEstuaryHexes = new Set()
-const riverCenters = new Map(hexes.items.filter((hex) => Array.isArray(hex.center_px))
-  .map((hex) => [campaignHexKey(hex.hex_id), hex.center_px]))
 let undisputedEdges = 0
 for (const hex of hexIds) {
   mapGraph.neighbors[hex] = [...playable.neighbors(hex)]
@@ -284,14 +280,6 @@ for (const hex of hexIds) {
     // river_class = dnieper 是地图库印刷河名，旧代码只保留 minor/major 等级而丢掉河名。
     if (source.river_class === 'dnieper') {
       edge.riverName = 'dnieper'
-      for (const [a, b] of [[hex, near], [near, hex]]) {
-        if (!dnieperAdjacency.has(a)) dnieperAdjacency.set(a, new Set())
-        dnieperAdjacency.get(a).add(b)
-      }
-      if (source.lake_edge || source.blocked_kind) {
-        dnieperEstuaryHexes.add(hex)
-        dnieperEstuaryHexes.add(near)
-      }
     }
     // 空白格边也要落盘：原生的 step_cost 以“边存在”为前提，缺边等于不可通行。
     mapGraph.edges[key] = edge
@@ -300,70 +288,9 @@ for (const hex of hexIds) {
   }
 }
 
-// 上下游由地图库的 Dnieper 边网到河口的最短距离派生，不是原文逐边字段；
-// 只用于 C-24/25 的“Dnepropetrovsk 及以下”定位，来源写在每条边的 riverFlowBasis。
-if (dnieperAdjacency.size > 0) {
-  if (dnieperEstuaryHexes.size === 0) {
-    gaps.push({ code: 'dnieper-estuary-anchor', note: 'Dnieper 边网没有连到 lake/sea 边的格，无法派生上下游' })
-  } else {
-    const distance = new Map()
-    const queue = []
-    for (const hex of dnieperEstuaryHexes) {
-      distance.set(hex, 0)
-      queue.push(hex)
-    }
-    for (let index = 0; index < queue.length; index++) {
-      const hex = queue[index]
-      for (const next of dnieperAdjacency.get(hex) ?? []) {
-        if (distance.has(next)) continue
-        distance.set(next, distance.get(hex) + 1)
-        queue.push(next)
-      }
-    }
-    let missingFlow = 0
-    const estuaryPoints = [...dnieperEstuaryHexes]
-      .map((hex) => riverCenters.get(hex)).filter((point) => Array.isArray(point))
-    const distanceToEstuary = (point) => Math.min(...estuaryPoints
-      .map((other) => (point[0] - other[0]) ** 2 + (point[1] - other[1]) ** 2))
-    for (const [key, edge] of Object.entries(mapGraph.edges)) {
-      if (edge.riverName !== 'dnieper') continue
-      const [a, b] = key.split('|')
-      const left = distance.get(a)
-      const right = distance.get(b)
-      if (left === undefined || right === undefined) {
-        missingFlow++
-        continue
-      }
-      if (left === right) {
-        // 河口/湖缘两边同距，上下游不再有意义；河湾环也先按到河口的欧氏距离定向。
-        if (dnieperEstuaryHexes.has(a) && dnieperEstuaryHexes.has(b)) {
-          edge.riverFlow = 'estuary'
-          continue
-        }
-        const pa = riverCenters.get(a)
-        const pb = riverCenters.get(b)
-        if (!Array.isArray(pa) || !Array.isArray(pb)) {
-          missingFlow++
-          continue
-        }
-        const nearA = distanceToEstuary(pa)
-        const nearB = distanceToEstuary(pb)
-        if (!Number.isFinite(nearA) || !Number.isFinite(nearB) || nearA === nearB) {
-          missingFlow++
-          continue
-        }
-        edge.riverDownstreamHex = nearA < nearB ? a : b
-        edge.riverFlowBasis = 'derived:map-graph-distance-to-estuary+euclidean-tiebreak'
-        continue
-      }
-      edge.riverDownstreamHex = left < right ? a : b
-      edge.riverFlowBasis = 'derived:map-graph-distance-to-estuary'
-    }
-    if (missingFlow > 0) {
-      gaps.push({ code: 'dnieper-flow-unresolved', note: `${missingFlow} 条 Dnieper 边无法从河口距离定上下游` })
-    }
-  }
-}
+// 专规 1.4 只分 Major/Volga 段；C-24/25 只给上游极限格 D43.24/D43.25，
+// 没有任何条款需要逐边上下游排序，因此不生成流向字段。
+
 // Dnestr 在 map_edges.json 的 river_class 中没有身份值（只有 minor/major/dnieper）。
 gaps.push({
   code: 'dnestr-river-identity',
@@ -398,6 +325,13 @@ const reserveCounts = {
 const campaign = buildDnieperCampaignState({ gaps, deadPile: deadPileRaw, objectives: objectivesRaw,
   reinforcementSchedule: reinforcementsRaw, resolveDefinition: resolveCampaignDefinition,
   frontHqIds, turnDates, reserveCounts })
+// 专规 1.4/C-24/25 是第三冬对第聂伯河的专属规定，只挂作品层数据，不登记通规能力。
+campaign.dnieperRules = {
+  majorFrom: 'D31.34',
+  volgaBetween: ['D32.33', 'D11.02'],
+  patrolUpstreamLimit: ['D43.24', 'D43.25'],
+  patrolEstuaryHexes: ['D7.05', 'D2.05', 'C60.05', 'C56.05'],
+}
 
 const supplySources = { axis: [], soviet: [] }
 for (const [side, list] of Object.entries(board.edgeSupplySources ?? {})) {

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { after, before, test } from 'node:test'
-import { sourceCitySites } from './support-map-source.mjs'
+import { sourceCitySites, sourceDnieperEdges } from './support-map-source.mjs'
 
 const GAME = dirname(dirname(fileURLToPath(import.meta.url)))
 const GENERATOR = join(GAME, 'scripts', 'godot-dnieper-opening-data.mjs')
@@ -49,19 +49,35 @@ test('01 map graph carries printed city names instead of empty strings', async (
   }
 })
 
-test('01 map graph keeps the printed Dnieper identity and a derived downstream endpoint', () => {
+test('01 map graph keeps the printed Dnieper identity and the C-24/25 upstream limit', async () => {
   const edges = bundle.view.mapGraph.edges
   const named = Object.entries(edges).filter(([, edge]) => edge.riverName === 'dnieper')
-  assert.ok(named.length >= 150, `Dnieper edges: ${named.length}`)
+  const sourceHexes = await read('地图数据库', 'map_hexes.json')
+  const sourceEdges = await read('地图数据库', 'map_edges.json')
+  const sourceDnieper = sourceDnieperEdges(sourceHexes, sourceEdges)
+  // 源库会持续人工修正，测试锁的是数据包与源库去重后的第聂伯河格边一致，不是固定 150/155。
+  assert.deepEqual(new Set(named.map(([key]) => key)), sourceDnieper,
+    'Dnieper 格边集合：数据包与源库去重后一致')
+  assert.equal(named.length, sourceDnieper.size,
+    `Dnieper 格边数：数据包与源库一致（${named.length}/${sourceDnieper.size}）`)
+  // 专规 1.4 只划分河段；C-24/25 只给上游极限格 D43.24/D43.25 和河口格清单，
+  // 没有条款需要逐边上下游排序，因此数据包不应生成流向字段。
   for (const [key, edge] of named) {
-    const [a, b] = key.split('|')
-    if (edge.riverFlow === 'estuary') continue
-    assert.ok(edge.riverDownstreamHex === a || edge.riverDownstreamHex === b,
-      `${key} downstream endpoint belongs to the edge`)
-    assert.ok(String(edge.riverFlowBasis).startsWith('derived:map-graph-distance-to-estuary'),
-      `${key} flow basis`)
+    assert.equal(edge.riverDownstreamHex, undefined, `${key} 不应生成专规未要求的流向`)
+    assert.equal(edge.riverFlowBasis, undefined, `${key} 不应生成专规未要求的流向依据`)
   }
-  assert.ok(named.some(([, edge]) => edge.riverFlow === 'estuary'), 'estuary edges are explicit')
+  assert.deepEqual(bundle.campaign.dnieperRules, {
+    majorFrom: 'D31.34',
+    volgaBetween: ['D32.33', 'D11.02'],
+    patrolUpstreamLimit: ['D43.24', 'D43.25'],
+    patrolEstuaryHexes: ['D7.05', 'D2.05', 'C60.05', 'C56.05'],
+  }, '专规 1.4 段端点与 C-24/25 上游极限按原文挂作品层')
+  const sourceHex = (id) => sourceHexes.items.find((hex) => hex.hex_id === id)
+  // 印刷行号越大越靠北；沿河往南 = 行号更小，C-24/25 以 D43.24/D43.25 为最上游端点。
+  assert.ok(sourceHex('D31.34').row > sourceHex('D43.24').row &&
+    sourceHex('D43.24').row > sourceHex('D11.02').row, 'row order D31.34 > D43.24 > D11.02')
+  assert.ok(sourceHex('D31.34').center_px[1] < sourceHex('D43.24').center_px[1] &&
+    sourceHex('D43.24').center_px[1] < sourceHex('D11.02').center_px[1], 'center_y increases southward')
   assert.equal(edges['D43.24|D43.25'].riverName, 'dnieper',
     'Dnepropetrovsk is the event C-24/25 upstream anchor')
   assert.ok(bundle.campaign.gaps.some((gap) => gap.code === 'dnestr-river-identity'),

@@ -13,7 +13,8 @@ const BUNDLE_REL := "../../../dist/godot/01-opening-data.json"
 
 const AXIS_SOURCES := 59
 const SOVIET_SOURCES := 21
-const AXIS_CONTROLLED := 158
+# 随源库验收基线：初设控制格随地图库改动同步更新，不是规则常量。
+const AXIS_CONTROLLED := 159
 const SOVIET_CONTROLLED := 52
 const AXIS_HQ := 27
 const SOVIET_HQ := 27
@@ -107,4 +108,4 @@ static func _check_trace(expect: Callable, data: Dictionary) -> void:
 				count += 1
 		summary[side] = [count, inside.size()]
 	expect.call(summary.axis == [323, 334], "01 轴心开局在补给 323/334 · 实 %s" % str(summary.axis))
-	expect.call(summary.soviet == [238, 490], "01 苏军开局在补给 238/490 · 实 %s" % str(summary.soviet))
+	expect.call(summary.soviet == [236, 490], "01 苏军开局在补给 236/490 · 实 %s" % str(summary.soviet))

@@ -9,8 +9,8 @@
   "counts": {
     "hexes": 2232,
     "edges": 6891,
-    "featureEdges": 2443,
-    "openEdges": 4448
+    "featureEdges": 2446,
+    "openEdges": 4445
   },
   "hexes": [
     {
@@ -525,9 +525,10 @@
       "hex_id": "A1.35",
       "col": 1,
       "row": 35,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ],
       "cut_edges": [
@@ -900,9 +901,10 @@
       "hex_id": "A2.34",
       "col": 2,
       "row": 34,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -913,7 +915,8 @@
       "terrain": "Woods",
       "movement_terrain": "Woods",
       "terrains_present": [
-        "Woods"
+        "Woods",
+        "Open"
       ],
       "state": "bottom",
       "cut_edges": [
@@ -1294,9 +1297,10 @@
       "hex_id": "A3.35",
       "col": 3,
       "row": 35,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Woods",
+      "movement_terrain": "Woods",
       "terrains_present": [
+        "Woods",
         "Open"
       ],
       "cut_edges": [
@@ -1611,9 +1615,10 @@
       "hex_id": "A4.28",
       "col": 4,
       "row": 28,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -1671,9 +1676,10 @@
       "hex_id": "A4.34",
       "col": 4,
       "row": 34,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Woods",
+      "movement_terrain": "Woods",
       "terrains_present": [
+        "Woods",
         "Open"
       ]
     },
@@ -2004,9 +2010,10 @@
       "hex_id": "A5.29",
       "col": 5,
       "row": 29,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -2014,9 +2021,10 @@
       "hex_id": "A5.30",
       "col": 5,
       "row": 30,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -2024,9 +2032,10 @@
       "hex_id": "A5.31",
       "col": 5,
       "row": 31,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -2058,9 +2067,10 @@
       "hex_id": "A5.34",
       "col": 5,
       "row": 34,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Woods",
+      "movement_terrain": "Woods",
       "terrains_present": [
+        "Woods",
         "Open"
       ]
     },
@@ -2068,9 +2078,11 @@
       "hex_id": "A5.35",
       "col": 5,
       "row": 35,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
+        "Woods",
         "Open"
       ],
       "cut_edges": [
@@ -2378,9 +2390,10 @@
       "hex_id": "A6.28",
       "col": 6,
       "row": 28,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -2388,9 +2401,10 @@
       "hex_id": "A6.29",
       "col": 6,
       "row": 29,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -2440,9 +2454,10 @@
       "hex_id": "A6.34",
       "col": 6,
       "row": 34,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -2839,9 +2854,10 @@
       "hex_id": "A7.34",
       "col": 7,
       "row": 34,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -2849,9 +2865,10 @@
       "hex_id": "A7.35",
       "col": 7,
       "row": 35,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ],
       "cut_edges": [
@@ -3218,9 +3235,10 @@
       "hex_id": "A8.33",
       "col": 8,
       "row": 33,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -3228,9 +3246,10 @@
       "hex_id": "A8.34",
       "col": 8,
       "row": 34,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -3589,9 +3608,10 @@
       "hex_id": "A9.31",
       "col": 9,
       "row": 31,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -7071,9 +7091,10 @@
       "hex_id": "A18.31",
       "col": 18,
       "row": 31,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -7391,9 +7412,10 @@
       "hex_id": "A19.24",
       "col": 19,
       "row": 24,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -9730,9 +9752,10 @@
       "hex_id": "A25.29",
       "col": 25,
       "row": 29,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -10110,9 +10133,10 @@
       "hex_id": "A26.29",
       "col": 26,
       "row": 29,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -10496,9 +10520,10 @@
       "hex_id": "A27.29",
       "col": 27,
       "row": 29,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -12740,9 +12765,10 @@
       "hex_id": "A33.25",
       "col": 33,
       "row": 25,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -13028,9 +13054,10 @@
       "hex_id": "A34.16",
       "col": 34,
       "row": 16,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -13108,9 +13135,10 @@
       "hex_id": "A34.24",
       "col": 34,
       "row": 24,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -13118,9 +13146,10 @@
       "hex_id": "A34.25",
       "col": 34,
       "row": 25,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -13226,7 +13255,8 @@
       "terrain": "Woods",
       "movement_terrain": "Woods",
       "terrains_present": [
-        "Woods"
+        "Woods",
+        "Open"
       ],
       "state": "bottom",
       "cut_edges": [
@@ -13613,7 +13643,8 @@
       "terrain": "Woods",
       "movement_terrain": "Woods",
       "terrains_present": [
-        "Woods"
+        "Woods",
+        "Open"
       ],
       "cut_edges": [
         "N"
@@ -13771,9 +13802,10 @@
       "hex_id": "A36.14",
       "col": 36,
       "row": 14,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -13977,7 +14009,8 @@
       "terrain": "Woods",
       "movement_terrain": "Woods",
       "terrains_present": [
-        "Woods"
+        "Woods",
+        "Open"
       ]
     },
     {
@@ -14170,9 +14203,10 @@
       "hex_id": "A37.16",
       "col": 37,
       "row": 16,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -14740,7 +14774,8 @@
       "terrain": "Woods",
       "movement_terrain": "Woods",
       "terrains_present": [
-        "Woods"
+        "Woods",
+        "Open"
       ]
     },
     {
@@ -16292,9 +16327,10 @@
       "hex_id": "A42.35",
       "col": 42,
       "row": 35,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Woods",
+      "movement_terrain": "Woods",
       "terrains_present": [
+        "Woods",
         "Open"
       ],
       "state": "bottom",
@@ -17815,7 +17851,8 @@
       "terrain": "Woods",
       "movement_terrain": "Woods",
       "terrains_present": [
-        "Woods"
+        "Woods",
+        "Open"
       ],
       "state": "bottom",
       "cut_edges": [
@@ -19337,7 +19374,7 @@
       ],
       "city_hex": true,
       "city_level": "Village",
-      "city_name": "Korosten'"
+      "city_name": "Korosten"
     },
     {
       "hex_id": "A50.35",
@@ -23068,9 +23105,10 @@
       "hex_id": "A60.27",
       "col": 60,
       "row": 27,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -23481,9 +23519,10 @@
       "hex_id": "A61.30",
       "col": 61,
       "row": 30,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -23846,9 +23885,10 @@
       "hex_id": "A62.29",
       "col": 62,
       "row": 29,
-      "terrain": "Open",
-      "movement_terrain": "Open",
+      "terrain": "Swamp",
+      "movement_terrain": "Swamp",
       "terrains_present": [
+        "Swamp",
         "Open"
       ]
     },
@@ -25130,7 +25170,6 @@
       "hex_b": "A12.27",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -25140,7 +25179,6 @@
       "hex_b": "A12.26",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -27588,7 +27626,6 @@
       "hex_b": "A19.20",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -30206,7 +30243,6 @@
       "hex_b": "A26.27",
       "dir_a": "3",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -30608,7 +30644,6 @@
       "hex_b": "A26.28",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "major",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -31394,14 +31429,6 @@
       "rail_class": "single"
     },
     {
-      "edge_key": "A29.12|A29.13",
-      "hex_a": "A29.12",
-      "hex_b": "A29.13",
-      "dir_a": "1",
-      "edge_terrain": "river",
-      "river_class": "minor"
-    },
-    {
       "edge_key": "A29.12|A30.12",
       "hex_a": "A29.12",
       "hex_b": "A30.12",
@@ -31479,7 +31506,6 @@
       "hex_b": "A30.18",
       "dir_a": "2",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -34570,6 +34596,8 @@
       "dir_a": "2",
       "road_present": true,
       "road_subclass": "Secondary Road",
+      "rail_present": true,
+      "rail_class": "single",
       "edge_terrain": "river",
       "river_class": "minor",
       "bridge": true
@@ -35242,6 +35270,14 @@
       "bridge": true
     },
     {
+      "edge_key": "A4.34|A5.35",
+      "hex_a": "A4.34",
+      "hex_b": "A5.35",
+      "dir_a": "2",
+      "edge_terrain": "river",
+      "river_class": "minor"
+    },
+    {
       "edge_key": "A4.34|A5.34",
       "hex_a": "A4.34",
       "hex_b": "A5.34",
@@ -35386,7 +35422,6 @@
       "hex_b": "A40.17",
       "dir_a": "1",
       "edge_terrain": "lake",
-      "river_class": "minor",
       "lake_edge": true,
       "blocked_kind": "lake"
     },
@@ -35437,6 +35472,14 @@
       "edge_key": "A40.18|A41.18",
       "hex_a": "A40.18",
       "hex_b": "A41.18",
+      "dir_a": "3",
+      "edge_terrain": "river",
+      "river_class": "minor"
+    },
+    {
+      "edge_key": "A40.19|A41.19",
+      "hex_a": "A40.19",
+      "hex_b": "A41.19",
       "dir_a": "3",
       "edge_terrain": "river",
       "river_class": "minor"
@@ -38351,6 +38394,14 @@
       "dir_a": "3",
       "rail_present": true,
       "rail_class": "single"
+    },
+    {
+      "edge_key": "A49.25|A50.25",
+      "hex_a": "A49.25",
+      "hex_b": "A50.25",
+      "dir_a": "2",
+      "road_present": true,
+      "road_subclass": "Secondary Road"
     },
     {
       "edge_key": "A49.25|A50.24",
@@ -43254,6 +43305,14 @@
       "hex_a": "A7.15",
       "hex_b": "A8.15",
       "dir_a": "2",
+      "edge_terrain": "river",
+      "river_class": "minor"
+    },
+    {
+      "edge_key": "A7.15|A8.14",
+      "hex_a": "A7.15",
+      "hex_b": "A8.14",
+      "dir_a": "3",
       "edge_terrain": "river",
       "river_class": "minor"
     },

@@ -7,6 +7,7 @@ import { prepareCampaignSetup } from '../src/import/campaign-setup.ts'
 import { prepareCampaignReinforcements } from '../src/import/campaign-reinforcements.ts'
 import { loadThirdWinterV2Units } from '../src/import/unit-v2.ts'
 import { campaignMapInPlayArea, ttwCampaignPlayArea } from '../src/ttw/campaign/play-area.ts'
+import { sourceOnMapHexes } from './support-map-source.mjs'
 
 const ROOT = 'D:/war game/OCS各作数据库/OCS第三个冬天'
 const SCENARIO = '01-dnepr-battles'
@@ -26,7 +27,10 @@ test('scenario 01 real-library coverage keeps every special-rule family present'
   const geometry = indexTtwCampaignMap(hexes, edges)
   const playable = campaignMapInPlayArea(geometry, ttwCampaignPlayArea(SCENARIO))
   assert.ok(playable)
-  assert.equal(playable.availableHexes.size, 8680)
+  const sourceOnMap = sourceOnMapHexes(hexes)
+  // 源库会持续人工修正，测试锁的是可玩格与源库 on_map 格一致，不是固定 8680。
+  assert.equal(playable.availableHexes.size, sourceOnMap.size,
+    `可玩格数：剧本区域与源库 on_map 一致（${playable.availableHexes.size}/${sourceOnMap.size}）`)
 
   const setup = prepareCampaignSetup(setupRaw, catalog.aliases, geometry, playable)
   for (const list of [setup.unresolvedSetup, setup.unresolvedLosses, setup.missingSetupHexes,

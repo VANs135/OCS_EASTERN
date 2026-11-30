@@ -13,9 +13,9 @@ const SCENARIO := "01-dnepr-battles"
 const BUNDLE_REL := "../../../dist/godot/01-opening-data.json"
 const TERRAIN_REL := "../../../dist/godot/01-terrain.json"
 
-# 资料库实测值：四图可玩格、去重格边、地面算子、飞机、指挥部与运输队。
-const HEX_COUNT := 8680
-const EDGE_COUNT := 25653
+# 随源库验收基线：四图可玩格、去重格边随地图库改动同步更新，不是规则常量。
+const HEX_COUNT := 8677
+const EDGE_COUNT := 25643
 const GROUND_UNITS := 824
 const AIRCRAFT := 105
 const HQS := 58
