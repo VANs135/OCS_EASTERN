@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "01-dnepr-battles",
+  "workId": "third-winter",
+  "name": "第聂伯河之战",
+  "status": "playable",
+  "seriesVersion": "4.3",
+  "implementationVersion": 1,
+  "requiredSeriesRules": [
+    "ground.terrain-cost",
+    "ground.modes",
+    "supply.trace",
+    "supply.attrition"
+  ],
+  "provides": ["weather", "opening", "reinforcements", "victory", "map", "oob", "events"],
+  "data": { "version": "2026-11-30", "fingerprint": "sha256:c40f20f7aa4015e6" }
+}

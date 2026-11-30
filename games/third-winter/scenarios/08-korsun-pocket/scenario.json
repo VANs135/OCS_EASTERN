@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "08-korsun-pocket",
+  "workId": "third-winter",
+  "name": "瓶中蝎",
+  "status": "playable",
+  "seriesVersion": "4.3",
+  "implementationVersion": 1,
+  "requiredSeriesRules": [
+    "ground.terrain-cost",
+    "ground.modes",
+    "supply.trace",
+    "supply.attrition"
+  ],
+  "provides": ["weather", "opening", "reinforcements", "victory", "map", "oob"],
+  "data": { "version": "2026-11-30", "fingerprint": "sha256:89cf03d28c3548f0" }
+}
