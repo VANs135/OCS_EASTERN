@@ -9,6 +9,7 @@ const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
 const Rng := preload("res://scripts/core/rng.gd")
 const StepLoss := preload("res://scripts/rules/series/step_loss.gd")
 const Formation := preload("res://scripts/rules/series/formation.gd")
+const SupplyRequirements := preload("res://scripts/rules/series/supply_requirements.gd")
 const Round := preload("res://works/third-winter/rules/round.gd")
 const StockRecovery := preload("res://works/third-winter/rules/stock_recovery.gd")
 const SpPayment := preload("res://works/third-winter/rules/sp_payment.gd")
@@ -45,7 +46,11 @@ static func complete_movement(state: Dictionary, actor: String, data: Dictionary
 	return Result.success(state)
 
 
-## OCS 12.7 — `check-attrition` fixes every combat counter's supply state and rolls one attrition
+## OCS 12.9 — 补给阶段只处理需要追溯补给的战斗单位与指挥部。
+static func requires_supply(unit: Dictionary) -> bool:
+	return SupplyRequirements.requires_trace(unit)
+
+
 ## result per out-of-supply hex, in hex order (src/match/scorpion-attrition.ts).
 static func check_attrition(state: Dictionary, actor: String, data: Dictionary) -> Dictionary:
 	var window: Variant = state.get("supply")
@@ -62,7 +67,7 @@ static func check_attrition(state: Dictionary, actor: String, data: Dictionary) 
 	var units: Dictionary = state.units.duplicate(true)
 	for id: String in units:
 		var unit: Dictionary = units[id]
-		if unit.get("combat") != true or str(unit.get("side")) != actor:
+		if not requires_supply(unit) or str(unit.get("side")) != actor:
 			continue
 		var out: bool = not has_trace(window, id) and not _list(window.get("fed")).has(id)
 		unit.outOfSupply = out
@@ -383,7 +388,7 @@ static func open_window(state: Dictionary, actor: String, data: Dictionary) -> D
 	var members := {}
 	for id: String in state.get("units", {}):
 		var unit: Dictionary = state.units[id]
-		if unit.get("combat") != true or str(unit.get("side")) != actor:
+		if not requires_supply(unit) or str(unit.get("side")) != actor:
 			continue
 		trace[id] = SupplyTrace.options_of(open, str(unit.hex), str(unit.get("traceDrawMobility", "truck")))
 		var formation := str(unit.get("formation", ""))

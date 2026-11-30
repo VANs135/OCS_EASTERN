@@ -101,6 +101,7 @@ const CLAUSES := {
 	"combat.special": {"source": "OCS v4.3 §9.14b–f", "window": "进格特殊战斗、延补队崩溃与机场夺取"},
 	"supply.transport": {"source": "OCS v4.3 §12.2", "window": "补给装卸、空运与铁路运输"},
 	"supply.capture": {"source": "OCS v4.3 §12.11", "window": "进格夺取敌方补给堆"},
+	"supply.special": {"source": "OCS v4.3 §12.9a–c", "window": "非战斗单位、指挥部与空军基地整备的补给需求"},
 }
 
 
