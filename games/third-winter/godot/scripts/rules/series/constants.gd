@@ -12,6 +12,7 @@ const VALUES := {
 	"fuel.formationSp": {"value": 1, "rule": "OCS v4.3 §12.5c-A", "overridableAt": []},
 	"fuel.hqSp": {"value": 1, "rule": "OCS v4.3 §12.5c-B", "overridableAt": []},
 	"fuel.singleUnitT": {"value": 1, "rule": "OCS v4.3 §12.5c-C", "overridableAt": []},
+	"overrun.costMp": {"value": 3, "rule": "OCS v4.3 §8.1a", "overridableAt": []},
 	"airbase.maxLevel": {"value": 3, "rule": "OCS v4.3 §15.2–15.4", "overridableAt": []},
 	"airbase.buildCostTokens": {"value": 4, "rule": "OCS v4.3 §15.2–15.4", "overridableAt": []},
 	"airbase.buildOnStripCostTokens": {"value": 3, "rule": "OCS v4.3 §15.2–15.4", "overridableAt": []},

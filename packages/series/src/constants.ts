@@ -28,6 +28,8 @@ export const SERIES_CONSTANTS = {
   'fuel.formationSp': { value: FUEL_FORMATION_SP, rule: 'OCS v4.3 §12.5c-A' },
   'fuel.hqSp': { value: FUEL_HQ_SP, rule: 'OCS v4.3 §12.5c-B' },
   'fuel.singleUnitT': { value: FUEL_SINGLE_UNIT_T, rule: 'OCS v4.3 §12.5c-C' },
+  // §8.1a：每枚突袭攻方 3 MP。
+  'overrun.costMp': { value: 3, rule: 'OCS v4.3 §8.1a' },
   // §15.2–15.4：机场等级上限、修建与升级费用、简易跑道费用。
   'airbase.maxLevel': { value: AIRBASE_MAX_LEVEL, rule: 'OCS v4.3 §15.2–15.4' },
   'airbase.buildCostTokens': { value: AIRBASE_BUILD_COST_TOKENS, rule: 'OCS v4.3 §15.2–15.4' },

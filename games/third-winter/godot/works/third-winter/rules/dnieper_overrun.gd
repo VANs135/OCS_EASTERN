@@ -11,9 +11,9 @@ const Result := preload("res://scripts/core/result.gd")
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
 const DnieperCombat := preload("res://works/third-winter/rules/dnieper_combat.gd")
 const TerrainCost := preload("res://works/third-winter/rules/terrain_cost.gd")
+const SeriesOverrun := preload("res://scripts/rules/series/overrun.gd")
 
 const TYPE_OVERRUN := "declare-campaign-overrun"
-const COST := 3.0
 
 
 static func apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary,
@@ -68,64 +68,65 @@ static func check(state: Dictionary, actor: String, action: Dictionary, data: Di
 	var seen := {}
 	for raw: Variant in raw_ids:
 		var unit_id := str(raw)
-		if unit_id == "" or seen.has(unit_id):
+		if unit_id == "" or SeriesOverrun.duplicate_refusal(seen, unit_id) != "":
 			return _refuse("overrun_attacker", "突袭攻方名单重复或为空")
 		seen[unit_id] = true
 		var unit: Dictionary = units.get(unit_id, {})
-		if unit.is_empty() or str(unit.get("side", "")) != actor \
-				or unit.get("attackCapable") != true or unit.get("combat") != true:
+		if SeriesOverrun.attacker_refusal(unit, actor, true) != "":
 			return _refuse("overrun_attacker", "突袭攻方资格不符：%s" % unit_id)
-		if unit.get("disorganized", false) == true:
+		if SeriesOverrun.disorganized_refusal(unit) != "":
 			return _refuse("overrun_attacker", "混乱单位不能突袭：%s" % unit_id)
-		if not (str(unit.get("mode", "combat")) in ["combat", "move"]):
+		if SeriesOverrun.mode_refusal(unit) != "":
 			return _refuse("overrun_mode", "只有战斗/移动模式的单位可以突袭：%s" % unit_id)
-		if unit.has("reserve"):
+		if SeriesOverrun.reserve_refusal(unit) != "":
 			return _refuse("overrun_reserve", "预备单位未释放前不能突袭：%s" % unit_id)
-		if reaction and unit.get("released", false) != true:
+		if reaction and SeriesOverrun.reaction_refusal(unit) != "":
 			return _refuse("overrun_reaction", "反应阶段只有已释放的预备可以突袭：%s" % unit_id)
 		if not reaction and phase == "exploitation" \
-				and unit.get("exploit", false) != true and unit.get("released", false) != true:
+				and SeriesOverrun.exploitation_refusal(unit) != "":
 			return _refuse("overrun_mode", "进击阶段只有带进击标记或已释放的预备可以突袭")
-		if moved.has(unit_id):
+		if SeriesOverrun.moved_refusal(unit_id, moved) != "":
 			return _refuse("overrun_moved", "该单位本阶段已经动过：%s" % unit_id)
-		if not origins.has(unit_id):
+		if SeriesOverrun.origins_missing(origins, unit_id):
 			return _refuse("overrun_stack_start", "缺少本阶段开始时的堆叠记录：%s" % unit_id)
 		var profile := DnieperMovement.movement_profile(unit, data, reaction)
 		var allowance := float(profile.get("allowance", 0))
 		if not reaction and phase == "exploitation" and unit.get("released", false) != true:
 			allowance *= 0.5
-		if allowance < COST:
+		if SeriesOverrun.allowance_refusal(allowance) != "":
 			return _refuse("overrun_mp", "每枚突袭攻方至少要有 3 MP：%s" % unit_id)
 		var mobility := str(profile.get("mobility", unit.get("mobility", "leg")))
-		if mobility != "leg" and unit.get("fueled") != true:
+		if SeriesOverrun.mobility_fuel_refusal(mobility, unit.get("fueled", false)) != "":
 			return _refuse("overrun_fuel", "机械化突袭须先加油：%s" % unit_id)
 		var hex := str(unit.get("hex", ""))
-		if hex == "":
+		if SeriesOverrun.on_map_refusal(unit) != "":
 			return _refuse("overrun_attacker", "突袭攻方不在盘面：%s" % unit_id)
 		if origin == "":
 			origin = hex
-		elif origin != hex:
+		elif not SeriesOverrun.same_origin(origin, hex):
 			return _refuse("overrun_attacker", "突袭攻方必须从同一格出发")
-		if str(origins.get(unit_id, "")) != str(origins.get(str(raw_ids[0]), "")):
+		if SeriesOverrun.stack_start_refusal(origins, unit_id, str(raw_ids[0])) != "":
 			return _refuse("overrun_stack_start", "只有本阶段开始时就同堆的单位可以一起突袭")
 	var target := str(action.get("target", ""))
 	var neighbors: Dictionary = data.get("view", {}).get("mapGraph", {}).get("neighbors", {})
-	if target == "" or not (neighbors.get(origin, []) as Array).has(target):
-		return _refuse("overrun_target", "突袭目标须是与出发点相邻的一格")
-	if not _has_defender(units, actor, target):
+	var target_reason := SeriesOverrun.target_refusal(origin, target, neighbors,
+		_has_defender(units, actor, target))
+	if target_reason == "defender":
 		return _refuse("overrun_target", "突袭目标格须有敌战斗单位")
+	if target_reason != "":
+		return _refuse("overrun_target", "突袭目标须是与出发点相邻的一格")
 	var weather := "dry"
 	var weather_value: Variant = state.get("weather")
 	if weather_value is Dictionary:
 		weather = str((weather_value as Dictionary).get("ground", "dry"))
-	if weather == "thaw":
+	if SeriesOverrun.weather_refusal(weather) != "":
 		return _refuse("overrun_weather", "解冻天气禁止突袭")
 	var graph: Dictionary = data.get("view", {}).get("mapGraph", {})
 	for unit_id: String in seen:
 		var unit: Dictionary = units[unit_id]
 		var mobility := str(unit.get("mobility", "leg"))
 		var step: Variant = entry_cost(graph, origin, target, mobility, weather, data)
-		if not (step is int or step is float) or float(step) > COST:
+		if SeriesOverrun.entry_refusal(step) != "":
 			return _refuse("overrun_entry", "突袭进格成本须为数值且不超过 3 MP：%s" % unit_id)
 	return {"ok": true, "origin": origin, "target": target}
 

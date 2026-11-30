@@ -47,6 +47,7 @@ const OPTIONS := {
 ## 在这里登记条款，供作品层与用例追溯，不参与 resolve 的必需能力检查。
 const CLAUSES := {
 	"ground.zoc": {"source": "OCS v4.3 §4.5a", "window": "地面移动、补给追溯、撤退与反应"},
+	"overrun": {"source": "OCS v4.3 §8.0–§8.1", "window": "地面移动段与反应移动段"},
 }
 
 
