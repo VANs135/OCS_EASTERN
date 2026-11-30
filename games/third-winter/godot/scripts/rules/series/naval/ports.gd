@@ -27,13 +27,14 @@ static func port_capacity_t(port: Dictionary, ratios: Array = PORT_CAPACITY_RATI
 	if port.get("lstPort") == true:
 		return float(Constants.value_of("naval.lstPort.capacitySp")) * SP_T
 	var hits: int = clampi(int(port.get("hits", 0)), 0, port_max_hits())
-	var track: Array = port.get("damageTrack", [])
-	if not track.is_empty():
-		var index := mini(hits, track.size() - 1)
-		return float(track[index])
+	if port.has("damageTrack"):
+		var track: Array = port.get("damageTrack", [])
+		return float(track[hits]) if hits < track.size() else 0.0
 	var ratio := 0.0
 	if hits < ratios.size():
 		ratio = float(ratios[hits])
+	elif not ratios.is_empty():
+		ratio = float(ratios[ratios.size() - 1])
 	return roundf(float(port.get("printedCapacitySp", 0)) * SP_T * ratio)
 
 
@@ -43,34 +44,43 @@ static func port_capacity_sp(port: Dictionary, ratios: Array = PORT_CAPACITY_RAT
 
 ## 19.0a/4.5a：未抵消的敌方 ZOC 进入港口即关闭该港。
 static func port_shutdown(input: Dictionary) -> bool:
-	return input.get("rawEnemyZoc") == true
+	return input.get("enemyZoc") == true
 
 
 ## 19.0a：海运（shipping）即使 ZOC 被抵消也归零；港口补给（portSupply）在抵消后恢复。
 static func port_capacity_for_action(input: Dictionary) -> float:
+	var port: Dictionary = input.get("port", {})
 	var action := str(input.get("action", "sealift"))
 	var policy := "shipping" if action == "sealift" else "portSupply"
-	var raw: bool = input.get("rawEnemyZoc") == true
-	var negated: bool = input.get("zocNegated") == true
+	var raw: bool = input.get("enemyZoc") == true
+	var negated: bool = input.get("zocNegatedByFriendly") == true
 	if Zoc.zoc_affects(policy, raw, negated):
 		return 0.0
-	return port_capacity_t(input)
+	return port_capacity_t(port, input.get("ratios", PORT_CAPACITY_RATIO))
 
 
 ## 19.0a：装货与卸货共用容量；容量用满时仍允许一个单独战斗单位使用港口兜底。
 static func can_use_port_capacity(input: Dictionary) -> Dictionary:
 	var port: Dictionary = input.get("port", {})
-	var capacity_input: Dictionary = port.duplicate(true)
-	capacity_input["action"] = str(input.get("action", "sealift"))
-	capacity_input["rawEnemyZoc"] = input.get("rawEnemyZoc", false)
-	capacity_input["zocNegated"] = input.get("zocNegated", false)
-	var capacity_t := port_capacity_for_action(capacity_input)
+	var capacity_t := port_capacity_for_action({
+		"port": port,
+		"enemyZoc": input.get("enemyZoc", false),
+		"action": str(input.get("action", "sealift")),
+		"ratios": input.get("ratios", PORT_CAPACITY_RATIO),
+	})
+	if capacity_t <= 0.0:
+		var stopped := Verdict.reject("19.0a", "港口停运或容量为零")
+		stopped["capacityT"] = capacity_t
+		return stopped
 	var ledger: Dictionary = input.get("ledger", empty_port_ledger())
 	if ledger.get("singleUnitExceptionUsed") == true:
-		return Verdict.reject("19.0a", "该港本回合已使用过单战斗单位例外")
+		var reused := Verdict.reject("19.0a", "本阶段已使用单件超容例外")
+		reused["capacityT"] = capacity_t
+		return reused
 	var used := float(ledger.get("loadUsedT", 0)) + float(ledger.get("unloadUsedT", 0))
+	var remaining := capacity_t - used
 	var cargo_t := float(input.get("cargoT", 0))
-	if cargo_t <= capacity_t - used:
+	if cargo_t <= remaining:
 		var ok := Verdict.accept("19.0a")
 		ok["capacityT"] = capacity_t
 		ok["singleUnitException"] = false
@@ -80,7 +90,9 @@ static func can_use_port_capacity(input: Dictionary) -> Dictionary:
 		exception["capacityT"] = capacity_t
 		exception["singleUnitException"] = true
 		return exception
-	return Verdict.reject("19.0a", "港口容量不足")
+	var full := Verdict.reject("19.0a", "超过港口本阶段剩余容量")
+	full["capacityT"] = capacity_t
+	return full
 
 
 ## 19.0a：装货与卸货分别记账；单战斗单位例外一次性。
@@ -138,10 +150,9 @@ static func port_after_repair(port: Dictionary, input: Dictionary = {}) -> Dicti
 	return {"port": next, "spSpent": int(input.get("spCost", 1))}
 
 
-## 19.0e / 9.14h：夺取后命中是否重置、容量与补给源资格是否恢复，原文未明说，登记留白。
+## 19.0e / 9.14h：夺取只改变控制方；命中／容量是否重置原文未说明，保留原值并登记留白。
 static func port_after_capture(port: Dictionary, control: String) -> Dictionary:
 	var next: Dictionary = port.duplicate(true)
-	next["hits"] = 0
 	next["control"] = control
 	return {"port": next, "blank": "port-capture-reset"}
 

@@ -70,7 +70,8 @@ static func anti_ship_volley_strength(attackers: Array, defense: float = 1.0) ->
 
 
 ## OCS 18.3c：舰船目标由攻击方选择；OCS 18.3c-D：登陆艇随机，且整堆合并视为一个单独舰船。
-static func anti_ship_target_rule(kind: String) -> Dictionary:
+static func anti_ship_target_rule(input: Dictionary) -> Dictionary:
+	var kind := str(input.get("kind", ""))
 	if kind == "ship" or kind == "carrier":
 		return {"selectBy": "attacker"}
 	return {"selectBy": "random", "consolidatedAsOneShip": true}

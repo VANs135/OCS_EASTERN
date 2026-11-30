@@ -1,174 +1,142 @@
 extends RefCounted
 
-## OCS v4.3 §19.0a–f 港口与海运。
-## TypeScript 对照：packages/series/tests/naval-ports.test.mjs 与 naval-sealift.test.mjs。
+## OCS v4.3 §19.0a–e 港口容量、伤害、修理与补给源；§18.4f LST 港口。
+## TypeScript 对照：packages/series/tests/naval-ports.test.mjs（9 条，逐条对应）。
 
 const Ports := preload("res://scripts/rules/series/naval/ports.gd")
-const Sealift := preload("res://scripts/rules/series/naval/sealift.gd")
 
 
 static func run(ctx: Dictionary) -> void:
 	var expect: Callable = ctx.expect
 	_test_capacity(expect)
-	_test_capacity_units(expect)
+	_test_damage_track(expect)
 	_test_shutdown(expect)
+	_test_shared_capacity(expect)
 	_test_single_unit(expect)
-	_test_ledger(expect)
-	_test_hits(expect)
-	_test_reduce(expect)
-	_test_repair(expect)
 	_test_supply_sources(expect)
+	_test_reduce_repair(expect)
+	_test_capture(expect)
 	_test_port_kind(expect)
-	_test_sealift_cost(expect)
-	_test_can_sealift(expect)
-	_test_sealift_ledger(expect)
 
 
-## 19.0a：容量 = 印值 SP × 4T × 降容比例；命中 4 次后约 1/5；LST 港口固定 1SP。
+## 19.0b：命中 0–4 按 100/80/60/40/20% 降容并取整到最近 T；上限 4。
 static func _test_capacity(expect: Callable) -> void:
-	expect.call(Ports.port_capacity_t({"printedCapacitySp": 4}) == 16, "无命中 4SP = 16T")
-	expect.call(Ports.port_capacity_t({"printedCapacitySp": 4, "hits": 2}) == 10, "命中 2 次降至 10T")
-	expect.call(Ports.port_capacity_t({"printedCapacitySp": 4, "hits": 4}) == 3, "命中上限降至 3T")
-	expect.call(Ports.port_capacity_t({"printedCapacitySp": 9, "lstPort": true}) == 4, "LST 港口固定 1SP")
-
-
-## 19.0a：SP 容量按 4T/SP 换算，允许半 SP。
-static func _test_capacity_units(expect: Callable) -> void:
-	expect.call(Ports.port_capacity_sp({"printedCapacitySp": 1}) == 1, "1SP 港口为 1SP")
-	expect.call(Ports.port_capacity_sp({"printedCapacitySp": 1, "hits": 2}) == 0.5,
-		"命中 2 次的 1SP 港口为 0.5SP")
-
-
-## 19.0a/4.5a：敌 ZOC 关闭港口；海运豁免未抵消 ZOC，港口补给不豁免。
-static func _test_shutdown(expect: Callable) -> void:
-	expect.call(Ports.port_shutdown({"rawEnemyZoc": true}), "敌 ZOC 关闭港口")
-	var shipping := Ports.port_capacity_for_action({"printedCapacitySp": 4, "action": "sealift",
-		"rawEnemyZoc": true, "zocNegated": true})
-	expect.call(shipping == 0, "海运不受抵消后 ZOC 影响但仍归零")
-	var supply := Ports.port_capacity_for_action({"printedCapacitySp": 4, "action": "trace",
-		"rawEnemyZoc": true, "zocNegated": true})
-	expect.call(supply == 16, "港口补给在 ZOC 被抵消后恢复容量")
-
-
-## 19.0a：容量用满时，仍允许一个单独战斗单位使用港口。
-static func _test_single_unit(expect: Callable) -> void:
-	var empty := Ports.empty_port_ledger()
-	var exception := Ports.can_use_port_capacity({"port": {"printedCapacitySp": 1},
-		"ledger": empty, "cargoT": 4.5, "cargoIsSingleCombatUnit": true})
-	expect.call(exception.ok and exception.singleUnitException == true, "单战斗单位例外放行")
-	expect.call(not Ports.can_use_port_capacity({"port": {"printedCapacitySp": 1},
-		"ledger": empty, "cargoT": 5, "cargoIsSingleCombatUnit": false}).ok, "超出容量拒绝")
-	expect.call(not empty.singleUnitExceptionUsed, "判定不改写原账本")
-
-
-## 19.0a：装货与卸货分别记账，单单位例外一次性。
-static func _test_ledger(expect: Callable) -> void:
-	var loaded := Ports.port_ledger_after_usage(Ports.empty_port_ledger(),
-		{"direction": "load", "cargoT": 3})
-	expect.call(loaded.loadUsedT == 3 and loaded.unloadUsedT == 0, "装货记 loadUsedT")
-	var both := Ports.port_ledger_after_usage(loaded, {"direction": "unload", "cargoT": 1})
-	expect.call(both.loadUsedT == 3 and both.unloadUsedT == 1, "卸货记 unloadUsedT")
-	var exception := Ports.port_ledger_after_usage(both, {"direction": "load", "cargoT": 0,
-		"singleUnitException": true})
-	expect.call(exception.singleUnitExceptionUsed, "单单位例外记账")
-
-
-## 19.0b：命中上限 4，超过夹取。
-static func _test_hits(expect: Callable) -> void:
+	expect.call(Ports.port_capacity_t(_port()) == 4, "无命中 1SP = 4T")
+	expect.call(Ports.port_capacity_t(_port({"hits": 1})) == 3, "命中 1 次约 3T")
+	expect.call(Ports.port_capacity_t(_port({"hits": 2})) == 2, "命中 2 次约 2T")
+	expect.call(Ports.port_capacity_t(_port({"hits": 3})) == 2, "命中 3 次约 2T")
+	expect.call(Ports.port_capacity_t(_port({"hits": 4})) == 1, "命中上限约 1T")
+	expect.call(Ports.port_capacity_sp(_port({"hits": 2})) == 0.5, "命中 2 次为 0.5SP")
 	expect.call(Ports.port_max_hits() == 4, "港口命中上限 4")
-	expect.call(Ports.port_after_hits({"hits": 0}, 2).hits == 2, "命中累计")
-	expect.call(Ports.port_after_hits({"hits": 2}, 9).hits == 4, "命中超过上限夹取")
+	expect.call(Ports.port_after_hits(_port(), 9).hits == 4, "命中超过上限夹取")
 
 
-## 19.0c：移动阶段由未移动的 1RE+ 战斗单位或工兵降容。
-static func _test_reduce(expect: Callable) -> void:
+## 19.0b：有专属伤害记录轨的港口按记录轨，不用通用百分比。
+static func _test_damage_track(expect: Callable) -> void:
+	var tracked := _port({"printedCapacitySp": 5, "hits": 2,
+		"damageTrack": [10, 8, 6, 4, 2]})
+	expect.call(Ports.port_capacity_t(tracked) == 6, "记录轨按命中取 6T")
+
+
+## 19.0a：港口格敌方 ZOC 停运容量为 0；追溯补给可用己方单位抵消，海运不可抵消。
+static func _test_shutdown(expect: Callable) -> void:
+	expect.call(Ports.port_shutdown({"enemyZoc": true}), "敌 ZOC 关闭港口")
+	expect.call(Ports.port_capacity_for_action({"port": _port(), "enemyZoc": true,
+		"action": "sealift"}) == 0, "海运遇敌 ZOC 容量归零")
+	expect.call(Ports.port_capacity_for_action({"port": _port(), "enemyZoc": true,
+		"zocNegatedByFriendly": true, "action": "sealift"}) == 0, "海运不可被抵消")
+	expect.call(Ports.port_capacity_for_action({"port": _port(), "enemyZoc": true,
+		"zocNegatedByFriendly": true, "action": "trace"}) == 4, "抵消后追溯补给恢复 4T")
+	expect.call(Ports.port_capacity_for_action({"port": _port(), "enemyZoc": true,
+		"action": "trace"}) == 0, "未抵消的追溯补给归零")
+
+
+## 19.0a：装载与卸载共用一个阶段额度，不能同时装满同一 T。
+static func _test_shared_capacity(expect: Callable) -> void:
+	var ledger := Ports.port_ledger_after_usage(Ports.empty_port_ledger(),
+		{"direction": "load", "cargoT": 4})
+	expect.call(Ports.can_use_port_capacity({"port": _port({"printedCapacitySp": 2}),
+		"ledger": ledger, "cargoT": 4, "direction": "unload"}).ok, "装 4T 后仍可卸 4T")
+	expect.call(not Ports.can_use_port_capacity({"port": _port({"printedCapacitySp": 2}),
+		"ledger": ledger, "cargoT": 5, "direction": "unload"}).ok, "装 4T 后不能再卸 5T")
+	expect.call(not Ports.can_use_port_capacity({"port": _port({"printedCapacitySp": 1}),
+		"ledger": ledger, "cargoT": 1, "direction": "unload"}).ok, "1SP 港口装 4T 后无余额")
+
+
+## 19.0a：容量 >0 时可单体超容一次，且该阶段不能再做其他装卸。
+static func _test_single_unit(expect: Callable) -> void:
+	var allowed := Ports.can_use_port_capacity({"port": _port(), "ledger": Ports.empty_port_ledger(),
+		"cargoT": 6, "cargoIsSingleCombatUnit": true, "direction": "load"})
+	expect.call(allowed.ok and allowed.singleUnitException == true, "单体超容例外放行")
+	var ledger := Ports.port_ledger_after_usage(Ports.empty_port_ledger(),
+		{"direction": "load", "cargoT": 6, "singleUnitException": true})
+	expect.call(not Ports.can_use_port_capacity({"port": _port(), "ledger": ledger,
+		"cargoT": 1, "direction": "unload"}).ok, "例外使用后不能再装卸")
+	expect.call(not Ports.can_use_port_capacity({"port": _port(), "ledger": Ports.empty_port_ledger(),
+		"cargoT": 6, "cargoIsSingleCombatUnit": false, "direction": "load"}).ok, "非单体不能超容")
+
+
+## 19.0e：补给源须由剧本指定；容量 <1SP 或停运则失去资格。
+static func _test_supply_sources(expect: Callable) -> void:
+	var listed := _port({"hex": "p", "isSupplySource": true})
+	expect.call(Ports.port_supply_source_hexes([listed]) == ["p"], "指定港口作为补给源")
+	expect.call(Ports.port_supply_source_hexes([listed,
+		_port({"hex": "q", "isSupplySource": false})]) == ["p"], "未指定港口不算补给源")
+	expect.call(Ports.port_supply_source_hexes([_port({"isSupplySource": true, "hits": 1})]).is_empty(),
+		"容量 <1SP 失去资格")
+	expect.call(Ports.port_supply_source_hexes([listed], {
+		"enemyZocAt": func(_port_value: Dictionary) -> bool: return true}).is_empty(),
+		"停运失去资格")
+	expect.call(Ports.port_supply_source_hexes([listed], {
+		"enemyZocAt": func(_port_value: Dictionary) -> bool: return true,
+		"negatedAt": func(_port_value: Dictionary) -> bool: return true}) == ["p"],
+		"ZOC 被抵消后恢复资格")
+
+
+## 19.0c/d：主动缩减与修理：仅移动阶段、每港每回合一次、修理 1SP。
+static func _test_reduce_repair(expect: Callable) -> void:
+	var rival := {"re": 1, "mode": "combat", "moved": false}
+	expect.call(Ports.can_reduce_port({"phase": "movement", "unit": rival}).ok, "1RE 战斗单位可降容")
+	expect.call(not Ports.can_reduce_port({"phase": "reaction", "unit": rival}).ok, "反应阶段不能降容")
+	expect.call(not Ports.can_reduce_port({"phase": "movement",
+		"unit": {"re": 0, "mode": "combat", "moved": false}}).ok, "0RE 非工兵不能降容")
+	expect.call(not Ports.can_reduce_port({"phase": "movement",
+		"unit": {"re": 1, "mode": "combat", "moved": true}}).ok, "移动过的单位不能降容")
+	expect.call(not Ports.can_reduce_port({"phase": "movement", "unit": rival,
+		"reducedThisTurn": true}).ok, "每港口每回合一次")
 	expect.call(Ports.can_reduce_port({"phase": "movement",
-		"unit": {"re": 2, "mode": "combat"}}).ok, "战斗单位可降容")
-	expect.call(not Ports.can_reduce_port({"phase": "movement",
-		"unit": {"re": 2, "mode": "move"}}).ok, "移动模式不能降容")
-	expect.call(not Ports.can_reduce_port({"phase": "movement",
-		"unit": {"re": 0, "mode": "combat"}}).ok, "0RE 非工兵不能降容")
-	expect.call(Ports.can_reduce_port({"phase": "movement",
-		"unit": {"re": 0, "mode": "combat", "engineer": true}}).ok, "工兵可降容")
-	expect.call(not Ports.can_reduce_port({"phase": "movement",
-		"unit": {"re": 2, "mode": "combat", "moved": true}}).ok, "移动过的单位不能降容")
-	expect.call(not Ports.can_reduce_port({"phase": "movement", "reducedThisTurn": true,
-		"unit": {"re": 2, "mode": "combat"}}).ok, "每港口每回合一次")
-
-
-## 19.0d：工兵 + 1SP 在移动阶段修理，命中减 1。
-static func _test_repair(expect: Callable) -> void:
+		"unit": {"re": 0, "mode": "move", "moved": false, "engineer": true}}).ok, "工兵不受 RE 与模式限制")
 	expect.call(Ports.can_repair_port({"phase": "movement", "engineer": true,
-		"spAvailable": 1}).ok, "工兵与 SP 齐备可修理")
+		"spAvailable": 1}).ok, "工兵 + 1SP 可修理")
 	expect.call(not Ports.can_repair_port({"phase": "movement", "engineer": false,
-		"spAvailable": 1}).ok, "无工兵拒绝")
+		"spAvailable": 1}).ok, "无工兵不能修理")
 	expect.call(not Ports.can_repair_port({"phase": "movement", "engineer": true,
-		"spAvailable": 0}).ok, "无 SP 拒绝")
+		"spAvailable": 0}).ok, "无 SP 不能修理")
 	expect.call(not Ports.can_repair_port({"phase": "movement", "engineer": true,
-		"spAvailable": 1, "repairedThisTurn": true}).ok, "每港口每回合一次")
-	var repaired := Ports.port_after_repair({"hits": 2}, {})
+		"spAvailable": 1, "repairedThisTurn": true}).ok, "每港口每回合一次修理")
+	expect.call(not Ports.can_repair_port({"phase": "exploitation", "engineer": true,
+		"spAvailable": 1}).ok, "非移动阶段不能修理")
+	var repaired := Ports.port_after_repair(_port({"hits": 2}))
 	expect.call(repaired.port.hits == 1 and repaired.spSpent == 1, "修理后命中 -1 并耗 1SP")
 
 
-## 19.0e：健康且未被关闭的港口可作为补给源；9.14h 夺取重置需留白。
-static func _test_supply_sources(expect: Callable) -> void:
-	var ports := [
-		{"hex": "a", "printedCapacitySp": 1, "isSupplySource": true},
-		{"hex": "b", "printedCapacitySp": 2, "isSupplySource": true},
-		{"hex": "c", "printedCapacitySp": 0, "isSupplySource": true},
-		{"hex": "d", "printedCapacitySp": 4, "isSupplySource": true, "enemyZoc": true},
-		{"hex": "e", "printedCapacitySp": 2, "isSupplySource": true, "negated": true},
-	]
-	var sources := Ports.port_supply_source_hexes(ports, {
-		"enemyZocAt": func(port: Dictionary) -> bool: return port.get("enemyZoc") == true,
-		"negatedAt": func(port: Dictionary) -> bool: return port.get("negated") == true,
-	})
-	expect.call(sources == ["a", "b", "e"], "补给源按容量与 ZOC 过滤")
-	var captured := Ports.port_after_capture({"hits": 2, "control": "axis"}, "soviet")
-	expect.call(captured.port.hits == 0 and captured.port.control == "soviet"
-		and captured.blank == "port-capture-reset", "夺取重置登记留白")
+## 9.14h：夺取港口控制方变更；命中/容量是否重置原文未说，保留原值并登记留白。
+static func _test_capture(expect: Callable) -> void:
+	var captured := Ports.port_after_capture(_port({"hits": 2}), "soviet")
+	expect.call(captured.port.control == "soviet", "控制方变更")
+	expect.call(captured.port.hits == 2, "命中保留原值")
+	expect.call(captured.blank == "port-capture-reset", "重置问题登记留白")
 
 
-## 18.4f：LST 港口不可轰炸，敌军进入即摧毁。
+## 18.4f：LST 港口不可轰炸，敌方可攻击单位进入即摧毁。
 static func _test_port_kind(expect: Callable) -> void:
-	expect.call(Ports.port_is_bombardable({}), "普通港口可轰炸")
+	expect.call(Ports.port_is_bombardable({"lstPort": false}), "普通港口可轰炸")
 	expect.call(not Ports.port_is_bombardable({"lstPort": true}), "LST 港口不可轰炸")
 	expect.call(Ports.lst_port_destroyed_on_enemy_entry({"lstPort": true}), "LST 港口敌军进入即毁")
-	expect.call(not Ports.lst_port_destroyed_on_enemy_entry({}), "普通港口不适用")
+	expect.call(not Ports.lst_port_destroyed_on_enemy_entry({"lstPort": false}), "普通港口不适用")
 
 
-## 19.0f：海运按 4.7 RE 当量计费。
-static func _test_sealift_cost(expect: Callable) -> void:
-	expect.call(Sealift.sealift_cost([{"kind": "sp", "amount": 1.5},
-		{"kind": "transportPoint", "size": 2},
-		{"kind": "unit", "re": 3, "mobility": "leg", "moveMa": 4}]) == 5.0, "海运当量 5")
-
-
-## 19.0f：只在移动阶段、两港可用、不涉敌 ZOC、不超两港容量。
-static func _test_can_sealift(expect: Callable) -> void:
-	var base := {"phase": "movement", "loadingPortUsable": true, "unloadingPortUsable": true,
-		"loadingPortCapacityT": 10, "unloadingPortCapacityT": 10,
-		"rawEnemyZoc": false, "zocNegated": false, "enemyCombatAtEndpoint": false,
-		"cargo": [{"kind": "sp", "amount": 4}]}
-	expect.call(Sealift.can_sealift(base).ok, "合规海运")
-	expect.call(not Sealift.can_sealift(_with(base, "phase", "combat")).ok, "只在移动阶段")
-	expect.call(not Sealift.can_sealift(_with(base, "loadingPortUsable", false)).ok, "装货港不可用拒绝")
-	expect.call(not Sealift.can_sealift(_with(base, "unloadingPortUsable", false)).ok, "卸货港不可用拒绝")
-	expect.call(not Sealift.can_sealift(_with(base, "rawEnemyZoc", true)).ok, "敌 ZOC 阻断海运")
-	expect.call(not Sealift.can_sealift(_with(base, "enemyCombatAtEndpoint", true)).ok, "终点有敌战斗单位拒绝")
-	expect.call(not Sealift.can_sealift(_with(base, "loadingPortCapacityT", 3)).ok, "超装货港容量拒绝")
-
-
-## 19.0f：海运账本分别记录装/卸，使用量按当量累计。
-static func _test_sealift_ledger(expect: Callable) -> void:
-	var loaded := Sealift.sealift_ledger_after(Sealift.empty_sealift_ledger(),
-		{"direction": "load", "cost": 5})
-	var both := Sealift.sealift_ledger_after(loaded, {"direction": "unload", "cost": 2})
-	expect.call(both.loadUsedT == 5 and both.unloadUsedT == 2, "海运装/卸分别记账")
-	expect.call(Sealift.sealift_used_after(0, 3) == 3, "海运使用量累计")
-
-
-static func _with(source: Dictionary, key: String, value: Variant) -> Dictionary:
-	var copy := source.duplicate(true)
-	copy[key] = value
-	return copy
+static func _port(patch := {}) -> Dictionary:
+	var port := {"hex": "p", "control": "axis", "printedCapacitySp": 1, "hits": 0}
+	port.merge(patch, true)
+	return port
