@@ -86,8 +86,8 @@ static func _test_nine_status(expect: Callable) -> void:
 	var entry := Registry.scenario("09-kirovograd-armor-defense")
 	expect.call(entry.ok, "登记表包含剧本 09")
 	if entry.ok:
-		expect.call(not bool(entry.value.playable), "09 的 Godot 作品层入口尚未接通")
-		expect.call(str(entry.value.dataStatus) == "declared", "09 的 Godot 数据面仍为 declared")
+		expect.call(bool(entry.value.playable), "09 的 Godot 作品层入口已接通")
+		expect.call(str(entry.value.dataStatus) == "wired", "09 的 Godot 数据面已接线")
 	var raw := FileAccess.get_file_as_string("res://../scenarios/09-kirovograd-armor-defense/scenario.json")
 	var manifest: Variant = JSON.parse_string(raw)
 	expect.call(manifest is Dictionary, "09 剧本清单可读")

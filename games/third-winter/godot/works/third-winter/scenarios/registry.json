@@ -110,8 +110,8 @@
     {
       "scenarioId": "09-kirovograd-armor-defense",
       "number": 9,
-      "playable": false,
-      "dataStatus": "declared",
+      "playable": true,
+      "dataStatus": "wired",
       "playArea": { "kind": "panel-window", "panel": "D", "columns": [1, 31], "rows": [23, 35] },
       "data": { "source": "external", "pack": "", "files": [] },
       "victory": { "rule": "vp_net" },
