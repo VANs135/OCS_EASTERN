@@ -19,6 +19,8 @@
 
 ## 已通过核验
 
+- [x] 2026-11-30，§15.2–§15.4、§13.8d 机场施工判定上提 Godot 通规。新增 `scripts/rules/series/airfield_work.gd`：修建/升级/降级/简易跑道的拒绝码、运输点费用与施工后等级；三级上限与 4T／3T／1T 取 `constants.gd` 的 `airbase.*` 契约常量，不在模块内写字面量。条款登记 `airbase.work`（`ruleset.gd` `CLAUSES`）。新增 `series_airfield_work_cases.gd`。Godot 六参数 **5486/5486**；第三冬 npm **726/730**（4 项均为外部数据库城市数/轨距/专规族计数漂移，本次只改 GDScript）；仓根 `check` 的 series **78/78**、probe-mini **6/6** 与边界检查通过，仅 third-winter 外部数据失败。
+
 - [x] 2026-11-30，§13.7a 编队追溯判定上提 Godot 通规。新增 `scripts/rules/series/formation.gd`：同编队成员没有全员共用来源时生成待选分组，保留成员顺序并排序来源；作品 `supply_phase.open_window` 只收集成员与 `direct:`／`hq:` 来源名，`splits` 由通规返回，删除作品内的共同来源枚举。条款登记 `formation.splitSources`（`ruleset.gd` `CLAUSES`）。新增 `series_formation_cases.gd`。Godot 六参数 **5450/5450**；第三冬 npm **727/730**（同 3 项外部数据城市数/轨距计数漂移）；仓根 `check` 的 series **78/78**、probe-mini **6/6** 通过，仅 third-winter 外部数据 3 项失败。
 
 - [x] 2026-11-30，§13.9 合并判定上提 Godot 通规。新增 `scripts/rules/series/consolidation.gd`：多步单位资格、同格同面同步分组键、留存步数与溢出损失、§13.9-2/3 编成互换、§13.9-4/§14.1b 飞机合并均为纯判定；作品 `dnieper_rebuild.gd` 只保留错误码、死堆/RVGK/档案检查与状态写入，`_consolidation_groups` 改用通规组键，`_consolidate` 改用通规留存步数。条款登记 `ground.consolidation`（`ruleset.gd` `CLAUSES`）。新增 `series_consolidation_cases.gd`。Godot 六参数 **5438/5438**；第三冬 npm **727/730**，3 项失败为外部数据库城市数 211≠210 与 01 轨距计数漂移，本次只改 GDScript；仓根 `check:boundaries` 通过。
