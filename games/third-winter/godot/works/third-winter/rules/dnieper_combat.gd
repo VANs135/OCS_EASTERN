@@ -177,17 +177,18 @@ static func _complete_cleanup(state: Dictionary, actor: String) -> Dictionary:
 	next.erase("groundMovement")
 	next.erase("lateTurnSegment")
 	next.erase("movementSegment")
+	DnieperVictory.settle_cleanup(next, actor)
+	var sudden := DnieperVictory.sudden_death(DnieperVictory.score(next))
+	if sudden != "":
+		return Result.success(DnieperVictory.finish(next, sudden, "sudden-death"))
 	if phasing == first:
 		# 第一玩家清理后交给第二玩家：从飞机整备开始，不跳增援与补给。
 		next.cursor = {"first": first, "phasing": _opponent(first), "phase": "aircraft-refit"}
 	else:
 		# 第二玩家清理后进回合末，下一回合重新从天气判定开始。
-		var sudden := DnieperVictory.sudden_death(int(next.get("vp", 0)))
-		if sudden != "":
-			return Result.success(DnieperVictory.finish(next, sudden, "sudden-death"))
 		# TTW 5.0：第 63 回合（1944-04-26）打完即按 VP 判定胜负。
 		if int(next.get("turn", 1)) >= int(next.get("totalTurns", 63)):
-			var winner := DnieperVictory.result_for(int(next.get("vp", 0)))
+			var winner := DnieperVictory.result_for(DnieperVictory.score(next))
 			return Result.success(DnieperVictory.finish(next, winner, "turn-63"))
 		next["turn"] = int(next.get("turn", 1)) + 1
 		# 事件给的 KG 修正只作用于本回合。

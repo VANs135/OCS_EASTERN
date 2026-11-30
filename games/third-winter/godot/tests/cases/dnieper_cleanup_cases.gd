@@ -71,6 +71,35 @@ static func run(ctx: Dictionary) -> void:
 		expect.call(str(record.state.get("when", {}).get("date", "")) != date_before,
 			"新游戏回合推进日期")
 		expect.call(not record.state.has("weather"), "新回合作废上一回合天气")
+	_check_poltava_vp(expect, data)
+
+
+static func _check_poltava_vp(expect: Callable, data: Dictionary) -> void:
+	var created := DnieperCampaign.create_record(data.opening, 9.0, data.campaign)
+	var record: Dictionary = created.value
+	var state: Dictionary = record.state
+	state.cursor = {"first": "soviet", "phasing": "soviet", "phase": "cleanup"}
+	state.turn = 4
+	state.when.date = "1943-10-05"
+	state.opening.units["test:poltava"] = {"side": "axis", "combat": true, "hex": "B41.6"}
+	var action := {"type": "complete-campaign-cleanup"}
+	var done := _submit(record, data, "soviet", action)
+	expect.call(done.ok, done.get("errorMessage", "苏军清整结算波尔塔瓦"))
+	if not done.ok:
+		return
+	var after: Dictionary = done.value.record.state
+	var vp: Dictionary = after.campaign.vp
+	expect.call(vp.sources.size() == 14 and vp.score == -1 and vp.ledger.size() == 1
+		and vp.ledger[0].source == "occupation_timed", "VP 账本读取来源并记波尔塔瓦 −1")
+	after.cursor = {"first": "soviet", "phasing": "soviet", "phase": "cleanup"}
+	var repeat := _submit(done.value.record, data, "soviet", action)
+	expect.call(repeat.ok and repeat.value.record.state.campaign.vp.score == -1,
+		"单次来源重复进入窗口也只记一次")
+	state.campaign.vp.score = -1
+	var sudden := _submit(record, data, "soviet", action)
+	expect.call(sudden.ok and sudden.value.record.state.victory.winner == "axis"
+		and sudden.value.record.state.victory.vp == -2,
+		"清整记分触发立即突然死亡")
 
 
 static func _record(data: Dictionary) -> Dictionary:

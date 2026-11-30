@@ -189,10 +189,13 @@ const asNumber = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null
 
 // TTW SR §1.9, Common and Rare Events. These printed awards are added to the main table.
-const replacementEventEffects = {
+const campaignEventEffects = {
   'C-11': [{ kind: 'replacement', side: 'axis', air: 2 }],
+  'C-16': [{ kind: 'autoInitiative', side: 'lastFirst', when: 'this' }],
   'C-26': [{ kind: 'replacement', side: 'soviet', air: 2 }],
   'C-35': [{ kind: 'aircraft-arrival', side: 'soviet', ref: 'Sov B-25' }],
+  'C-63-64': [{ kind: 'kgReaction', delta: 1 }],
+  'C-65-66': [{ kind: 'kgReaction', lock: true }],
   'R-13-14': [{ kind: 'replacement', side: 'axis', pax: 5 },
     { kind: 'replacement', side: 'axis', ally: 3, requiresAxisRomania: true }],
   'R-15': [{ kind: 'replacement', side: 'axis', pax: 8, air: 1 },
@@ -204,7 +207,7 @@ const replacementEventEffects = {
 function campaignEventRows(rows: readonly TtwRandomEvent[]) {
   return rows.map((row) => ({
     ...row,
-    effects: (replacementEventEffects as Record<string, object[]>)[row.id] ??
+    effects: (campaignEventEffects as Record<string, object[]>)[row.id] ??
       [{ kind: 'unimplemented-event', id: row.id }],
   }))
 }

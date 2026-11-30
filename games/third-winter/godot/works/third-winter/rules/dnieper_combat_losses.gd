@@ -6,6 +6,7 @@ extends RefCounted
 
 const Result := preload("res://scripts/core/result.gd")
 const Rng := preload("res://scripts/core/rng.gd")
+const Victory := preload("res://works/third-winter/rules/dnieper_victory.gd")
 
 const ARMY_HQ_DESTROYED_VP := 1
 const ARMY_GROUP_HQ_DESTROYED_VP := 2
@@ -26,7 +27,6 @@ static func current_re_after(unit: Dictionary, losses: int) -> int:
 static func apply(state: Dictionary, allocation: Dictionary) -> Dictionary:
 	var next: Dictionary = state.duplicate(true)
 	var units: Dictionary = next.get("opening", {}).get("units", {})
-	var vp := int(next.get("sovietVp", 0))
 	var recoveries: Array = (next.get("hqRecoveries", []) as Array).duplicate(true)
 	var destroyed: Array = (next.get("destroyedUnits", []) as Array).duplicate(true)
 	var rng: Dictionary = next.get("rng", {})
@@ -49,10 +49,10 @@ static func apply(state: Dictionary, allocation: Dictionary) -> Dictionary:
 		var kind := str(unit.get("hqKind", ""))
 		if str(unit.get("side", "")) == "axis" and str(unit.get("kind", "")) == "hq":
 			if kind in ARMY_GROUP_HQ_KINDS:
-				vp += ARMY_GROUP_HQ_DESTROYED_VP
+				Victory.credit(next, "ag_south_hq_destroyed", ARMY_GROUP_HQ_DESTROYED_VP, unit_id)
 				recoveries.append(_recovery(unit_id, unit, kind, "free-rebuild", 0, next))
 			elif kind in ARMY_HQ_KINDS:
-				vp += ARMY_HQ_DESTROYED_VP
+				Victory.credit(next, "hq_eliminated", ARMY_HQ_DESTROYED_VP, unit_id)
 				recoveries.append(_recovery(unit_id, unit, kind, "free-rebuild", 0, next))
 			elif kind in CORPS_HQ_KINDS:
 				var draw: Dictionary = Rng.roll_die(rng)
@@ -70,7 +70,6 @@ static func apply(state: Dictionary, allocation: Dictionary) -> Dictionary:
 		destroyed.append({"id": unit_id, "definition": str(unit.get("definition", "")),
 			"side": str(unit.get("side", "")), "kind": str(unit.get("kind", "")),
 			"turn": int(next.get("turn", 1))})
-	next["sovietVp"] = vp
 	next["hqRecoveries"] = recoveries
 	next["destroyedUnits"] = destroyed
 	next["rng"] = rng

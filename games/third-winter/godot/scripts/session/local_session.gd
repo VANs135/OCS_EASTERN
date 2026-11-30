@@ -34,8 +34,7 @@ var _command_count: int = 0
 static func open(data: Dictionary, seed: float) -> Dictionary:
 	var opening: Dictionary
 	if _is_dnieper(data):
-		opening = DnieperOpening.create_record(data.opening, seed,
-			data.get("campaign", {}).get("replacementPools", {}))
+		opening = DnieperOpening.create_record(data.opening, seed, data.get("campaign", {}))
 	else:
 		opening = ScorpionOpening.create_record(data.opening, seed)
 	if not opening.ok:

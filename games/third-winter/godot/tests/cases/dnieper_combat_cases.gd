@@ -431,12 +431,14 @@ static func _check_losses(expect: Callable, data: Dictionary) -> void:
 			break
 	expect.call(hq != "", "01 数据里有轴心 Army HQ")
 	if hq != "":
-		var vp_before := int(state.get("sovietVp", 0))
+		var vp_before := int(state.campaign.vp.score)
 		var killed := DnieperCombatLosses.apply(state, {hq: int(state.opening.units[hq].printedSteps)})
 		expect.call(killed.ok, killed.get("errorMessage", "HQ 可整枚消灭"))
 		if killed.ok:
 			expect.call(str(killed.value.opening.units[hq].hex) == "", "被消灭 HQ 离开地图")
-			expect.call(int(killed.value.sovietVp) == vp_before + 1, "歼灭 Army HQ 记 1 VP")
+			var vp: Dictionary = killed.value.campaign.vp
+			expect.call(int(vp.score) == vp_before + 1 and vp.ledger.back().source == "hq_eliminated",
+				"歼灭 Army HQ 向终局账本计 1 VP")
 			expect.call((killed.value.hqRecoveries as Array).size() == 1, "写入 HQ 恢复记录")
 
 
@@ -446,7 +448,6 @@ static func _record(data: Dictionary) -> Dictionary:
 	record.state.cursor = {"first": "soviet", "phasing": "soviet", "phase": "combat"}
 	record.state.lateTurnSegment = "shooting"
 	record.state.weather = {"ground": "dry", "flight": "normal"}
-	record.state["sovietVp"] = 0
 	return record
 
 

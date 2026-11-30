@@ -2,9 +2,7 @@ extends RefCounted
 
 ## TTW 1.9 — 随机事件结算：按首骰类别（1–4 普通、5 稀有）与 d66 查表，结算一次性与前置，
 ## 写事件日志，然后进入先手段（第 1 回合直接进飞机整备）。
-## 01 数据包尚无事件表；表体由数据线补入 `view.events`，缺失时只记日志、不改盘。
-## 目前可直接结算的效果原语：autoInitiative、kgReaction、vp、supply、eventFlag、noEvent、note；
-## 其余效果原语原样记入 pending，不静默丢弃。
+## 表体取自 01 数据包的 campaign.events.table。缺少规则入口的效果保留在 pending。
 
 const Result := preload("res://scripts/core/result.gd")
 const DnieperVictory := preload("res://works/third-winter/rules/dnieper_victory.gd")
@@ -53,6 +51,7 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 				log.applied = effects.applied
 				log.pending = effects.pending
 				if not log.pending.is_empty():
+					log.outcome = "pending" if log.applied.is_empty() else "partially-settled"
 					_record_pending(next, log)
 				if max_uses > 0:
 					used[key] = int(next.get("turn", 1))
@@ -62,7 +61,7 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	var history: Array = next.get("eventLog", [])
 	history.append(log)
 	next["eventLog"] = history
-	var sudden := DnieperVictory.sudden_death(int(next.get("vp", 0)))
+	var sudden := DnieperVictory.sudden_death(DnieperVictory.score(next))
 	if sudden != "":
 		next = DnieperVictory.finish(next, sudden, "sudden-death")
 		return Result.success(next)
@@ -115,6 +114,12 @@ static func _preconditions_ok(state: Dictionary, entry: Dictionary) -> Dictionar
 		if not (entry.flight as Array).has(str(weather.get("flight", ""))):
 			return {"ok": false, "reason": "precondition-weather"}
 	var extra: Variant = entry.get("preconditions")
+	if extra is Array:
+		var date := str(state.get("when", {}).get("date", ""))
+		if extra.has("year:1944") and not date.begins_with("1944"):
+			return {"ok": false, "reason": "precondition-year"}
+		if extra.has("rumania:not-surrendered") and bool(state.get("rumaniaSurrendered", false)):
+			return {"ok": false, "reason": "precondition-surrendered"}
 	if extra is Dictionary:
 		for name: String in extra:
 			if not name in ["fromTurn", "toTurn", "ground", "flight"]:
@@ -158,7 +163,7 @@ static func _apply_effects(state: Dictionary, entry: Dictionary) -> Dictionary:
 			applied.append(effect.duplicate(true))
 		elif kind == "vp":
 			var delta := int(effect.get("delta", 0))
-			state["vp"] = int(state.get("vp", 0)) + delta
+			DnieperVictory.credit(state, str(effect.get("source", "event")), delta, str(entry.get("id", "")))
 			applied.append(effect.duplicate(true))
 		elif kind == "replacement":
 			var side := str(effect.get("side", ""))

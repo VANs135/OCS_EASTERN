@@ -27,7 +27,7 @@ const SEAT := "soviet"
 const DATE := "1943-09-26"
 
 
-static func create_record(facts: Dictionary, seed: float, replacement_pools: Dictionary = {}) -> Dictionary:
+static func create_record(facts: Dictionary, seed: float, campaign_data: Dictionary = {}) -> Dictionary:
 	var opening := {
 		"seat": SEAT,
 		"rng": {},
@@ -59,8 +59,9 @@ static func create_record(facts: Dictionary, seed: float, replacement_pools: Dic
 		"preTurnRolls": [],
 		"ferries": [],
 		"supplyDumps": _opening_dumps(facts.get("dumps", {})),
-		"campaign": {"replacementPools": ReplacementBank.initial(replacement_pools)},
-		"vp": int(facts.get("vp", 0)),
+		"campaign": {
+			"replacementPools": ReplacementBank.initial(campaign_data.get("replacementPools", {})),
+			"vp": DnieperVictory.initial(int(facts.get("vp", 0)), campaign_data.get("vp", {}))},
 		"totalTurns": int(facts.get("turns", 63)),
 	}
 	return Result.success(CommandLog.create_record(state))
@@ -84,7 +85,12 @@ static func _opening_dumps(dumps: Dictionary) -> Dictionary:
 static func submit(record: Dictionary, seat: String, command: Dictionary, data: Dictionary = {}) -> Dictionary:
 	return CommandLog.accept_command(record, seat, command,
 		func(state: Dictionary, actor: String, action: Dictionary) -> Dictionary:
-			return apply(state, actor, action, data))
+			var settled := apply(state, actor, action, data)
+			if settled.ok and settled.value.get("cursor", {}).get("phase") != "ended":
+				var winner := DnieperVictory.sudden_death(DnieperVictory.score(settled.value))
+				if winner != "":
+					settled.value = DnieperVictory.finish(settled.value, winner, "sudden-death")
+			return settled)
 
 
 ## 只接预回合、飞机整备关闭、增援与移动；后续阶段仍未迁移。
@@ -202,10 +208,10 @@ static func _weather(state: Dictionary) -> Dictionary:
 		next.erase("initiativeAutoNext")
 	if resolved.endGame:
 		# 1.8 只写立即结束；剧本 01 指定按 5.0 的 campaign VP 判定胜负。
-		var winner := DnieperVictory.result_for(int(next.get("vp", 0)))
+		var winner := DnieperVictory.result_for(DnieperVictory.score(next))
 		next = DnieperVictory.finish(next, winner, "april-mud")
 	else:
-		next.cursor = {"phase": "pre-turn", "segment": "random-event"}
+		next.cursor.segment = "random-event"
 	return Result.success(next)
 
 
@@ -237,11 +243,8 @@ static func _event(state: Dictionary) -> Dictionary:
 	rng = second_code.value.rng
 	next.rng = rng
 	next.preTurnRolls = rolls
-	next.cursor = {
-		"phase": "pre-turn", "segment": "random-event",
-		"event": {"table": "rare" if int(category.value.value) == 5 else "common",
-			"code": 10 * int(first_code.value.value) + int(second_code.value.value)},
-	}
+	next.cursor["event"] = {"table": "rare" if int(category.value.value) == 5 else "common",
+		"code": 10 * int(first_code.value.value) + int(second_code.value.value)}
 	return Result.success(next)
 
 

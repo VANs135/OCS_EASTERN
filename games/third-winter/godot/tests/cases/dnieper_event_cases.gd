@@ -59,7 +59,9 @@ static func run(ctx: Dictionary) -> void:
 	if mixed.ok:
 		expect.call(int(mixed.value.supplyDumps.axis.get("x0", 0)) == 2,
 			"1.9：事件可加补给")
-		expect.call(int(mixed.value.vp) == -1, "1.9：事件可改 VP")
+		var vp: Dictionary = mixed.value.campaign.vp
+		expect.call(int(vp.score) == -1 and vp.ledger.back().reference == "C-44",
+			"1.9：事件的 VP 增减和来源入账")
 		expect.call(int(mixed.value.kgReactionModifier) == 1,
 			"C-63-64：事件可给 KG 反应配额 +1")
 		expect.call((mixed.value.eventLog.back().pending as Array).size() == 1,
@@ -84,6 +86,7 @@ static func _check_printed_replacements(expect: Callable) -> void:
 	if not bundle.ok:
 		return
 	var data: Dictionary = bundle.value
+	_check_printed_rows(expect, data)
 	var cases := [
 		["common", 11, "axis", {"pax": 0, "ally": 0, "air": 2, "eq": []}],
 		["common", 26, "soviet", {"pax": 0, "ally": 0, "air": 2, "eq": []}],
@@ -109,6 +112,22 @@ static func _check_printed_replacements(expect: Callable) -> void:
 	expect.call(settled.ok and ReplacementBank.available(settled.value, "axis").pax == 5
 		and ReplacementBank.available(settled.value, "axis").ally == 0,
 		"罗马尼亚投降后 R-13/14 仍发德国 Pax")
+
+
+static func _check_printed_rows(expect: Callable, data: Dictionary) -> void:
+	var tables: Dictionary = data.campaign.events.table
+	var total := 0
+	for table: String in ["common", "rare"]:
+		for row: Dictionary in tables[table]:
+			var state := _event_state(50, int(row.codes[0]))
+			state.when.date = "1944-03-12"
+			state.cursor.event.table = table
+			var settled := DnieperCampaign.apply(state, "soviet", {"type": "resolve-campaign-event"}, data)
+			var logged: Dictionary = settled.value.eventLog.back() if settled.ok else {}
+			expect.call(logged.get("id") == row.id and str(logged.get("outcome")) in
+				["settled", "pending", "partially-settled"], "印刷事件 %s 有明确结算状态" % row.id)
+			total += 1
+	expect.call(total == 46, "普通与稀有表的 46 条事件均经结算入口")
 
 
 static func _events(rows: Dictionary) -> Dictionary:
