@@ -8,7 +8,7 @@ extends RefCounted
 
 const Result := preload("res://scripts/core/result.gd")
 const Reroll := preload("res://works/third-winter/rules/reroll.gd")
-const Modes := preload("res://scripts/rules/series/modes.gd")
+const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
 const CombatTerrain := preload("res://works/third-winter/rules/combat_terrain.gd")
 const SpPayment := preload("res://works/third-winter/rules/sp_payment.gd")
 const StepLoss := preload("res://scripts/rules/series/step_loss.gd")
@@ -140,11 +140,12 @@ static func _prepare_barrage(state: Dictionary, actor: String, action: Dictionar
 			return Result.failure("barrage_battery", "炮兵算子不得重复选择")
 		ids[bid] = true
 	var facts: Array = []
+	var modes := SeriesRules.implementation(data, SeriesRules.GROUND_MODES)
 	for battery: Dictionary in volley_batteries:
 		var bid := str(battery.get("unitId", ""))
 		var unit: Dictionary = state.get("units", {}).get(bid, {})
 		var face: Variant = unit.get("artillery")
-		var mode: Dictionary = Modes.ground_mode_effect(_ground_state(unit))
+		var mode: Dictionary = modes.ground_mode_effect(_ground_state(unit))
 		var eligible: bool = not unit.is_empty() and str(unit.get("side")) == actor \
 			and mode.get("canBarrage", true) == true and face != null \
 			and int(face.get("strength", 0)) > 0 and int(face.get("range", 0)) > 0 \

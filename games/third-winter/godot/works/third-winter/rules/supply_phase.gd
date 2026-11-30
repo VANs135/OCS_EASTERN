@@ -5,7 +5,7 @@ const Stacking := preload("res://works/third-winter/rules/stacking.gd")
 const Reinforcement := preload("res://works/third-winter/rules/reinforcement.gd")
 const SupplyPosition := preload("res://works/third-winter/rules/supply_position.gd")
 const SupplyTrace := preload("res://works/third-winter/rules/supply_trace.gd")
-const Attrition := preload("res://scripts/rules/series/attrition.gd")
+const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
 const Rng := preload("res://scripts/core/rng.gd")
 const StepLoss := preload("res://scripts/rules/series/step_loss.gd")
 const Round := preload("res://works/third-winter/rules/round.gd")
@@ -72,6 +72,7 @@ static func check_attrition(state: Dictionary, actor: String, data: Dictionary) 
 		stacks[unit.hex].append(id)
 	state.units = units
 	var attrition: Array = []
+	var attrition_rules := SeriesRules.implementation(data, SeriesRules.SUPPLY_ATTRITION)
 	if str(state.turn.weather.ground) != "thaw":
 		var rng: Dictionary = state.rng
 		var order: Array = stacks.keys()
@@ -91,7 +92,7 @@ static func check_attrition(state: Dictionary, actor: String, data: Dictionary) 
 			for id: String in ids:
 				size += _remaining_steps(units[id])
 				rating = max(rating, int(units[id].get("actionRating", 0)))
-			var losses := Attrition.loss(size, rating, dice)
+			var losses: int = attrition_rules.loss(size, rating, dice)
 			if losses < 0:
 				return Result.failure("attrition_stack", "堆叠无法结算断补损耗")
 			attrition.append({"hex": hex, "units": ids, "dice": dice, "losses": losses,
@@ -376,7 +377,7 @@ static func ready_check(window: Dictionary) -> Dictionary:
 static func open_window(state: Dictionary, actor: String, data: Dictionary) -> Dictionary:
 	var position := SupplyPosition.position(state.get("units", {}), state.get("railControl", {}), actor, data)
 	var weather := "freeze" if str(state.turn.weather.ground) == "freeze" else "dry"
-	var open: RefCounted = SupplyTrace.network(data.view.mapGraph, position, actor, weather)
+	var open: RefCounted = SupplyTrace.network_for(data, data.view.mapGraph, position, actor, weather)
 	var trace := {}
 	var members := {}
 	for id: String in state.get("units", {}):

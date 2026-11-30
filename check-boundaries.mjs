@@ -1,5 +1,5 @@
 import { readdir, readFile } from 'node:fs/promises'
-import { dirname, join, relative, resolve, sep } from 'node:path'
+import { dirname, join, posix, relative, resolve, sep } from 'node:path'
 
 const root = resolve('.')
 const shared = new Set(['@ocs-eastern/series', '@ocs-eastern/match-core'])
@@ -46,6 +46,25 @@ async function inspect(directory, unit, allowedImports) {
   }
 }
 
+async function inspectGodotSeries(directory) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name)
+    if (entry.isDirectory()) {
+      await inspectGodotSeries(path)
+      continue
+    }
+    if (!entry.name.endsWith('.gd')) continue
+    const contents = await readFile(path, 'utf8')
+    const resources = contents.matchAll(/\b(?:preload|load)\s*\(\s*["']res:\/\/([^"']+)["']/g)
+    for (const [, resource] of resources) {
+      const target = posix.normalize(resource)
+      if (!target.startsWith('scripts/rules/series/') && !target.startsWith('scripts/core/')) {
+        violations.push(`${relative(root, path)} → res://${resource}`)
+      }
+    }
+  }
+}
+
 for (const { area, entries } of layout) {
   for (const entry of entries) {
     if (!entry.isDirectory()) continue
@@ -54,5 +73,6 @@ for (const { area, entries } of layout) {
     await inspect(join(unit, 'src'), unit, allowed)
   }
 }
+await inspectGodotSeries(join(root, 'games', 'third-winter', 'godot', 'scripts', 'rules', 'series'))
 if (violations.length) throw new Error(`Disallowed imports:\n${violations.join('\n')}`)
 console.log('Source boundaries passed.')

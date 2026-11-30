@@ -124,7 +124,7 @@ static func check(state: Dictionary, actor: String, action: Dictionary, data: Di
 	for unit_id: String in seen:
 		var unit: Dictionary = units[unit_id]
 		var mobility := str(unit.get("mobility", "leg"))
-		var step: Variant = entry_cost(graph, origin, target, mobility, weather)
+		var step: Variant = entry_cost(graph, origin, target, mobility, weather, data)
 		if not (step is int or step is float) or float(step) > COST:
 			return _refuse("overrun_entry", "突袭进格成本须为数值且不超过 3 MP：%s" % unit_id)
 	return {"ok": true, "origin": origin, "target": target}
@@ -132,7 +132,7 @@ static func check(state: Dictionary, actor: String, action: Dictionary, data: Di
 
 ## 8.1c：只用目的格与格边取费，公路/桥梁不参与（routes 为空）。
 static func entry_cost(graph: Dictionary, from: String, to: String, mobility: String,
-		weather: String) -> Variant:
+		weather: String, data: Dictionary = {}) -> Variant:
 	if not (mobility in ["track", "truck", "leg"]):
 		return null
 	var edge: Variant = TerrainCost.edge_between(graph, from, to)
@@ -147,7 +147,7 @@ static func entry_cost(graph: Dictionary, from: String, to: String, mobility: St
 			cell.append(str(terrain))
 	var river: Variant = (edge as Dictionary).get("river")
 	return TerrainCost.ordinary_terrain_cost(cell, "none" if river == null else str(river), [],
-		mobility, weather)
+		mobility, weather, data)
 
 
 static func _phase_gate(state: Dictionary, cursor: Dictionary, actor: String,

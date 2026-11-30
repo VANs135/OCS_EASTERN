@@ -43,7 +43,7 @@ static func rebuild(state: Dictionary, actor: String, action: Dictionary, data: 
 		return Result.failure("remnant_rebuild", "残部不能位于敌方 ZOC")
 	var weather := "freeze" if str(state.turn.get("weather", {}).get("ground")) == "freeze" else "dry"
 	var position := SupplyPosition.position(units, state.get("railControl", {}), actor, data)
-	var network: RefCounted = SupplyTrace.network(data.view.mapGraph, position, actor, weather)
+	var network: RefCounted = SupplyTrace.network_for(data, data.view.mapGraph, position, actor, weather)
 	if not network.has_trace(hex):
 		return Result.failure("remnant_rebuild", "残部所在地须有追溯补给")
 	## The native catalog keeps counter stats only for arrivals, so the dead pile carries the whole

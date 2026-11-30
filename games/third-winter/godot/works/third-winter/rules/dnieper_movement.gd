@@ -9,6 +9,7 @@ const TerrainCost := preload("res://works/third-winter/rules/terrain_cost.gd")
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
 const Reserve := preload("res://works/third-winter/rules/dnieper_reserve.gd")
 const FrontBarrage := preload("res://works/third-winter/rules/dnieper_front_barrage.gd")
+const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
 
 const TYPE_MOVE := "move-campaign-ground"
 const TYPE_MODE := "set-campaign-mode"
@@ -196,7 +197,7 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 		# OCS v4.3 §4.5b、§5.8a：友方抵消不解除战略模式的原始敌方 ZOC 限制。
 		if mode == "strat" and to in facts.enemyZoc:
 			return _refuse("movement_strategic_zoc", "战略模式不能进入敌方 ZOC")
-		var step: Variant = TerrainCost.campaign_ordinary_step_cost(graph, from, to, mobility, weather)
+		var step: Variant = TerrainCost.campaign_ordinary_step_cost(graph, from, to, mobility, weather, data)
 		if step == null:
 			return _refuse("movement_passable", "没有可通行的格边")
 		# OCS 地面移动：第一步不够付时可耗尽剩余 MP，但只能停在那一格。
@@ -249,12 +250,15 @@ static func movement_profile(unit: Dictionary, data: Dictionary, reaction: bool 
 		profile = profile_value
 	var allowance := float(profile.get("allowance", unit.get("allowance", 0)))
 	var mobility := str(profile.get("mobility", unit.get("mobility", "leg")))
-	if mode == "strat":
-		allowance *= 2.0
-	if reaction:
-		allowance *= 0.5
-	elif unit.has("reserve"):
-		allowance *= 0.25
+	if mode == "strat" or reaction or unit.has("reserve"):
+		var rules := SeriesRules.implementation(data, SeriesRules.GROUND_MODES)
+		if mode == "strat":
+			allowance *= rules.ground_mode_movement_factor({"face": face, "marker": "strat"}, "movement")
+		# 反应移动调用方已检查释放资格。保留阶段倍率与普通移动模式倍率分开。
+		if reaction:
+			allowance *= rules.ground_mode_movement_factor({"face": face, "released": true}, "reaction")
+		elif unit.has("reserve"):
+			allowance *= rules.ground_mode_movement_factor({"face": face, "marker": "reserve"}, "movement")
 	return {"ok": allowance > 0.0, "mode": mode, "face": face, "allowance": allowance, "mobility": mobility}
 
 

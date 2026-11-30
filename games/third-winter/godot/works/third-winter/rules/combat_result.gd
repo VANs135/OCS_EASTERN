@@ -159,7 +159,7 @@ static func resolve(state: Dictionary, actor: String, action: Dictionary, data: 
 			var unit: Dictionary = settled_state.get("units", {}).get(id, {})
 			if unit.is_empty():
 				continue
-			attackers.append({"id": id, "rating": CombatTerrain.combat_rating(unit),
+			attackers.append({"id": id, "rating": CombatTerrain.combat_rating(unit, data),
 				"disorganized": unit.get("disorganized", false) == true})
 		var granted := _exploit_eligibility({"threshold": threshold,
 			"overrun": combat.get("kind") == "overrun",

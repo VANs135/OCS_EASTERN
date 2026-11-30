@@ -26,7 +26,7 @@ func _init(state: Dictionary, side: String, data: Dictionary) -> void:
 	_dumps = (state.get("dumps", {}) as Dictionary).duplicate(true)
 	var position := SupplyPosition.position(state.get("units", {}), state.get("railControl", {}), side, data)
 	var weather := "freeze" if str(state.get("turn", {}).get("weather", {}).get("ground")) == "freeze" else "dry"
-	_network = SupplyTrace.network(data.view.mapGraph, position, side, weather)
+	_network = SupplyTrace.network_for(data, data.view.mapGraph, position, side, weather)
 
 
 static func carried_tokens(unit: Dictionary) -> int:

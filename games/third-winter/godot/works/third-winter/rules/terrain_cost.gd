@@ -4,7 +4,7 @@ extends RefCounted
 ## (src/ttw/ground-terrain.ts and src/ttw/scorpion/terrain-cost.ts).
 ## Columns of the TEC are Track, Truck and Leg; Axis Player Booklet p.8.
 
-const GROUND := preload("res://scripts/rules/series/ground_terrain.gd")
+const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
 const MOBILITY_INDEX := {"track": 0, "truck": 1, "leg": 2}
 
 const DRY := {
@@ -35,16 +35,17 @@ static func admits_pontoon_track_bridge(barrier: String, routes: Array) -> bool:
 	return (barrier == "minor" or barrier == "major") and routes.is_empty()
 
 
-static func ground_cell_cost(terrains: Array, mobility: String, ground: String) -> Variant:
+static func ground_cell_cost(terrains: Array, mobility: String, ground: String, data: Dictionary = {}) -> Variant:
 	var costs := []
 	for terrain: String in terrains:
 		costs.append(GROUND_COSTS[ground].get(terrain)[MOBILITY_INDEX[mobility]])
-	return GROUND.most_expensive(costs)
+	var rules := SeriesRules.implementation(data, SeriesRules.GROUND_TERRAIN)
+	return rules.most_expensive(costs)
 
 
 ## Ordinary hexsides; Volga-class and ferry traffic keep separate TTW crossing rules.
 static func ordinary_terrain_cost(terrains: Array, barrier: String, routes: Array,
-		mobility: String, ground: String) -> Variant:
+		mobility: String, ground: String, data: Dictionary = {}) -> Variant:
 	var index: int = MOBILITY_INDEX[mobility]
 	# src/ttw/ground-terrain.ts：只有 blocked 格边不加成，其余未列名格边一律按 0 计。
 	var hexside: Variant = 0
@@ -61,7 +62,8 @@ static func ordinary_terrain_cost(terrains: Array, barrier: String, routes: Arra
 			route_costs.append(2 if ground == "mud" and mobility == "truck" else (1 if ground == "mud" else 0.5))
 		else:
 			route_costs.append(4 if ground == "mud" and mobility == "truck" else 1)
-	return GROUND.select_cost(ground_cell_cost(terrains, mobility, ground), hexside, route_costs)
+	var rules := SeriesRules.implementation(data, SeriesRules.GROUND_TERRAIN)
+	return rules.select_cost(ground_cell_cost(terrains, mobility, ground, data), hexside, route_costs)
 
 
 static func edge_key(a: String, b: String) -> String:
@@ -83,7 +85,7 @@ static func _terrains(graph: Dictionary, hex: String) -> Variant:
 
 ## OCS 6.1d and 6.2 — scorpionStepCost. Callers may ask for the Normal (dry) column.
 static func step_cost(graph: Dictionary, from: String, to: String, mobility: String, weather: String,
-		use_routes := true) -> Variant:
+		use_routes := true, data: Dictionary = {}) -> Variant:
 	var edge: Variant = _edge(graph, from, to)
 	if edge == null:
 		return null
@@ -97,10 +99,10 @@ static func step_cost(graph: Dictionary, from: String, to: String, mobility: Str
 		route = edge.get("road")
 		if route == null and edge.get("rail") != null:
 			route = "rail"
-	if route == null and ground_cell_cost(a, mobility, weather) == null:
+	if route == null and ground_cell_cost(a, mobility, weather, data) == null:
 		return null
 	var routes := [] if route == null else [route]
-	return ordinary_terrain_cost(b, "none" if river == null else river, routes, mobility, weather)
+	return ordinary_terrain_cost(b, "none" if river == null else river, routes, mobility, weather, data)
 
 
 ## 01 战役层的普通地形取费：src/match/campaign-movement-board.ts 的 cost 普通分支。
@@ -108,7 +110,7 @@ static func step_cost(graph: Dictionary, from: String, to: String, mobility: Str
 ## 允许单位离开任何格，scorpionStepCost 的出发格 null 检查只属于 08。
 ## 伏尔加格边由 volga 专规（ttwVolgaMovementCost、渡口/冰面）单独处理，不在此列。
 static func campaign_ordinary_step_cost(graph: Dictionary, from: String, to: String, mobility: String,
-		weather: String) -> Variant:
+		weather: String, data: Dictionary = {}) -> Variant:
 	if not GROUND_COSTS.has(weather):
 		return null
 	var edge: Variant = _edge(graph, from, to)
@@ -128,13 +130,13 @@ static func campaign_ordinary_step_cost(graph: Dictionary, from: String, to: Str
 		if route == null and edge.get("rail") != null:
 			route = "rail"
 	var routes := [] if route == null else [route]
-	return ordinary_terrain_cost(cell, "none" if river == null else str(river), routes, mobility, weather)
+	return ordinary_terrain_cost(cell, "none" if river == null else str(river), routes, mobility, weather, data)
 
 
 ## 01 补给 trace 的逐边取费：src/match/dnieper-ground-movement.ts 的 dnieperTraceCost。
 ## 与普通移动同表，但 trace 只接受 dry/freeze/mud，且伏尔加格边由专规另行处理。
 static func campaign_trace_step_cost(graph: Dictionary, from: String, to: String, mobility: String,
-		weather: String) -> Variant:
+		weather: String, data: Dictionary = {}) -> Variant:
 	if weather != "dry" and weather != "freeze" and weather != "mud":
 		return null
 	var edge: Variant = _edge(graph, from, to)
@@ -142,15 +144,16 @@ static func campaign_trace_step_cost(graph: Dictionary, from: String, to: String
 		return null
 	if str(edge.get("river", "")) == "volga":
 		return null
-	return campaign_ordinary_step_cost(graph, from, to, mobility, weather)
+	return campaign_ordinary_step_cost(graph, from, to, mobility, weather, data)
 
 
 ## Freeze weather lets a hexside keep whichever of the normal or frozen costs is lower.
-static func trace_step_cost(graph: Dictionary, from: String, to: String, mobility: String, weather: String) -> Variant:
-	var normal: Variant = step_cost(graph, from, to, mobility, "dry")
+static func trace_step_cost(graph: Dictionary, from: String, to: String, mobility: String,
+		weather: String, data: Dictionary = {}) -> Variant:
+	var normal: Variant = step_cost(graph, from, to, mobility, "dry", true, data)
 	if weather != "freeze":
 		return normal
-	var reduced: Variant = step_cost(graph, from, to, mobility, "freeze")
+	var reduced: Variant = step_cost(graph, from, to, mobility, "freeze", true, data)
 	if not (reduced is float or reduced is int):
 		return normal
 	if normal is float or normal is int:

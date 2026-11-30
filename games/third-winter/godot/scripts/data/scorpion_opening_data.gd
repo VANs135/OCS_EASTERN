@@ -15,7 +15,7 @@ static func read_for(path: String, scenario_id: String) -> Dictionary:
 		return result
 	var document: Variant = result.value.document
 	if not document is Dictionary or document.get("version") != 1 or document.get("workId") != "third-winter" \
-			or document.get("scenarioId") != scenario_id or document.get("rulesVersion") != "4.3":
+			or document.get("scenarioId") != scenario_id or not document.get("rulesVersion") is String:
 		return Result.failure("opening_data_version", "%s 初设数据的剧本或版本不符" % scenario_id)
 	var fingerprint: Variant = document.get("fingerprint")
 	var hex_ids: Variant = document.get("hexIds")

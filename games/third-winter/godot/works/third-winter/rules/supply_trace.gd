@@ -5,7 +5,7 @@ extends RefCounted
 
 const TerrainCost := preload("res://works/third-winter/rules/terrain_cost.gd")
 const DnieperRail := preload("res://works/third-winter/rules/dnieper_rail.gd")
-const SupplyNetwork := preload("res://scripts/rules/series/supply_network.gd")
+const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
 
 
 ## scorpionPrintedUnloadingSite: any city hex plus the printed Volga-side site.
@@ -18,6 +18,13 @@ static func detrainable(graph: Dictionary, position: Dictionary, hex: String) ->
 
 
 static func network(graph: Dictionary, position: Dictionary, side: String, weather: String,
+		trace_cost := Callable(), rail_override := Callable(), rail_neighbors := Callable(),
+		detrainable_override := Callable()) -> RefCounted:
+	return network_for({}, graph, position, side, weather, trace_cost, rail_override,
+		rail_neighbors, detrainable_override)
+
+
+static func network_for(data: Dictionary, graph: Dictionary, position: Dictionary, side: String, weather: String,
 		trace_cost := Callable(), rail_override := Callable(), rail_neighbors := Callable(),
 		detrainable_override := Callable()) -> RefCounted:
 	var neighbors := func(hex: String) -> Array: return graph.get("neighbors", {}).get(hex, [])
@@ -34,7 +41,7 @@ static func network(graph: Dictionary, position: Dictionary, side: String, weath
 	var cost := func(from: String, to: String, mobility: String) -> Variant:
 		if trace_cost.is_valid():
 			return trace_cost.call(from, to, mobility)
-		return TerrainCost.trace_step_cost(graph, from, to, mobility, weather)
+		return TerrainCost.trace_step_cost(graph, from, to, mobility, weather, data)
 	var board := {
 		"hasHex": func(hex: String) -> bool: return graph.get("terrains", {}).has(hex),
 		"neighbors": neighbors,
@@ -56,7 +63,8 @@ static func network(graph: Dictionary, position: Dictionary, side: String, weath
 		"headquarters": headquarters,
 		"extenders": position.get("extenders", []),
 	}
-	return SupplyNetwork.new(board, state)
+	var rules := SeriesRules.implementation(data, SeriesRules.SUPPLY_TRACE)
+	return rules.new(board, state)
 
 
 static func _has_rail(graph: Dictionary, from: String, to: String) -> bool:

@@ -7,7 +7,7 @@ extends RefCounted
 const Result := preload("res://scripts/core/result.gd")
 const Combat := preload("res://works/third-winter/rules/combat.gd")
 const CombatTerrain := preload("res://works/third-winter/rules/combat_terrain.gd")
-const Modes := preload("res://scripts/rules/series/modes.gd")
+const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
 const TerrainCost := preload("res://works/third-winter/rules/terrain_cost.gd")
 const Trainbusting := preload("res://scripts/rules/series/trainbusting.gd")
 const SupplyPosition := preload("res://works/third-winter/rules/supply_position.gd")
@@ -36,6 +36,7 @@ static func check(state: Dictionary, side: String, action: Dictionary, data: Dic
 		return Result.failure("overrun_attacker", "突袭至少需要一枚攻方单位")
 	var seen := {}
 	var origin := ""
+	var modes := SeriesRules.implementation(data, SeriesRules.GROUND_MODES)
 	for id: String in ids:
 		if seen.has(id):
 			return Result.failure("overrun_attacker", "突袭攻方名单重复：%s" % id)
@@ -48,7 +49,7 @@ static func check(state: Dictionary, side: String, action: Dictionary, data: Dic
 			origin = str(unit.get("hex", ""))
 		elif str(unit.get("hex", "")) != origin:
 			return Result.failure("overrun_attacker", "突袭攻方须从同一格出发")
-		var mode := Modes.ground_mode_effect(CombatTerrain._ground_state(unit))
+		var mode: Dictionary = modes.ground_mode_effect(CombatTerrain._ground_state(unit))
 		if mode.get("canOverrun", false) != true:
 			return Result.failure("overrun_attacker", "该面不能突袭：%s" % id)
 		var march: Variant = state.get("overrunMarch")
@@ -79,7 +80,7 @@ static func check(state: Dictionary, side: String, action: Dictionary, data: Dic
 	var graph: Dictionary = data.get("view", {}).get("mapGraph", {})
 	for id: String in ids:
 		var unit: Dictionary = state.get("units", {}).get(id, {})
-		var step: Variant = TerrainCost.step_cost(graph, origin, target, str(unit.get("mobility", "")), weather, false)
+		var step: Variant = TerrainCost.step_cost(graph, origin, target, str(unit.get("mobility", "")), weather, false, data)
 		if (step is int or step is float) and Trainbusting.in_zone(state.get("trainbusting", []),
 				side, target, graph.get("neighbors", {}), str(unit.get("mobility", ""))):
 			# OCS 14.8c: Trainbusting surcharge is part of the overrun entry cost.
@@ -165,7 +166,7 @@ static func continue_check(state: Dictionary, side: String, action: Dictionary, 
 			var unit: Dictionary = state.get("units", {}).get(id, {})
 			if str(unit.get("mobility", "")) == "truck" and unnegated.has(from):
 				return Result.failure("overrun_zoc", "卡车在敌方控制区须停下或再次突袭")
-			var step: Variant = TerrainCost.step_cost(graph, from, to, str(unit.get("mobility", "")), weather, false)
+			var step: Variant = TerrainCost.step_cost(graph, from, to, str(unit.get("mobility", "")), weather, false, data)
 			if (step is int or step is float) and Trainbusting.in_zone(state.get("trainbusting", []),
 					side, to, graph.get("neighbors", {}), str(unit.get("mobility", ""))):
 				step = float(step) + 1.0

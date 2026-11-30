@@ -6,7 +6,7 @@ extends RefCounted
 ## 合法性口径另见 scripts/rules/series/modes.gd 的 can_release_reserve。
 
 const Result := preload("res://scripts/core/result.gd")
-const Modes := preload("res://scripts/rules/series/modes.gd")
+const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
 const SupplyPosition := preload("res://works/third-winter/rules/supply_position.gd")
 const GroundModeActions := preload("res://works/third-winter/rules/ground_mode_actions.gd")
 
@@ -73,7 +73,8 @@ static func release_reserve(state: Dictionary, actor: String, action: Dictionary
 		return Result.failure("reserve_release", "进击阶段须先结算本轮战斗")
 	if unit.get("released", false) == true:
 		return Result.failure("reserve_released", "该算子本阶段已经释放过了")
-	var verdict: Dictionary = Modes.can_release_reserve({
+	var modes := SeriesRules.implementation(data, SeriesRules.GROUND_MODES)
+	var verdict: Dictionary = modes.can_release_reserve({
 		"state": _mode_state(unit), "side": actor, "activeSide": str(cursor.get("phasing", "")),
 		"phase": phase,
 	})

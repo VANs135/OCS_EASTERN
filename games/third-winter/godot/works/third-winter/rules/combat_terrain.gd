@@ -4,7 +4,7 @@ extends RefCounted
 ## 移植自 games/third-winter/src/ttw/combat-terrain.ts 与 games/third-winter/src/ttw/scorpion/combat-terrain.ts。
 ## 只做倍率与强度结算；战斗状态机、命令与界面由后续切片接入。
 
-const Modes := preload("res://scripts/rules/series/modes.gd")
+const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
 
 const CLASS_INDEX := {"armor": 0, "mech": 1, "other": 2}
 
@@ -80,9 +80,10 @@ static func combat_strength(facts: Dictionary) -> float:
 
 
 ## 行动值（OCS 9.4a 口径）：AR × 模式 AR 系数 + 模式 AR 修正。
-static func combat_rating(unit: Dictionary) -> int:
+static func combat_rating(unit: Dictionary, data: Dictionary = {}) -> int:
 	var state: Dictionary = _ground_state(unit)
-	var effect: Dictionary = Modes.ground_mode_effect(state)
+	var modes := SeriesRules.implementation(data, SeriesRules.GROUND_MODES)
+	var effect: Dictionary = modes.ground_mode_effect(state)
 	var ar: int = int(unit.get("actionRating", 0))
 	return ar * int(effect.get("actionRatingFactor", 1)) + int(effect.get("actionRatingModifier", 0))
 

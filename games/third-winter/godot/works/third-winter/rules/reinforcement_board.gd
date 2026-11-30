@@ -101,7 +101,7 @@ static func alert_destinations(graph: Dictionary, data: Dictionary, state: Dicti
 		return []
 	var units: Dictionary = state.get("units", {})
 	var position: Dictionary = SupplyPosition.position(units, state.get("railControl", {}), "axis", data)
-	var network: RefCounted = SupplyTrace.network(graph, position, "axis", weather)
+	var network: RefCounted = SupplyTrace.network_for(data, graph, position, "axis", weather)
 	var enemy_zoc := {}
 	for hex: String in SupplyPosition.enemy_zoc(units, "axis", data):
 		enemy_zoc[hex] = true

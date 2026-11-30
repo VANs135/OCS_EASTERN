@@ -57,11 +57,25 @@ static func run(ctx: Dictionary) -> void:
 	expect.call(restored.ok, "续档：校验通过 · %s" % str(restored.get("errorMessage", "")))
 	if not restored.ok:
 		return
-	var resumed := LocalSession.resume(bundle, restored.value)
+	expect.call(read.value.get("seriesRules") == NativeStore.LEGACY_SERIES_RULES, "续档：信封保存了实际通规版本及选项")
+	var resumed := LocalSession.resume(bundle, restored.value, read.value)
 	expect.call(resumed.ok, "续档：会话恢复")
 	if not resumed.ok:
 		return
 	var twin: RefCounted = resumed.value
+	var legacy: Dictionary = read.value.duplicate()
+	legacy.erase("seriesRules")
+	expect.call(LocalSession.resume(bundle, restored.value, legacy).ok, "续档：旧信封明确恢复 v4.3 默认通规")
+	var other_rules: Dictionary = read.value.duplicate(true)
+	other_rules.seriesRules.implementationVersion = 2
+	var rules_mismatch := LocalSession.resume(bundle, restored.value, other_rules)
+	expect.call(not rules_mismatch.ok and rules_mismatch.get("errorCode") == "save_series_rules",
+		"续档：拒绝不能重建的通规实现版本")
+	other_rules.seriesRules.implementationVersion = 1
+	other_rules.seriesRules.options.supplyCaches = true
+	var option_mismatch := LocalSession.resume(bundle, restored.value, other_rules)
+	expect.call(not option_mismatch.ok and option_mismatch.get("errorCode") == "save_series_rules",
+		"续档：拒绝与本局规则选项不一致的存档")
 	var resume_revision: int = twin.revision()
 	expect.call(twin.revision() == session.revision(), "续档：修订号一致")
 	compare.call(twin.record(), session.record(), "续档：权威记录与未中断会话逐字段一致")

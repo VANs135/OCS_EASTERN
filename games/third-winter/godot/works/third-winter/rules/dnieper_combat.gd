@@ -691,10 +691,10 @@ static func _declare_combat(state: Dictionary, actor: String, action: Dictionary
 		if defender_withheld:
 			strength *= 0.5
 		defend += strength
-	var attacker_leader := _leader(attackers, units)
-	var defender_leader := _leader(defenders, units)
-	var modifier := CombatTerrain.combat_rating(units[attacker_leader]) \
-		- CombatTerrain.combat_rating(units[defender_leader])
+	var attacker_leader := _leader(attackers, units, data)
+	var defender_leader := _leader(defenders, units, data)
+	var modifier := CombatTerrain.combat_rating(units[attacker_leader], data) \
+		- CombatTerrain.combat_rating(units[defender_leader], data)
 	var table_res := Crt.load_table("")
 	if not table_res.get("ok", false):
 		return table_res
@@ -1187,12 +1187,12 @@ static func _face_stats(unit: Dictionary, definitions: Dictionary) -> Dictionary
 	return stats if stats is Dictionary else {}
 
 
-static func _leader(ids: Array, units: Dictionary) -> String:
+static func _leader(ids: Array, units: Dictionary, data: Dictionary = {}) -> String:
 	var best := ""
 	var rating := -1
 	for id: String in ids:
 		var unit: Dictionary = units.get(id, {})
-		var value := CombatTerrain.combat_rating(unit)
+		var value := CombatTerrain.combat_rating(unit, data)
 		if value > rating:
 			rating = value
 			best = id

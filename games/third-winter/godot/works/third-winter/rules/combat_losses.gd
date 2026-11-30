@@ -67,7 +67,7 @@ static func apply_losses(state: Dictionary, allocation: Dictionary, data: Dictio
 			var position := SupplyPosition.position(current.get("units", {}),
 				current.get("railControl", {}), "axis", data)
 			var weather := str(current.get("turn", {}).get("weather", {}).get("ground", "dry"))
-			var network := SupplyTrace.network(data.get("view", {}).get("mapGraph", {}), position, "axis", weather)
+			var network := SupplyTrace.network_for(data, data.get("view", {}).get("mapGraph", {}), position, "axis", weather)
 			var mobility := str(unit.get("traceDrawMobility", unit.get("mobility", "truck")))
 			isolated_flag = not network.has_trace(unit.hex, mobility)
 		var lost: Dictionary = StepLoss.apply(current, {id: steps}, data)

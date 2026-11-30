@@ -1,6 +1,6 @@
 extends RefCounted
 
-const Modes := preload("res://scripts/rules/series/modes.gd")
+const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
 
 ## 对应 src/match/scorpion-ground-activity.ts：地面活动记录（本阶段已空运单位、已花点数）。
 ## TS 只在记录与本方当前 回合/席位/阶段 一致时才认；换阶段后旧记录一律作废。
@@ -33,7 +33,7 @@ static func can_move(unit: Dictionary, phase: String) -> bool:
 		or (phase == "exploitation" and (unit.get("released") == true or unit.get("exploit") == true)))
 
 
-static func allowance(unit: Dictionary, phase: String) -> float:
+static func allowance(unit: Dictionary, phase: String, data: Dictionary = {}) -> float:
 	var marker: Variant = null
 	if unit.get("disorganized") == true:
 		marker = "dg"
@@ -41,7 +41,8 @@ static func allowance(unit: Dictionary, phase: String) -> float:
 		marker = "exploit"
 	elif unit.get("reserve") != null:
 		marker = "reserve"
-	return float(unit.get("allowance", 0)) * Modes.ground_mode_movement_factor(
+	var modes := SeriesRules.implementation(data, SeriesRules.GROUND_MODES)
+	return float(unit.get("allowance", 0)) * modes.ground_mode_movement_factor(
 		{"face": "move" if unit.get("moveMode") == true else "combat",
 		 "marker": marker, "released": unit.get("released", false)}, phase)
 

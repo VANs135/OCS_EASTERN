@@ -10,14 +10,18 @@ const Result := preload("res://scripts/core/result.gd")
 const VERSION := 1
 const SCENARIO := "scorpion"
 const MAX_SAFE_INTEGER := 9007199254740991
+const LEGACY_SERIES_RULES := {"version": "4.3", "implementationVersion": 1,
+	"options": {"proportionalLoss": false, "supplyCaches": false}}
 
 
-static func envelope(record: Dictionary, fingerprint: String) -> Dictionary:
-	return {"version": VERSION, "scenario": SCENARIO, "fingerprint": fingerprint, "record": record}
+static func envelope(record: Dictionary, fingerprint: String, series_rules: Dictionary = LEGACY_SERIES_RULES) -> Dictionary:
+	return {"version": VERSION, "scenario": SCENARIO, "fingerprint": fingerprint,
+		"seriesRules": series_rules, "record": record}
 
 
 ## 原子写入：先写同目录临时文件再 rename，失败不留半截存档。
-static func save(path: String, record: Dictionary, fingerprint: String) -> Dictionary:
+static func save(path: String, record: Dictionary, fingerprint: String,
+		series_rules: Dictionary = LEGACY_SERIES_RULES) -> Dictionary:
 	var dir := path.get_base_dir()
 	var made := DirAccess.make_dir_recursive_absolute(dir)
 	if made != OK and made != ERR_ALREADY_EXISTS:
@@ -26,7 +30,7 @@ static func save(path: String, record: Dictionary, fingerprint: String) -> Dicti
 	var file := FileAccess.open(pending, FileAccess.WRITE)
 	if file == null:
 		return Result.failure("save_write", "无法写入存档临时文件：%s" % pending)
-	file.store_string(JSON.stringify(envelope(record, fingerprint), "", false))
+	file.store_string(JSON.stringify(envelope(record, fingerprint, series_rules), "", false))
 	file.flush()
 	file.close()
 	var renamed := DirAccess.rename_absolute(pending, path)

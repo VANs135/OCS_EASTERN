@@ -51,7 +51,7 @@ static func prepare(state: Dictionary, side: String, source: Dictionary, ids: Ar
 		var spent := float((activity.get("spent", {}) as Dictionary).get(id, 0))
 		var limit := 0.0
 		if phase == "movement" or loaded.get("released") == true:
-			limit = GroundActivity.allowance(loaded, phase) / 2.0
+			limit = GroundActivity.allowance(loaded, phase, data) / 2.0
 		if (moved.has(id) and not (activity.get("spent", {}) as Dictionary).has(id)) or spent > limit:
 			return Result.failure("air_cargo_units", "该单位已经用掉超过空运允许的地面移动")
 		units[id] = loaded

@@ -9,6 +9,7 @@ extends RefCounted
 const Result := preload("res://scripts/core/result.gd")
 const Rng := preload("res://scripts/core/rng.gd")
 const Supply := preload("res://works/third-winter/rules/dnieper_supply.gd")
+const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
 
 const TYPE_COMPLETE_RECOVERY := "complete-campaign-stock-recovery"
 const ERROR_SIDE := "campaign_supply_wrong_side"
@@ -194,20 +195,9 @@ static func view(state: Dictionary, data: Dictionary, side: String) -> Dictionar
 
 
 ## OCS 12.8b 损耗表：行是 AR 0–5，列给出 0/1/2/4 点损失的上限；骰点超表即按剩余步数全灭。
-const ATTRITION_THRESHOLDS := [[1, 3, 5, 7], [2, 4, 6, 8], [3, 5, 7, 9], [5, 7, 9, 11],
-	[7, 9, 10, 11], [8, 10, 11, 12]]
-const ATTRITION_LOSSES := [0, 1, 2, 4]
-
-
-static func attrition_loss(steps: int, rating: int, first: int, second: int) -> int:
-	if rating < 0 or rating >= ATTRITION_THRESHOLDS.size():
-		return 0
-	var total := first + second + (3 if steps >= 5 else 0)
-	var row: Array = ATTRITION_THRESHOLDS[rating]
-	for index in row.size():
-		if total <= int(row[index]):
-			return mini(steps, int(ATTRITION_LOSSES[index]))
-	return steps
+static func attrition_loss(steps: int, rating: int, first: int, second: int, data: Dictionary = {}) -> int:
+	var rules := SeriesRules.implementation(data, SeriesRules.SUPPLY_ATTRITION)
+	return maxi(0, rules.loss(steps, rating, [first, second]))
 
 
 static func _obligation(window: Variant) -> Dictionary:
@@ -318,7 +308,7 @@ static func _feed(state: Dictionary, side: String, window: Dictionary, action: D
 	return Result.success(state)
 
 
-static func _check_attrition(state: Dictionary, window: Dictionary, pos: Dictionary) -> Dictionary:
+static func _check_attrition(state: Dictionary, window: Dictionary, pos: Dictionary, data: Dictionary) -> Dictionary:
 	var feeding: Dictionary = window.feeding
 	var units_in: Dictionary = state.get("opening", {}).get("units", {})
 	var stacks := {}
@@ -351,7 +341,7 @@ static func _check_attrition(state: Dictionary, window: Dictionary, pos: Diction
 			# OCS v4.3 §12.8c、§5.8：损耗忽略 DG 的 AR 修正，战略模式 AR 仍为 0。
 			var unit_rating := 0 if str(unit.mode) == "strat" else int(unit.rating)
 			rating = maxi(rating, unit_rating)
-		var losses := attrition_loss(steps, rating, int(faces[0]), int(faces[1]))
+		var losses := attrition_loss(steps, rating, int(faces[0]), int(faces[1]), data)
 		results.append({"hex": hex, "units": ids, "dice": [int(faces[0]), int(faces[1])],
 			"before": before, "after": int(state.rng.drawCount), "losses": losses,
 			"assigned": losses == 0})
@@ -466,7 +456,7 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 		if kind == "feed-campaign-units":
 			return _feed(state, actor, current, action, pos)
 		if kind == "check-campaign-attrition":
-			return _check_attrition(state, current, pos)
+			return _check_attrition(state, current, pos, data)
 		return Result.failure(ERROR_FEEDING_UNMIGRATED, "喂食段只接选锚点、喂食与检查损耗")
 	if obligation == "attrition":
 		if kind == "assign-campaign-attrition":

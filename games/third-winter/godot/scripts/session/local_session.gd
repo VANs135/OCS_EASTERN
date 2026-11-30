@@ -18,6 +18,7 @@ const FrontBarrage := preload("res://works/third-winter/rules/dnieper_front_barr
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
 const Result := preload("res://scripts/core/result.gd")
 const NativeStore := preload("res://scripts/session/native_store.gd")
+const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
 
 const DNEPER := "01-dnepr-battles"
 
@@ -33,6 +34,9 @@ var _command_count: int = 0
 
 
 static func open(data: Dictionary, seed: float) -> Dictionary:
+	var assembly := _assemble_series(data)
+	if not assembly.ok:
+		return assembly
 	var opening: Dictionary
 	if _is_dnieper(data):
 		opening = DnieperOpening.create_record(data.opening, seed, data.get("campaign", {}))
@@ -40,10 +44,21 @@ static func open(data: Dictionary, seed: float) -> Dictionary:
 		opening = ScorpionOpening.create_record(data.opening, seed)
 	if not opening.ok:
 		return opening
-	var session: RefCounted = load(SESSION_PATH).new(data)
+	var session: RefCounted = load(SESSION_PATH).new(assembly.value)
 	session._record = opening.value
 	session._shown = session.project(DnieperOpening.SEAT if _is_dnieper(data) else "axis")
 	return Result.success(session)
+
+
+static func _assemble_series(data: Dictionary) -> Dictionary:
+	var rules := SeriesRules.resolve(data.get("rulesVersion", SeriesRules.VERSION),
+		data.get("seriesOptions", {}), data.get("requiredSeriesRules", []))
+	if not rules.ok:
+		return Result.failure(rules.errorCode, "%s／%s · %s" % [
+			str(data.get("workId", "third-winter")), str(data.get("scenarioId", "")), rules.errorMessage])
+	var assembled := data.duplicate()
+	assembled[SeriesRules.DATA_KEY] = rules.value
+	return Result.success(assembled)
 
 
 static func _is_dnieper(data: Dictionary) -> bool:
@@ -61,15 +76,22 @@ func _init(data: Dictionary) -> void:
 
 
 ## 续档：校验通过的权威记录直接入会话，不重掷开局骰。
-static func resume(data: Dictionary, record: Dictionary) -> Dictionary:
-	var session: RefCounted = load(SESSION_PATH).new(data)
+static func resume(data: Dictionary, record: Dictionary, saved: Dictionary = {}) -> Dictionary:
+	var assembly := _assemble_series(data)
+	if not assembly.ok:
+		return assembly
+	if not saved.is_empty():
+		var expected := SeriesRules.selection(assembly.value[SeriesRules.DATA_KEY])
+		if saved.get("seriesRules", NativeStore.LEGACY_SERIES_RULES) != expected:
+			return Result.failure("save_series_rules", "存档的 OCS 通规版本、实现版本或选项与当前对局不同。原存档已保留。")
+	var session: RefCounted = load(SESSION_PATH).new(assembly.value)
 	session._record = record.duplicate(true)
 	session._shown = session.project(session._actor())
 	return Result.success(session)
 
 
 func save_to(path: String, fingerprint: String) -> Dictionary:
-	return NativeStore.save(path, _record, fingerprint)
+	return NativeStore.save(path, _record, fingerprint, SeriesRules.selection(_data[SeriesRules.DATA_KEY]))
 
 
 func revision() -> int:
@@ -96,6 +118,8 @@ func dispatch(request: Dictionary) -> Dictionary:
 		kind = "view"
 	if kind == "view":
 		return Result.success(_shown)
+	if kind == "describe-series-rules":
+		return SeriesRules.describe(_data[SeriesRules.DATA_KEY], str(request.get("point", "")))
 	# The map omits the revision on counter picks; a supplied revision must still be current.
 	if request.has("revision") and int(request.revision) != _record.revision:
 		return Result.failure("stale_revision", "局面已更新，请重新选择")

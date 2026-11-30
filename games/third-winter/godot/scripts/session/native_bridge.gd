@@ -66,7 +66,7 @@ func _boot(data_path: String) -> void:
 		if saved.ok and saved.value != null:
 			var restored := NativeStore.restore(saved.value, fingerprint, parsed)
 			if restored.ok:
-				opened = SESSION_SCRIPT.resume(parsed, restored.value)
+				opened = SESSION_SCRIPT.resume(parsed, restored.value, saved.value)
 			else:
 				bridge_log.emit("续档被拒绝，保留原存档并新开对局：%s" % str(restored.get("errorMessage", "")))
 	if opened.is_empty():

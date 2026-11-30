@@ -107,7 +107,7 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 	if not Activity.can_move(unit, str(cursor.get("phase"))) or Activity.movement_segment_closed(state) \
 			or (cursor.get("phase") == "exploitation" and not state.get("combatTargets", []).is_empty()):
 		return _refuse("movement_phase", "该算子当前不能在此移动段行动")
-	var allowance := Activity.allowance(unit, str(cursor.get("phase")))
+	var allowance := Activity.allowance(unit, str(cursor.get("phase")), data)
 	var activity := _activity(state)
 	var paused: Dictionary = activity.get("transport", {}) if activity.get("transport") is Dictionary else {}
 	var continuing: bool = unit.get("combat") != true and paused.get("unitId") == unit_id
@@ -117,7 +117,7 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 	if continuation:
 		allowance -= float(activity.spent.get(unit_id, 0))
 	if activity.airlifted.has(unit_id):
-		allowance = minf(allowance, maxf(0.0, Activity.allowance(unit, str(cursor.get("phase"))) / 2.0 \
+		allowance = minf(allowance, maxf(0.0, Activity.allowance(unit, str(cursor.get("phase")), data) / 2.0 \
 			- float(activity.spent.get(unit_id, 0))))
 	if allowance <= 0:
 		return _refuse("movement_allowance", "该算子没有可用移动力")
@@ -148,7 +148,7 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 		var last: bool = index == path.size() - 1
 		if blocked_by_combat.has(to) or enemy_sources.has(to):
 			return _refuse("movement_blocked", "敌方战斗算子或补给源阻挡移动")
-		var step: Variant = TerrainCost.step_cost(graph, from, to, str(unit.mobility), weather)
+		var step: Variant = TerrainCost.step_cost(graph, from, to, str(unit.mobility), weather, true, data)
 		if step == null:
 			return _refuse("movement_passable", "没有可通行的格边")
 		if (step is int or step is float) and Trainbusting.in_zone(state.get("trainbusting", []),

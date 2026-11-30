@@ -7,7 +7,7 @@ extends RefCounted
 ## 损失落地见 combat_losses.gd，掷骰/结果/进击见 combat_result.gd。
 
 const Result := preload("res://scripts/core/result.gd")
-const Modes := preload("res://scripts/rules/series/modes.gd")
+const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
 const CombatSupply := preload("res://works/third-winter/rules/combat_supply.gd")
 const CombatResult := preload("res://works/third-winter/rules/combat_result.gd")
 const SupplyPayment := preload("res://works/third-winter/rules/sp_payment.gd")
@@ -57,11 +57,12 @@ static func declare(state: Dictionary, actor: String, action: Dictionary, data: 
 		return Result.failure("combat_supply_source", "敌方补给源格不能作为战斗目标")
 	var airlifted: Array = _airlifted(state)
 	var weather := "freeze" if str(state.get("turn", {}).get("weather", {}).get("ground", "")) == "freeze" else "dry"
+	var modes := SeriesRules.implementation(data, SeriesRules.GROUND_MODES)
 	for id: String in attackers:
 		var unit: Dictionary = state.get("units", {}).get(id, {})
 		if unit.is_empty() or unit.get("attackCapable", false) != true or str(unit.get("side", "")) != actor:
 			return Result.failure("combat_attacker_eligible", "攻方单位资格不符：%s" % id)
-		var mode := Modes.ground_mode_effect(CombatTerrain._ground_state(unit))
+		var mode: Dictionary = modes.ground_mode_effect(CombatTerrain._ground_state(unit))
 		if mode.get("canAttack", true) != true:
 			return Result.failure("combat_attacker_eligible", "该模式单位不能攻击：%s" % id)
 		if state.get("combatAttackers", []).has(id) and not overrun:
@@ -70,7 +71,7 @@ static func declare(state: Dictionary, actor: String, action: Dictionary, data: 
 				and (unit.get("exploit", false) != true or airlifted.has(id)):
 			return Result.failure("combat_attacker_eligible", "未释放预备不能在 exploitation 攻击：%s" % id)
 		if TerrainCost.step_cost(map_graph, str(unit.get("hex", "")), target,
-				str(unit.get("mobility", "truck")), weather) == null:
+				str(unit.get("mobility", "truck")), weather, true, data) == null:
 			return Result.failure("combat_attacker_path", "攻方单位无路可达目标格：%s" % id)
 	var defenders: Array = []
 	for id: String in state.get("units", {}):
@@ -206,7 +207,7 @@ static func choose_terrain(state: Dictionary, actor: String, action: Dictionary,
 		defend += CombatTerrain.combat_strength(_facts(defender_unit, false, terrain, frozen, supplied, 0))
 	var attacker_leader: Dictionary = state.get("units", {}).get(str(combat.get("attackerLeader", "")), {})
 	var defender_leader: Dictionary = state.get("units", {}).get(str(combat.get("defenderLeader", "")), {})
-	var modifier := CombatTerrain.combat_rating(attacker_leader) - CombatTerrain.combat_rating(defender_leader)
+	var modifier := CombatTerrain.combat_rating(attacker_leader, data) - CombatTerrain.combat_rating(defender_leader, data)
 	var offered := offer.duplicate()
 	offered["_hex"] = combat.get("target")
 	var rolls := CombatRolls.new(state.get("rng", {}), offered)

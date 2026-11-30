@@ -1,0 +1,97 @@
+extends RefCounted
+
+## OCS 通规的版本声明与绑定。盘面、表值和作品例外由各机制提供。
+
+const Result := preload("res://scripts/core/result.gd")
+const VERSION := "4.3"
+# 版本号用于正式续档，生效规则或选项解析不兼容时须更新。
+const IMPLEMENTATION_VERSION := 1
+const DATA_KEY := "_activeSeriesRules"
+
+const GROUND_TERRAIN := "ground.terrain-cost"
+const GROUND_MODES := "ground.modes"
+const SUPPLY_TRACE := "supply.trace"
+const SUPPLY_ATTRITION := "supply.attrition"
+
+const RULES := {
+	GROUND_TERRAIN: {
+		"source": "OCS v4.3 §6.1d、§6.2", "window": "地面移动、追溯补给",
+		"script": preload("res://scripts/rules/series/ground_terrain.gd"),
+	},
+	GROUND_MODES: {
+		"source": "OCS v4.3 §5.4–§5.10、§9.6", "window": "地面移动、战斗与反应",
+		"script": preload("res://scripts/rules/series/modes.gd"),
+	},
+	SUPPLY_TRACE: {
+		"source": "OCS v4.3 §12.3、§12.6", "window": "补给追溯与 HQ 投送",
+		"script": preload("res://scripts/rules/series/supply_network.gd"),
+	},
+	SUPPLY_ATTRITION: {
+		"source": "OCS v4.3 §12.8b–c、Charts p.2", "window": "补给阶段断补损耗",
+		"script": preload("res://scripts/rules/series/attrition.gd"),
+	},
+}
+
+const OPTIONS := {
+	"proportionalLoss": {"source": "OCS v4.3 §21.2", "default": false},
+	"supplyCaches": {"source": "OCS v4.3 §21.10", "default": false},
+}
+
+
+static func resolve(version: Variant, requested: Variant = {}, required: Variant = []) -> Dictionary:
+	if not version is String or version != VERSION:
+		return Result.failure("series_rules_version", "通规版本 %s 不受支持。当前支持 OCS v%s。" % [str(version), VERSION])
+	if not requested is Dictionary or not required is Array:
+		return Result.failure("series_rules_declaration", "通规选项须为对象，必需规则点须为列表。")
+	var options := {}
+	for key: String in OPTIONS:
+		options[key] = OPTIONS[key].default
+	for key: Variant in requested:
+		if not key is String or not OPTIONS.has(key):
+			return Result.failure("series_rules_option_unknown", "OCS v%s 无此已登记选项 %s。" % [VERSION, str(key)])
+		if not requested[key] is bool:
+			return Result.failure("series_rules_option_value", "规则选项 %s 须为布尔值。" % key)
+		if requested[key]:
+			return Result.failure("series_rules_option_unavailable",
+				"规则选项 %s 的原生能力尚未接通。%s" % [key, OPTIONS[key].source])
+	for point: Variant in required:
+		if not point is String or not RULES.has(point):
+			return Result.failure("series_rules_capability", "OCS v%s 缺少必需规则点 %s。" % [VERSION, str(point)])
+	var bindings := {}
+	for point: String in RULES:
+		bindings[point] = RULES[point].script
+	options.make_read_only()
+	bindings.make_read_only()
+	var active := {"version": VERSION, "implementationVersion": IMPLEMENTATION_VERSION,
+		"options": options, "bindings": bindings}
+	active.make_read_only()
+	return Result.success(active)
+
+
+## 未经过开局装配的既有模块调用直接使用 v4.3 默认能力。
+static func implementation(data: Dictionary, point: String) -> Script:
+	if data.has(DATA_KEY):
+		return data[DATA_KEY].bindings[point]
+	return RULES[point].script
+
+
+static func selection(active: Dictionary) -> Dictionary:
+	return {"version": active.version, "implementationVersion": active.implementationVersion,
+		"options": active.options.duplicate()}
+
+
+static func describe(active: Dictionary, point := "") -> Dictionary:
+	if point != "" and not RULES.has(point):
+		return Result.failure("series_rules_capability", "OCS v%s 无此生效规则点 %s。" % [VERSION, point])
+	var points: Array = RULES.keys() if point == "" else [point]
+	var sources := {}
+	for id: String in points:
+		var rule: Dictionary = RULES[id]
+		var script: Script = active.bindings[id]
+		sources[id] = {"source": rule.source, "window": rule.window, "module": script.resource_path}
+	var option_sources := {}
+	for key: String in OPTIONS:
+		option_sources[key] = OPTIONS[key].source
+	var description := selection(active)
+	description.merge({"series": "OCS", "optionSources": option_sources, "rules": sources})
+	return Result.success(description)

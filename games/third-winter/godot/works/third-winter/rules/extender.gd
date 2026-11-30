@@ -20,7 +20,7 @@ static func displacements(state: Dictionary, side: String, ids: Array, data: Dic
 		units.erase(str(id))
 	var position := SupplyPosition.position(units, state.get("railControl", {}), side, data)
 	var graph: Dictionary = data.get("view", {}).get("mapGraph", {})
-	var network := SupplyTrace.network(graph, position, side, str(position.get("weather", "freeze")))
+	var network := SupplyTrace.network_for(data, graph, position, side, str(position.get("weather", "freeze")))
 	network.prepare_trace_coverage()
 	var all_hexes: Array = (graph.get("terrains", {}) as Dictionary).keys()
 	all_hexes.sort()

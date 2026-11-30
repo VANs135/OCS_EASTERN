@@ -137,13 +137,13 @@ static func network(data: Dictionary, side: String, ice := false, units_override
 		else str(data.get("opening", {}).get("weather", {}).get("ground", "dry"))
 	var unload := detrainable_hexes(data)
 	var cost := func(from: String, to: String, mobility: String) -> Variant:
-		return TerrainCost.campaign_trace_step_cost(graph, from, to, mobility, weather)
+		return TerrainCost.campaign_trace_step_cost(graph, from, to, mobility, weather, data)
 	var can_trace := func(from: String, to: String) -> bool:
 		return _rail_can_trace(graph, from, to, side, ice)
 	var rail_neighbors := func(hex: String) -> Array:
 		return _rail_neighbors(graph, hex, ice)
 	var detrainable := func(hex: String) -> bool: return unload.has(hex)
-	return SupplyTrace.network(graph, facts(data, side, units_override, control_override), side, weather,
+	return SupplyTrace.network_for(data, graph, facts(data, side, units_override, control_override), side, weather,
 		cost, can_trace, rail_neighbors, detrainable)
 
 
