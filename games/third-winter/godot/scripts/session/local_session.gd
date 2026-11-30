@@ -14,6 +14,9 @@ const DnieperMenu := preload("res://scripts/view/dnieper_menu.gd")
 const DnieperOpening := preload("res://works/third-winter/scenarios/01-dnepr-battles/opening.gd")
 const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaign.gd")
 const DnieperReinforcement := preload("res://works/third-winter/rules/dnieper_reinforcement.gd")
+const KirovogradView := preload("res://scripts/view/kirovograd_view.gd")
+const KirovogradOpening := preload("res://works/third-winter/scenarios/09-kirovograd-armor-defense/opening.gd")
+const KirovogradMatch := preload("res://works/third-winter/scenarios/09-kirovograd-armor-defense/kirovograd_match.gd")
 const FrontBarrage := preload("res://works/third-winter/rules/dnieper_front_barrage.gd")
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
 const Result := preload("res://scripts/core/result.gd")
@@ -21,6 +24,7 @@ const NativeStore := preload("res://scripts/session/native_store.gd")
 const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
 
 const DNEPER := "01-dnepr-battles"
+const KIROVOGRAD := "09-kirovograd-armor-defense"
 
 const POINT_ACTIONS := ["base-aircraft", "place-setup-alert", "place-arrival", "place-supply", "place-alert"]
 
@@ -40,13 +44,16 @@ static func open(data: Dictionary, seed: float) -> Dictionary:
 	var opening: Dictionary
 	if _is_dnieper(data):
 		opening = DnieperOpening.create_record(data.opening, seed, data.get("campaign", {}))
+	elif _is_kirovograd(data):
+		opening = KirovogradOpening.create_record(data.opening, seed, data)
 	else:
 		opening = ScorpionOpening.create_record(data.opening, seed)
 	if not opening.ok:
 		return opening
 	var session: RefCounted = load(SESSION_PATH).new(assembly.value)
 	session._record = opening.value
-	session._shown = session.project(DnieperOpening.SEAT if _is_dnieper(data) else "axis")
+	session._shown = session.project(DnieperOpening.SEAT if _is_dnieper(data) \
+		else (KirovogradView.decision_side(opening.value.state) if _is_kirovograd(data) else "axis"))
 	return Result.success(session)
 
 
@@ -65,8 +72,16 @@ static func _is_dnieper(data: Dictionary) -> bool:
 	return str(data.get("scenarioId", "")) == DNEPER
 
 
+static func _is_kirovograd(data: Dictionary) -> bool:
+	return str(data.get("scenarioId", "")) == KIROVOGRAD
+
+
 func _is_dnieper_session() -> bool:
 	return _is_dnieper(_data)
+
+
+func _is_kirovograd_session() -> bool:
+	return _is_kirovograd(_data)
 
 
 func _init(data: Dictionary) -> void:
@@ -158,6 +173,8 @@ func dispatch(request: Dictionary) -> Dictionary:
 func project(viewer: String) -> Dictionary:
 	if _is_dnieper_session():
 		return DnieperView.project(_record, _selection, _data, viewer)
+	if _is_kirovograd_session():
+		return KirovogradView.project(_record, _selection, _data, viewer)
 	return ScorpionView.project(_record, _selection, _data, viewer)
 
 
@@ -176,6 +193,8 @@ func _actor() -> String:
 		if cursor.has("phasing"):
 			return DnieperMovement.acting_side(cursor)
 		return DnieperOpening.SEAT
+	if _is_kirovograd_session():
+		return KirovogradView.decision_side(_record.state)
 	return ScorpionView.decision_side(_record.state)
 
 
@@ -212,6 +231,21 @@ func _pick_unit(unit_id: String) -> Dictionary:
 func _board_left(request: Dictionary) -> Dictionary:
 	var hit := _hit_at(request)
 	if hit.is_empty():
+		return Result.success(_shown)
+	if _is_kirovograd_session():
+		var step := KirovogradView.active_step(_record.state)
+		var hex := str(hit.get("hex", ""))
+		if str(step.get("kind", "")) == "place" and (step.get("destinations", []) as Array).has(hex):
+			return _run([{"type": "setup-place", "stepId": str(step.get("id", "")), "hex": hex}])
+		var picked_id := str(hit.get("unitId", ""))
+		if picked_id != "" and (hit.get("ownIds", []) as Array).has(picked_id):
+			var picked := _pick_unit(picked_id)
+			if not picked.ok:
+				return picked
+			_shown = _render()
+			return Result.success(_shown)
+		_selection = {} if hex.is_empty() else {"hex": hex}
+		_shown = _render()
 		return Result.success(_shown)
 	if _is_dnieper_session():
 		if _selection.has("reinforcementOrder"):
@@ -345,6 +379,13 @@ func _run(actions: Array, seat_override: String = "") -> Dictionary:
 			if not dnieper.ok:
 				return dnieper
 			next = dnieper.value.record
+			continue
+		if _is_kirovograd_session():
+			var kirovograd := KirovogradMatch.submit(next, seat,
+				{"id": "native:%d" % _command_count, "expectedRevision": next.revision, "action": action}, _data)
+			if not kirovograd.ok:
+				return kirovograd
+			next = kirovograd.value.record
 			continue
 		var outcome := ScorpionMatch.submit(next, seat,
 			{"id": "native:%d" % _command_count, "expectedRevision": next.revision, "action": action}, _data)
@@ -486,7 +527,13 @@ func _selected_id() -> Variant:
 func _hit_at(request: Dictionary) -> Dictionary:
 	var x := float(request.get("x", 0.0))
 	var y := float(request.get("y", 0.0))
-	var hex := DnieperView.hex_at(_data, x, y) if _is_dnieper_session() else HexLayout.hex_at(x, y)
+	var hex := ""
+	if _is_dnieper_session():
+		hex = DnieperView.hex_at(_data, x, y)
+	elif _is_kirovograd_session():
+		hex = KirovogradView.hex_at(_data, x, y)
+	else:
+		hex = HexLayout.hex_at(x, y)
 	if hex.is_empty() or not _hex_ids.has(hex):
 		return {}
 	var counters: Array = []

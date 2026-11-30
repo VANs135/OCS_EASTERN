@@ -14,6 +14,7 @@ const NativeStore := preload("res://scripts/session/native_store.gd")
 const DEFAULT_DATA := "../../../dist/godot/08-opening-data.json"
 const DEFAULT_SAVE := "user://scorpion-08.json"
 const DNEPER_SAVE := "user://dnieper-01.json"
+const KIROVOGRAD_SAVE := "user://kirovograd-09.json"
 
 var config: Dictionary = {}
 var session: RefCounted
@@ -134,6 +135,8 @@ func _save_setting(scenario_id: String) -> String:
 	# 01 是只读初设盘面，不沿用 08 的存档名。
 	if scenario_id == "01-dnepr-battles":
 		return DNEPER_SAVE
+	if scenario_id == "09-kirovograd-armor-defense":
+		return KIROVOGRAD_SAVE
 	if config.has("native_save"):
 		return str(config.native_save)
 	return DEFAULT_SAVE

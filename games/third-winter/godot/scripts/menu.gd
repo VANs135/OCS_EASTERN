@@ -104,7 +104,7 @@ const SCENARIOS := [
 	{
 		"id": "09-kirovograd-armor-defense", "no": "09", "zh": "装甲防御：1944 年早期装甲防御行动", "en": "Kirovograd Armor Defense",
 		"date": "1944-01-05", "turns": "5", "maps": "D 图 1.23–31.35", "kind": "战役",
-		"bridge": "fixture", "note": "D 图裁切、初设夹具与规则入口已存在；Godot 地图桥接待接。",
+		"bridge": "interactive", "note": "09 开局由原生 GDScript 结算并投影；首回合规定天气之后的阶段暂由 Node 桥对照。",
 	},
 ]
 
@@ -522,7 +522,7 @@ func _render_scenario_detail() -> void:
 	enter.disabled = not can_enter
 	enter.pressed.connect(_enter_scenario)
 	_scenario_detail.add_child(enter)
-	var hint := _label("08 已接通原生对局；01 可进入只读初设盘面；其余剧本仍为本机夹具。", 12, DIM, true)
+	var hint := _label("08/09 已接通原生对局；01 可进入只读初设盘面；其余剧本仍为本机夹具。", 12, DIM, true)
 	_scenario_detail.add_child(hint)
 
 
@@ -544,13 +544,17 @@ func _enter_scenario() -> void:
 		state.mode_label = str(mode.title)
 		state.scenario_id = str(scenario.id)
 		state.scenario_label = "%s · %s" % [str(scenario.no), str(scenario.zh)]
-	# 08 开局与 01 初设盘面都由原生 GDScript 结算；配置关闭时才回落到 Node 桥。
+	# 08 开局、09 初设/首回合与 01 初设盘面都由原生 GDScript 结算；配置关闭时才回落到 Node 桥。
 	var scenario_id := str(scenario.id)
-	var native := _native_enabled() and (scenario_id == "08-korsun-pocket" or scenario_id == "01-dnepr-battles")
+	var native := _native_enabled() and (scenario_id == "08-korsun-pocket" or scenario_id == "01-dnepr-battles" \
+		or scenario_id == "09-kirovograd-armor-defense")
 	if native:
 		if scenario_id == "01-dnepr-battles":
 			OS.set_environment("OCS_NATIVE_DATA", "../../../dist/godot/01-opening-data.json")
 			OS.set_environment("OCS_NATIVE_SAVE", "user://dnieper-01.json")
+		elif scenario_id == "09-kirovograd-armor-defense":
+			OS.set_environment("OCS_NATIVE_DATA", "../../../dist/godot/09-opening-data.json")
+			OS.set_environment("OCS_NATIVE_SAVE", "user://kirovograd-09.json")
 		else:
 			# 08 仍按 bridge.config.json 的数据/存档设置，清掉上一次 01 留下的覆盖。
 			OS.unset_environment("OCS_NATIVE_DATA")
