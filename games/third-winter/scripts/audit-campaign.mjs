@@ -4,7 +4,7 @@ import { indexTtwCampaignMap } from '../src/import/campaign-map-index.ts'
 import { prepareCampaignReinforcements } from '../src/import/campaign-reinforcements.ts'
 import { prepareCampaignSetup } from '../src/import/campaign-setup.ts'
 import { loadThirdWinterV2Units } from '../src/import/unit-v2.ts'
-import { campaignMapInPlayArea, ttwCampaignPlayArea } from '../src/ttw/campaign/play-area.ts'
+import { campaignMapInPlayArea, ttwCampaignPlayArea } from '../src/ttw/campaign/play-area-files.mjs'
 import { campaignReinforcementWindow } from '../src/ttw/campaign/reinforcement.ts'
 
 const [root, scenario = '01-dnepr-battles'] = process.argv.slice(2)

@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { indexTtwCampaignMap } from '../src/import/campaign-map-index.ts'
 import { campaignTerrain } from '../src/import/campaign-terrain.ts'
-import { campaignMapInPlayArea, ttwCampaignPlayArea } from '../src/ttw/campaign/play-area.ts'
+import { campaignMapInPlayArea, ttwCampaignPlayArea } from '../src/ttw/campaign/play-area-files.mjs'
 import { ttwOrdinaryTerrainCost } from '../src/ttw/ground-terrain.ts'
 
 // 剧本 01 的逐边取费对照：干地、冻土、泥地三列 × 履带/轮式/步行。

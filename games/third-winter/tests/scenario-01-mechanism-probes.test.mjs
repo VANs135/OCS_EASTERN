@@ -6,7 +6,7 @@ import { createRngState } from '@ocs-eastern/series/rng'
 import { indexTtwCampaignMap } from '../src/import/campaign-map-index.ts'
 import { prepareCampaignSetup } from '../src/import/campaign-setup.ts'
 import { loadThirdWinterV2Units } from '../src/import/unit-v2.ts'
-import { campaignMapInPlayArea, ttwCampaignPlayArea } from '../src/ttw/campaign/play-area.ts'
+import { campaignMapInPlayArea, ttwCampaignPlayArea } from '../src/ttw/campaign/play-area-files.mjs'
 import { captureCampaignDump } from '../src/match/campaign-dump-capture.ts'
 import { captureCampaignHedgehog } from '../src/match/campaign-hedgehogs.ts'
 

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { loadKirovogradScenario } from '../src/import/kirovograd-scenario.ts'
+import { ttwCampaignPlayArea } from '../src/ttw/campaign/play-area-files.mjs'
 import { scorpionArrivalCatalog } from '../src/import/scorpion-arrivals.ts'
 import { loadScorpionFiles } from '../src/import/scorpion-files.mjs'
 import { scorpionSetupHex } from '../src/import/hex-id.ts'
@@ -56,7 +57,8 @@ async function auditScorpion() {
 }
 
 async function auditKirovograd() {
-  const data = await loadKirovogradScenario((...parts) => json(join(root, ...parts)))
+  const data = await loadKirovogradScenario((...parts) => json(join(root, ...parts)),
+    ttwCampaignPlayArea('09-kirovograd-armor-defense'))
   const prepared = sampleKirovogradOpening(data)
   const { started, context, markerSetup } = prepared
   const fixedReinforcementWindows = sampleKirovogradReinforcements(data, prepared)
