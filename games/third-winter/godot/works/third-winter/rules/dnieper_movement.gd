@@ -32,18 +32,25 @@ static func acting_side(cursor: Dictionary) -> String:
 static func apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary,
 		reaction: bool = false) -> Dictionary:
 	var kind := str(action.get("type", ""))
+	var opening_cursor: Dictionary = state.get("cursor", {})
+	if str(opening_cursor.get("phase", "")) == "movement" \
+			and str(opening_cursor.get("phasing", "")) == actor:
+		# TTW 1.5b：第五个移动阶段开始时启用修好的桥；敌占桥端则清空进度。
+		DnieperVolga.begin_movement_phase(state, actor, data)
 	if reaction and kind != TYPE_MOVE:
 		return Result.failure("campaign_action_unavailable", "反应阶段只接地面移动与阶段收口")
 	if kind == DnieperVolga.TYPE_DEPLOY_FERRY:
 		return DnieperVolga.deploy_ferry(state, actor, action, data)
 	if kind == DnieperVolga.TYPE_REMOVE_FERRY:
 		return DnieperVolga.remove_ferry(state, actor, action, data)
+	if kind == DnieperVolga.TYPE_REPAIR_BRIDGE:
+		return DnieperVolga.declare_repair(state, actor, action, data)
 	if kind == TYPE_END_BREAKOUT:
 		return _complete_breakout(state, actor)
 	if kind == TYPE_END_MOVEMENT:
 		return _complete_movement(state, actor, data)
 	if kind == TYPE_END_PHASE:
-		return _complete_phase(state, actor)
+		return _complete_phase(state, actor, data)
 	if kind == TYPE_MODE:
 		return _set_mode(state, actor, action, data)
 	if kind != TYPE_MOVE:
@@ -102,6 +109,8 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 			moved.append(unit_id)
 	progress["moved"] = moved
 	next["groundMovement"] = progress
+	# TTW 1.5b：可攻单位占桥端会清空对方修复进度。
+	DnieperVolga.reconcile_repairs(next, data)
 	return Result.success(next)
 
 
@@ -455,7 +464,7 @@ static func _complete_movement(state: Dictionary, actor: String, data: Dictionar
 
 ## TS campaign-match：移动阶段只能在 barrage 子段结束（炮击义务先清），
 ## 结束后按 playerPhases 推进到补给阶段；01 未迁移炮击，barrage 无待办。
-static func _complete_phase(state: Dictionary, actor: String) -> Dictionary:
+static func _complete_phase(state: Dictionary, actor: String, data: Dictionary) -> Dictionary:
 	var cursor: Dictionary = state.get("cursor", {})
 	if str(cursor.get("phase", "")) != "movement" or str(cursor.get("phasing", "")) != actor:
 		return Result.failure("movement_wrong_side", "只有当前行动方可以结束移动阶段")
@@ -464,6 +473,8 @@ static func _complete_phase(state: Dictionary, actor: String) -> Dictionary:
 	if state.get("barrage") != null or not FrontBarrage.active(state).is_empty():
 		return Result.failure("front_barrage_pending", "先结束方面军炮兵标记及待决炮击")
 	var next: Dictionary = state.duplicate(true)
+	# TTW 1.5b：整段未移动的舟桥使修复进度 +1，四回合后于下个移动阶段启用。
+	DnieperVolga.finish_repair_phase(next, actor, data)
 	next.erase("movementSegment")
 	next.erase("khersonFerryPhase")
 	next.erase("supplyPhase")

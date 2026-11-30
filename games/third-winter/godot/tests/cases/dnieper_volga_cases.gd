@@ -29,6 +29,7 @@ static func run(ctx: Dictionary) -> void:
 	_combat_crossing(expect, data)
 	_advance(expect, data)
 	_ferry(expect, data)
+	_repair(expect, data)
 	_ice(expect)
 
 
@@ -327,6 +328,72 @@ static func _ferry(expect: Callable, data: Dictionary) -> void:
 	if third.ok:
 		var ledger: Dictionary = third.value.record.state.groundMovement.crossedReByHexside
 		expect.call(int(ledger.get("D24.3|D24.4", 0)) == 3, "渡口用量记入两侧合计 3 RE")
+
+
+static func _repair(expect: Callable, data: Dictionary) -> void:
+	var pontoon := "campaign-setup:24"
+	var record := _record(data)
+	record.state.volgaBridges = {BRIDGE: {"condition": "destroyed", "firstApproach": "resolved"}}
+	record.state.opening.units = {pontoon: _unit(data.opening.units[pontoon], "D24.4")}
+	var declared: Dictionary = DnieperCampaign.submit(record, "soviet", {"id": "repair-1",
+		"expectedRevision": record.revision, "action": {"type": "repair-campaign-volga-bridge",
+			"unitId": pontoon, "bridgeId": BRIDGE}}, data)
+	expect.call(declared.ok, declared.get("message", "战斗面舟桥可在桥端下达修复令"))
+	if not declared.ok:
+		return
+	expect.call((declared.value.record.state.volgaBridgeRepairs[BRIDGE].orders as Array).size() == 1,
+		"修复令登记本回合一次")
+	var twice: Dictionary = DnieperCampaign.submit(declared.value.record, "soviet", {"id": "repair-2",
+		"expectedRevision": declared.value.record.revision, "action": {"type": "repair-campaign-volga-bridge",
+			"unitId": pontoon, "bridgeId": BRIDGE}}, data)
+	expect.call(not twice.ok and twice.errorCode == "pontoon_repair_ordered", "同一回合不能重复下单")
+
+	var closing: Dictionary = declared.value.record
+	closing.state.movementSegment = "barrage"
+	var closed: Dictionary = DnieperCampaign.submit(closing, "soviet", {"id": "repair-close",
+		"expectedRevision": closing.revision, "action": {"type": "complete-campaign-movement-phase"}}, data)
+	expect.call(closed.ok, closed.get("message", "移动阶段可收口"))
+	if closed.ok:
+		expect.call(int(closed.value.record.state.volgaBridgeRepairs[BRIDGE].phases) == 1,
+			"整段留在桥端使修复进度 +1")
+		expect.call((closed.value.record.state.volgaBridgeRepairs[BRIDGE].orders as Array).is_empty(),
+			"修复令在阶段收口时消费")
+
+	var ready: Dictionary = record.state.duplicate(true)
+	ready.turn = 2
+	ready.volgaBridgeRepairs = {BRIDGE: {"side": "soviet", "phases": 4, "orders": [], "readyTurn": 2}}
+	DnieperVolga.begin_movement_phase(ready, "soviet", data)
+	expect.call(DnieperVolga.condition(ready, data.view.mapGraph, "D24.4", "D25.4") == "repaired",
+		"第五个移动阶段开始时桥启用为 repaired")
+	expect.call((ready.get("volgaBridgeRepairs", {}) as Dictionary).is_empty(), "修好后移除修复记录")
+	var early: Dictionary = record.state.duplicate(true)
+	early.volgaBridgeRepairs = {BRIDGE: {"side": "soviet", "phases": 4, "orders": [], "readyTurn": 2}}
+	DnieperVolga.begin_movement_phase(early, "soviet", data)
+	expect.call(DnieperVolga.condition(early, data.view.mapGraph, "D24.4", "D25.4") == "destroyed",
+		"未到第五个移动阶段不提前启用")
+
+	var occupied: Dictionary = record.state.duplicate(true)
+	occupied.opening.units = {pontoon: _unit(data.opening.units[pontoon], "D24.4"),
+		"campaign-setup:422": _unit(data.opening.units["campaign-setup:422"], "D25.4")}
+	occupied.volgaBridgeRepairs = {BRIDGE: {"side": "soviet", "phases": 2, "orders": [], "readyTurn": 0}}
+	DnieperVolga.reconcile_repairs(occupied, data)
+	expect.call((occupied.get("volgaBridgeRepairs", {}) as Dictionary).is_empty(),
+		"敌方有攻击力单位占桥端时进度全部作废")
+
+	var halted: Dictionary = record.state.duplicate(true)
+	halted.opening.units = {pontoon: _unit(data.opening.units[pontoon], "D24.4"),
+		"campaign-setup:422": _unit(data.opening.units["campaign-setup:422"], "D24.5")}
+	halted.volgaBridgeRepairs = {BRIDGE: {"side": "soviet", "phases": 1, "readyTurn": 0,
+		"orders": [{"turn": int(halted.get("turn", 1)), "pontoonId": pontoon}]}}
+	DnieperVolga.finish_repair_phase(halted, "soviet", data)
+	expect.call(int(halted.volgaBridgeRepairs[BRIDGE].phases) == 1, "敌方战斗单位相邻时当回合不推进")
+
+	var moved: Dictionary = record.state.duplicate(true)
+	moved.volgaBridgeRepairs = {BRIDGE: {"side": "soviet", "phases": 1, "readyTurn": 0,
+		"orders": [{"turn": int(moved.get("turn", 1)), "pontoonId": pontoon}]}}
+	moved.groundMovement.moved = [pontoon]
+	DnieperVolga.finish_repair_phase(moved, "soviet", data)
+	expect.call(int(moved.volgaBridgeRepairs[BRIDGE].phases) == 1, "舟桥本段移动过则当回合不推进")
 
 
 static func _ice(expect: Callable) -> void:

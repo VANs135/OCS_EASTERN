@@ -417,3 +417,158 @@ static func remove_ferries_of(state: Dictionary, unit_ids: Array) -> void:
 			continue
 		kept.append(raw)
 	state["ferries"] = kept
+
+
+# ── 1.5b 伏尔加级桥修复 ──────────────────────────────────────────
+
+const TYPE_REPAIR_BRIDGE := "repair-campaign-volga-bridge"
+const REPAIR_PHASES := 4
+
+
+static func destroyed_bridges_at(state: Dictionary, graph: Dictionary, hex: String) -> Array:
+	var found := []
+	for raw: Variant in graph.get("neighbors", {}).get(hex, []):
+		var near := str(raw)
+		if is_printed_bridge(graph, hex, near) and condition(state, graph, hex, near) == DESTROYED:
+			found.append(TerrainCost.edge_key(hex, near))
+	found.sort()
+	return found
+
+
+## TTW 1.5b：战斗面舟桥在本方移动段于被毁桥任一端下达修复令（免费，不掷骰）。
+static func declare_repair(state: Dictionary, actor: String, action: Dictionary,
+		data: Dictionary) -> Dictionary:
+	var checked := _pontoon_action(state, actor, action, data)
+	if not checked.ok:
+		return checked
+	var unit: Dictionary = checked.value.unit
+	var hex := str(unit.get("hex", ""))
+	var graph: Dictionary = data.get("view", {}).get("mapGraph", {})
+	var key := str(action.get("bridgeId", ""))
+	if key == "":
+		var found := destroyed_bridges_at(state, graph, hex)
+		if found.size() != 1:
+			return Result.failure("pontoon_repair_bridge", "请指定舟桥所在端的被毁伏尔加桥")
+		key = str(found[0])
+	var parts := key.split("|")
+	if parts.size() != 2 or not (hex == parts[0] or hex == parts[1]) \
+			or not is_printed_bridge(graph, parts[0], parts[1]) \
+			or condition(state, graph, parts[0], parts[1]) != DESTROYED:
+		return Result.failure("pontoon_repair_bridge", "舟桥必须位于该被毁伏尔加桥的任一端")
+	var repairs: Dictionary = state.get("volgaBridgeRepairs", {})
+	var entry: Dictionary = repairs.get(key, {"side": actor, "phases": 0, "orders": [], "readyTurn": 0})
+	if str(entry.get("side", actor)) != actor:
+		return Result.failure("pontoon_repair_side", "该桥已由对方开始修复")
+	var turn := int(state.get("turn", 1))
+	for raw: Variant in entry.get("orders", []):
+		if int((raw as Dictionary).get("turn", 0)) == turn:
+			return Result.failure("pontoon_repair_ordered", "本回合已为该桥下达修复令")
+	var next: Dictionary = state.duplicate(true)
+	var orders: Array = (entry.get("orders", []) as Array).duplicate(true)
+	orders.append({"turn": turn, "pontoonId": str(checked.value.unit_id)})
+	entry["orders"] = orders
+	repairs[key] = entry
+	next["volgaBridgeRepairs"] = repairs
+	return Result.success(next)
+
+
+## 移动阶段收口时结算：整段未被移动且仍在桥端的舟桥使进度 +1；四回合后待启动。
+static func finish_repair_phase(state: Dictionary, actor: String, data: Dictionary) -> void:
+	reconcile_repairs(state, data)
+	var repairs: Dictionary = state.get("volgaBridgeRepairs", {})
+	if repairs.is_empty():
+		return
+	var turn := int(state.get("turn", 1))
+	var moved: Array = state.get("groundMovement", {}).get("moved", [])
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	var graph: Dictionary = data.get("view", {}).get("mapGraph", {})
+	for key: String in repairs.keys():
+		var entry: Dictionary = repairs[key]
+		if str(entry.get("side", "")) != actor:
+			continue
+		var pending: Array = []
+		var counted := false
+		for raw: Variant in entry.get("orders", []):
+			var order: Dictionary = raw
+			if int(order.get("turn", 0)) != turn:
+				pending.append(order)
+				continue
+			var unit_id := str(order.get("pontoonId", ""))
+			var unit: Dictionary = units.get(unit_id, {})
+			var parts := key.split("|")
+			var at_end: bool = parts.size() == 2 \
+				and (str(unit.get("hex", "")) == parts[0] or str(unit.get("hex", "")) == parts[1])
+			if at_end and not moved.has(unit_id) \
+					and not _enemy_adjacent(units, actor, str(unit.get("hex", "")), graph):
+				counted = true
+		entry["orders"] = pending
+		if counted:
+			entry["phases"] = int(entry.get("phases", 0)) + 1
+			if int(entry["phases"]) >= REPAIR_PHASES:
+				entry["readyTurn"] = turn + 1
+		repairs[key] = entry
+	state["volgaBridgeRepairs"] = repairs
+
+
+## 完成于第五个移动阶段开始时；期间敌方可攻单位占任一端则全部进度作废。
+static func begin_movement_phase(state: Dictionary, actor: String, data: Dictionary) -> void:
+	reconcile_repairs(state, data)
+	var repairs: Dictionary = state.get("volgaBridgeRepairs", {})
+	if repairs.is_empty():
+		return
+	var turn := int(state.get("turn", 1))
+	var records: Dictionary = state.get("volgaBridges", {})
+	var changed := false
+	for key: String in repairs.keys():
+		var entry: Dictionary = repairs[key]
+		if str(entry.get("side", "")) != actor:
+			continue
+		var ready := int(entry.get("readyTurn", 0))
+		if ready <= 0 or ready > turn:
+			continue
+		var record: Dictionary = records.get(key, {"condition": DESTROYED})
+		record["condition"] = REPAIRED
+		records[key] = record
+		repairs.erase(key)
+		changed = true
+	if changed:
+		state["volgaBridges"] = records
+		state["volgaBridgeRepairs"] = repairs
+
+
+static func reconcile_repairs(state: Dictionary, data: Dictionary) -> void:
+	var repairs: Dictionary = state.get("volgaBridgeRepairs", {})
+	if repairs.is_empty():
+		return
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	for key: String in repairs.keys():
+		var parts := key.split("|")
+		if parts.size() != 2:
+			repairs.erase(key)
+			continue
+		var side := str(repairs[key].get("side", ""))
+		if _enemy_attack_capable_at(units, side, parts[0]) or _enemy_attack_capable_at(units, side, parts[1]):
+			repairs.erase(key)
+	state["volgaBridgeRepairs"] = repairs
+
+
+static func _enemy_attack_capable_at(units: Dictionary, side: String, hex: String) -> bool:
+	for id: String in units:
+		var unit: Dictionary = units[id]
+		if str(unit.get("hex", "")) != hex or str(unit.get("side", "")) == side:
+			continue
+		if unit.get("combat") == true and unit.get("attackCapable", true) == true:
+			return true
+	return false
+
+
+static func _enemy_adjacent(units: Dictionary, side: String, hex: String, graph: Dictionary) -> bool:
+	for raw: Variant in graph.get("neighbors", {}).get(hex, []):
+		var near := str(raw)
+		for id: String in units:
+			var unit: Dictionary = units[id]
+			if str(unit.get("hex", "")) != near or str(unit.get("side", "")) == side:
+				continue
+			if unit.get("combat") == true:
+				return true
+	return false

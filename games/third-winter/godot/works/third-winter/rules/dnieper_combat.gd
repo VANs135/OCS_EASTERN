@@ -1079,6 +1079,7 @@ static func _retreat_step(state: Dictionary, side: String, route: Dictionary, in
 			next.opening.units[id]["hex"] = to
 	# TTW 1.5a：舟桥被逼撤退时其渡口立即移除。
 	DnieperVolga.remove_ferries_of(next, moving)
+	DnieperVolga.reconcile_repairs(next, data)
 	if bool(effects.get("disorganize", false)):
 		for id: String in next.opening.units:
 			var unit: Dictionary = next.opening.units[id]
@@ -1196,6 +1197,8 @@ static func _advance_combat(state: Dictionary, actor: String, data: Dictionary) 
 	if controls.has(target):
 		controls[target] = actor
 		next.opening.hexControl = controls
+	# TTW 1.5b：可攻单位占桥端会清空对方修复进度。
+	DnieperVolga.reconcile_repairs(next, data)
 	next.erase("combat")
 	return Result.success(next)
 
