@@ -15,5 +15,5 @@
   ],
   "provides": ["weather", "opening", "reinforcements", "victory", "map", "oob"],
   "playArea": { "kind": "all-map" },
-  "data": { "version": "2026-11-30", "fingerprint": "sha256:2e4b42ab0ceb41c8" }
+  "data": { "version": "2026-11-30", "fingerprint": "sha256:c42c61a6fb6f667e" }
 }
