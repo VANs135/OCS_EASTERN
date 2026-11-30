@@ -70,7 +70,7 @@ static func _check_opening(expect: Callable, code: String, scenario: String) -> 
 		return {}
 	var sources: Dictionary = description.value
 	expect.call(sources.series == "OCS" and sources.version == "4.3" and sources.implementationVersion == 1
-		and sources.rules.size() == REQUIRED.size(), "%s 返回完整版本与能力清单" % code)
+		and sources.rules.size() == SeriesRules.RULES.size(), "%s 返回完整版本与能力清单" % code)
 	for point: String in REQUIRED:
 		var implementation := SeriesRules.implementation(session._data, point)
 		var rule: Dictionary = sources.rules.get(point, {})

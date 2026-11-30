@@ -13,7 +13,15 @@
     "ground.modes",
     "ground.stacking",
     "supply.trace",
-    "supply.attrition"
+    "supply.attrition",
+    "naval.ships",
+    "naval.carriers",
+    "naval.combat",
+    "naval.landing-craft",
+    "naval.amphibious",
+    "naval.beach-assault",
+    "naval.ports",
+    "naval.sealift"
   ],
   "data": { "version": "2026-11-30", "fingerprint": "probe-mini:smoke" },
   "scenarios": [

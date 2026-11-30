@@ -18,6 +18,19 @@ const VALUES := {
 	"airbase.buildCostTokens": {"value": 4, "rule": "OCS v4.3 §15.2–15.4", "overridableAt": []},
 	"airbase.buildOnStripCostTokens": {"value": 3, "rule": "OCS v4.3 §15.2–15.4", "overridableAt": []},
 	"airbase.stripBuildCostTokens": {"value": 1, "rule": "OCS v4.3 §15.2–15.4", "overridableAt": []},
+	"naval.speed.fast": {"value": 20, "rule": "OCS v4.3 §18.1f", "overridableAt": []},
+	"naval.speed.slow": {"value": 10, "rule": "OCS v4.3 §18.1f", "overridableAt": []},
+	"naval.speed.damagedSingle": {"value": 10, "rule": "OCS v4.3 §18.1f", "overridableAt": []},
+	"naval.speed.dukw": {"value": 8, "rule": "OCS v4.3 §18.4b", "overridableAt": []},
+	"naval.stepMp": {"value": 1, "rule": "OCS v4.3 §18.1e", "overridableAt": []},
+	"naval.carrier.damagedRefit": {"value": 2, "rule": "OCS v4.3 §18.2b", "overridableAt": []},
+	"naval.lstPort.capacitySp": {"value": 1, "rule": "OCS v4.3 §18.4f", "overridableAt": []},
+	"naval.dukw.formMultiplier": {"value": 3, "rule": "OCS v4.3 §18.4e", "overridableAt": []},
+	"naval.beachAssault.reLimit": {"value": 3, "rule": "OCS v4.3 §18.6a", "overridableAt": []},
+	"naval.beachAssault.virtualFactor": {"value": 0.5, "rule": "OCS v4.3 §18.6a", "overridableAt": []},
+	"naval.postLanding.movementFactor": {"value": 0.5, "rule": "OCS v4.3 §18.5h", "overridableAt": []},
+	"port.maxHits": {"value": 4, "rule": "OCS v4.3 §19.0b", "overridableAt": []},
+	"port.supplyMinT": {"value": 4, "rule": "OCS v4.3 §19.0e", "overridableAt": []},
 }
 
 
