@@ -5,6 +5,8 @@ const Round := preload("res://works/third-winter/rules/round.gd")
 const Stacking := preload("res://works/third-winter/rules/stacking.gd")
 const PhaseOccupancy := preload("res://works/third-winter/rules/phase_occupancy.gd")
 const Trainbusting := preload("res://scripts/rules/series/trainbusting.gd")
+const ReactionPhase := preload("res://scripts/rules/series/reaction_phase.gd")
+const ExploitationPhase := preload("res://scripts/rules/series/exploitation_phase.gd")
 
 const PHASES := ["aircraft-refit", "reinforcement", "movement", "supply", "reaction", "combat",
 	"exploitation", "cleanup"]
@@ -14,7 +16,7 @@ const PHASES := ["aircraft-refit", "reinforcement", "movement", "supply", "react
 ## (packages/series/src/turn.ts `actingSide`).
 static func acting_side(cursor: Dictionary) -> String:
 	var phasing := str(cursor.get("phasing"))
-	if str(cursor.get("phase")) != "reaction":
+	if str(cursor.get("phase")) != ReactionPhase.PHASE:
 		return phasing
 	return "soviet" if phasing == "axis" else "axis"
 
@@ -101,7 +103,13 @@ static func _complete_phase(state: Dictionary, actor: String) -> Dictionary:
 
 
 static func _generic_phase(phase: String) -> bool:
-	return phase == "reaction" or phase == "combat" or phase == "exploitation"
+	if phase == "combat":
+		return true
+	if phase == ReactionPhase.PHASE:
+		return not (ReactionPhase.chain().get("steps", []) as Array).is_empty()
+	if phase == ExploitationPhase.PHASE:
+		return not (ExploitationPhase.chain().get("steps", []) as Array).is_empty()
+	return false
 
 
 static func _completed_cursor(cursor: Dictionary) -> Dictionary:
