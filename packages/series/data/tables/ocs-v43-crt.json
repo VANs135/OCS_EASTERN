@@ -1,4 +1,7 @@
 {
+  "seriesVersion": "4.3",
+  "rule": "OCS v4.3 §9.9",
+  "chart": {"document": "OCS Charts v4.3", "page": 3},
   "diceRows": [
     "1 or less",
     "2",

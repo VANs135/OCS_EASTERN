@@ -153,13 +153,14 @@ static func _check_refusals(expect: Callable) -> void:
 
 static func _check_tables(expect: Callable) -> void:
 	var loaded := TableLoader.load_table("crt",
-		["res://../../../dist", "res://../../../games/third-winter/data/scorpion-real-library/tables"],
-		"OCS v4.3 §9.9")
-	expect.call(loaded.ok, "通规表可从数据层装载")
+		["res://../../../packages/series/data/tables"], "OCS v4.3 §9.9")
+	expect.call(loaded.ok, "通规表可从通规数据目录装载")
 	if not loaded.ok:
 		return
 	expect.call(loaded.value.layer == "series" and loaded.value.rule == "OCS v4.3 §9.9",
 		"装载结果带通规层与条款")
+	expect.call(loaded.value.value.get("seriesVersion") == "4.3"
+		and loaded.value.value.get("rule") == "OCS v4.3 §9.9", "数据文件自带通规版本与条款")
 	var compiled := Rules.compile("4.3", [], {"crt": loaded.value.value})
 	expect.call(compiled.ok, "装载后的表可交给规则集编译")
 	if not compiled.ok:

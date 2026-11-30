@@ -14,9 +14,11 @@ const SpPayment := preload("res://works/third-winter/rules/sp_payment.gd")
 const StepLoss := preload("res://scripts/rules/series/step_loss.gd")
 const Stacking := preload("res://works/third-winter/rules/stacking.gd")
 const GroundModeActions := preload("res://works/third-winter/rules/ground_mode_actions.gd")
+const TableLoader := preload("res://scripts/rules/series/table_loader.gd")
 
-const DEFAULT_TABLE_REL := "../../../dist/ocs-v43-barrage.json"
-const DEFAULT_FACILITY_TABLE_REL := "../../../dist/ocs-v43-facility.json"
+const SERIES_TABLE_DIR_REL := "../../../packages/series/data/tables"
+const BARRAGE_RULE := "OCS v4.3 §10.0"
+const FACILITY_RULE := "OCS v4.3 §10.0c"
 ## OCS v4.3 通规：地面炮兵可在反应 / 战斗 / 追击阶段开火（series fire-timing.ts）。
 const ARTILLERY_PHASES := ["reaction", "combat", "exploitation"]
 
@@ -482,10 +484,11 @@ static func facility_table_for(data: Dictionary) -> Dictionary:
 	if override != null and override is Dictionary:
 		return override
 	var env: String = OS.get_environment("OCS_V43_FACILITY")
-	var path := env if FileAccess.file_exists(env) else _default_facility_table_path()
-	var raw := FileAccess.get_file_as_string(path)
-	var parsed: Variant = JSON.parse_string(raw)
-	return parsed if parsed is Dictionary else {}
+	if FileAccess.file_exists(env):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(env))
+		return parsed if parsed is Dictionary else {}
+	var loaded := TableLoader.load_table("facility", [series_table_dir()], FACILITY_RULE)
+	return loaded.value.value if loaded.get("ok", false) else {}
 
 
 ## series/tables/barrage.ts `rollFacilityBarrage`：单骰、设施表行、机场损伤与飞机损失线。
@@ -513,11 +516,6 @@ static func roll_facility_barrage(table: Dictionary, column: int, rng_state: Dic
 		aircraft_loss_at = int(parsed.get_string(3))
 	return Result.success({"roll": {"die": die, "code": code, "damage": damage,
 		"aircraftLossAt": aircraft_loss_at, "trainbusting": trainbusting}, "rng": draw.value.rng})
-
-
-static func _default_facility_table_path() -> String:
-	var base := ProjectSettings.globalize_path("res://").trim_suffix("/")
-	return (base + "/" + DEFAULT_FACILITY_TABLE_REL).simplify_path()
 
 
 # ---------- 内部辅助 ----------
@@ -688,12 +686,14 @@ static func _table(data: Dictionary) -> Dictionary:
 	if override != null and override is Dictionary:
 		return override
 	var env: String = OS.get_environment("OCS_V43_BARRAGE")
-	var path := env if FileAccess.file_exists(env) else _default_table_path()
-	var raw := FileAccess.get_file_as_string(path)
-	var parsed: Variant = JSON.parse_string(raw)
-	return parsed if parsed is Dictionary else {}
+	if FileAccess.file_exists(env):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(env))
+		return parsed if parsed is Dictionary else {}
+	var loaded := TableLoader.load_table("barrage", [series_table_dir()], BARRAGE_RULE)
+	return loaded.value.value if loaded.get("ok", false) else {}
 
 
-static func _default_table_path() -> String:
+## 通规表目录：由 series/table_loader 按 id 装载，作品只保留数据覆盖入口。
+static func series_table_dir() -> String:
 	var base := ProjectSettings.globalize_path("res://").trim_suffix("/")
-	return (base + "/" + DEFAULT_TABLE_REL).simplify_path()
+	return (base + "/" + SERIES_TABLE_DIR_REL).simplify_path()

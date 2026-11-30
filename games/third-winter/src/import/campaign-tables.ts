@@ -5,7 +5,7 @@ import type { CrtLike } from '@ocs-eastern/series/tables/crt'
 /**
  * 战役战斗/炮击表导入（通规 v4.3 图表实值，G15 口径）。
  * 实值 JSON 由 scripts/export-v43-*.py 从 OCS_Chartsv4.3.pdf 抽取并随库提交
- * （data/scorpion-real-library/tables/ocs-v43-*.json）；本模块只做结构校验与类型收敛，
+ * （packages/series/data/tables/ocs-v43-*.json）；本模块只做结构校验与类型收敛，
  * 不改写、不推定任何表值。瓶中蝎与全景战役共用同一份实值。
  */
 

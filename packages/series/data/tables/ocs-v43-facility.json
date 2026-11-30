@@ -1,4 +1,7 @@
 {
+  "seriesVersion": "4.3",
+  "rule": "OCS v4.3 §10.0c",
+  "chart": {"document": "OCS Charts v4.3", "page": 4},
   "columns": [
     "1 or less",
     "2",

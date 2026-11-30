@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { access, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { readScorpionBreakdowns } from '../../src/import/scorpion-breakdown-config.ts'
 import { scorpionArrivalCatalog } from '../../src/import/scorpion-arrivals.ts'
 import { loadScorpionFiles } from '../../src/import/scorpion-files.mjs'
@@ -9,6 +10,9 @@ import { calibratedSurface } from '../../src/view/calibrated-surface.ts'
 import { scorpionSurfaceBoxes } from '../../src/view/scorpion-boxes.ts'
 import { scorpionSovietAid } from '../../src/view/scorpion-barrage-markers.ts'
 import { auxiliaryCardFiles } from '../../src/view/scorpion-auxiliary-cards.ts'
+
+// OCS v4.3 通规表只从通规层取；OCS_V43_* 环境变量仅作本机构建期覆盖。
+const seriesTables = fileURLToPath(new URL('../../../../packages/series/data/tables/', import.meta.url))
 
 export async function loadLocalScorpion(root, tables, unitRoot) {
   const data = new Map()
@@ -24,9 +28,9 @@ export async function loadLocalScorpion(root, tables, unitRoot) {
   const [{ map, catalog, setup, arrivals: arrivalsData, schema, breakdownCounts }, calibration, table, barrage, facilityBarrage, breakdownData] = await Promise.all([
     loadScorpionFiles(root, unitRoot, json),
     json(join(root, '地图标定', 'hex-calib-瓶中蝎.json')),
-    json(process.env.OCS_V43_CRT || join(tables, 'ocs-v43-crt.json')),
-    json(process.env.OCS_V43_BARRAGE || join(tables, 'ocs-v43-barrage.json')),
-    json(process.env.OCS_V43_FACILITY || join(tables, 'ocs-v43-facility.json')),
+    json(process.env.OCS_V43_CRT || join(seriesTables, 'ocs-v43-crt.json')),
+    json(process.env.OCS_V43_BARRAGE || join(seriesTables, 'ocs-v43-barrage.json')),
+    json(process.env.OCS_V43_FACILITY || join(seriesTables, 'ocs-v43-facility.json')),
     json(join(root, 'scenarios', '08-korsun-pocket', 'breakdowns.json'), true),
   ])
   const breakdowns = breakdownData === undefined ? undefined : readScorpionBreakdowns(breakdownData, catalog.definitions, breakdownCounts)

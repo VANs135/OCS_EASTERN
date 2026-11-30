@@ -86,7 +86,7 @@ static func _check_crt(ctx: Dictionary, fixture: Dictionary) -> void:
 			continue
 		_expect_same(ctx, result, row.get("expected"),
 			"CRT %s %s 掷骰 %d" % [str(row.get("terrain", "")), str(row.get("odds", "")), int(row.get("roll", 0))])
-	# 缺省表路径（环境变量 OCS_V43_CRT 或 dist/ocs-v43-crt.json）可读并与内嵌表一致。
+	# 缺省表路径（环境变量 OCS_V43_CRT 或通规数据目录 packages/series/data/tables）可读并与内嵌表一致。
 	var default_sample: Dictionary = Crt.crt_lookup(8, "Open", "3:1", null)
 	var embedded: Dictionary = Crt.crt_lookup(8, "Open", "3:1", table)
 	expect.call(default_sample.get("ok", true) and default_sample.get("code", "") != "", "默认 CRT 表可读")

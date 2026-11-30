@@ -6,9 +6,19 @@ import { CRT_TERRAIN_TYPES, crtLookup } from '@ocs-eastern/series/tables/crt'
 import { parseCombatResult } from '@ocs-eastern/series/tables/ground-combat'
 import { loadCampaignTables, parseCampaignBarrage, parseCampaignCrt } from '../src/import/campaign-tables.ts'
 
-// G15 实值导入：校验随库提交的通规 v4.3 图表 JSON 可被战斗/炮击环直接消费（不改写表值）。
-const read = (name) => JSON.parse(readFileSync(new URL(`../data/scorpion-real-library/tables/${name}`, import.meta.url), 'utf8'))
+// G15 实值导入：校验通规层随库提交的 v4.3 图表 JSON 可被战斗/炮击环直接消费（不改写表值）。
+const read = (name) => JSON.parse(readFileSync(new URL(`../../../packages/series/data/tables/${name}`, import.meta.url), 'utf8'))
 const tables = loadCampaignTables({ crt: read('ocs-v43-crt.json'), barrage: read('ocs-v43-barrage.json'), facility: read('ocs-v43-facility.json') })
+
+test('series v4.3 tables carry the version and OCS clause source', () => {
+  const rules = { 'ocs-v43-crt.json': 'OCS v4.3 §9.9', 'ocs-v43-barrage.json': 'OCS v4.3 §10.0',
+    'ocs-v43-facility.json': 'OCS v4.3 §10.0c' }
+  for (const [name, rule] of Object.entries(rules)) {
+    const table = read(name)
+    assert.equal(table.seriesVersion, '4.3', `${name} 声明 OCS 版本`)
+    assert.equal(table.rule, rule, `${name} 声明 OCS 条款`)
+  }
+})
 
 test('committed v4.3 CRT parses and every cell resolves to a legal combat result', () => {
   const crt = tables.crt

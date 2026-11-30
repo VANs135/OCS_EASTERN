@@ -2,26 +2,35 @@ extends RefCounted
 
 ## CRT 取表（OCS 9.9）。
 ## 移植自 packages/series/src/tables/crt.ts 与 packages/series/src/tables/lookup.ts。
-## 表默认读 dist/ocs-v43-crt.json，可用环境变量 OCS_V43_CRT 覆盖（同 TS loadLocalScorpion 口径）。
+## 表默认经 table_loader 从通规数据目录 packages/series/data/tables 装载；
+## 环境变量 OCS_V43_CRT 或显式路径仅作本机覆盖（同 TS loadLocalScorpion 口径）。
 ## 取表失败返回 Result.failure 风格字典，不抛崩溃。
 
 const Result := preload("res://scripts/core/result.gd")
+const TableLoader := preload("res://scripts/rules/series/table_loader.gd")
 
-const DEFAULT_TABLE_REL := "../../../dist/ocs-v43-crt.json"
+const SERIES_TABLE_DIR_REL := "../../../packages/series/data/tables"
+const CRT_RULE := "OCS v4.3 §9.9"
 
 
-## 默认表路径：环境变量优先，否则按工程目录上溯到 dist/ocs-v43-crt.json。
-static func default_table_path() -> String:
-	var env: String = OS.get_environment("OCS_V43_CRT")
-	if not env.is_empty() and FileAccess.file_exists(env):
-		return env
+## 通规表目录（相对于 Godot 工程根）。
+static func series_table_dir() -> String:
 	var base := ProjectSettings.globalize_path("res://").trim_suffix("/")
-	return (base + "/" + DEFAULT_TABLE_REL).simplify_path()
+	return (base + "/" + SERIES_TABLE_DIR_REL).simplify_path()
 
 
 ## 读取并解析 CRT 表；返回 Result.success(表字典) 或 Result.failure。
 static func load_table(path: String = "") -> Dictionary:
-	var resolved: String = path if not path.is_empty() else default_table_path()
+	var resolved: String = path
+	if resolved.is_empty():
+		var env: String = OS.get_environment("OCS_V43_CRT")
+		if not env.is_empty() and FileAccess.file_exists(env):
+			resolved = env
+	if resolved.is_empty():
+		var loaded := TableLoader.load_table("crt", [series_table_dir()], CRT_RULE)
+		if not loaded.get("ok", false):
+			return loaded
+		return Result.success(loaded.value.value)
 	if not FileAccess.file_exists(resolved):
 		return Result.failure("crt", "找不到 CRT 表：%s" % resolved)
 	var raw: String = FileAccess.get_file_as_string(resolved)

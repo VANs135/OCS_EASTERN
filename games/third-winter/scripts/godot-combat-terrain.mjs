@@ -1,5 +1,4 @@
 import { mkdir, writeFile } from 'node:fs/promises'
-import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadLocalScorpion } from '../desktop/local/data.mjs'
@@ -17,7 +16,7 @@ const [root, output = join(dist, 'godot', '08-combat-terrain.json'), tables = di
 if (!root) throw new Error('请提供第三冬资料库目录，可另传输出路径和图表目录')
 
 const data = await loadLocalScorpion(resolve(root), resolve(tables))
-const table = JSON.parse(readFileSync(join(resolve(tables), 'ocs-v43-crt.json'), 'utf8'))
+const table = data.board.combat.table
 
 const TERRAINS = ['Open', 'Hills', 'Woods', 'Forest', 'Rough', 'Mountain', 'Swamp',
   'Village', 'Minor City', 'Major City']
