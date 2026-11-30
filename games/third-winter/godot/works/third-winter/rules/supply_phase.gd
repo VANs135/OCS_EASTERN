@@ -8,6 +8,7 @@ const SupplyTrace := preload("res://works/third-winter/rules/supply_trace.gd")
 const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
 const Rng := preload("res://scripts/core/rng.gd")
 const StepLoss := preload("res://scripts/rules/series/step_loss.gd")
+const Formation := preload("res://scripts/rules/series/formation.gd")
 const Round := preload("res://works/third-winter/rules/round.gd")
 const StockRecovery := preload("res://works/third-winter/rules/stock_recovery.gd")
 const SpPayment := preload("res://works/third-winter/rules/sp_payment.gd")
@@ -391,29 +392,14 @@ static func open_window(state: Dictionary, actor: String, data: Dictionary) -> D
 		if not members.has(formation):
 			members[formation] = []
 		members[formation].append(id)
-	var splits: Array = []
+	var member_anchors := {}
 	for formation: String in members:
-		var listed: Array = members[formation]
-		var per_member := {}
-		var anchors := {}
-		for id: String in listed:
-			var own := {}
+		for id: String in members[formation]:
+			var anchors: Array = []
 			for option: Dictionary in trace.get(id, []):
-				own[_anchor(option)] = true
-				anchors[_anchor(option)] = true
-			per_member[id] = own
-		var common := false
-		for anchor: String in anchors:
-			var shared := true
-			for id: String in listed:
-				if not per_member[id].has(anchor):
-					shared = false
-					break
-			if shared:
-				common = true
-				break
-		if not anchors.is_empty() and not common:
-			splits.append({"formation": formation, "members": listed, "anchors": _sorted(anchors)})
+				anchors.append(_anchor(option))
+			member_anchors[id] = anchors
+	var splits := Formation.split_formation_groups(members, member_anchors)
 	var cleared: Dictionary = state.get("units", {}).duplicate(true)
 	for id: String in cleared:
 		if str(cleared[id].get("side")) == actor and cleared[id].get("fueled") == true:
@@ -431,9 +417,4 @@ static func _anchor(option: Dictionary) -> String:
 	return "hq:%s" % str(hq if hq != null else option.get("from"))
 
 
-static func _sorted(keys: Dictionary) -> Array:
-	var result: Array = []
-	for key: String in keys:
-		result.append(key)
-	result.sort()
-	return result
+

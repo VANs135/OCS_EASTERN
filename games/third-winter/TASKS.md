@@ -19,6 +19,8 @@
 
 ## 已通过核验
 
+- [x] 2026-11-30，§13.7a 编队追溯判定上提 Godot 通规。新增 `scripts/rules/series/formation.gd`：同编队成员没有全员共用来源时生成待选分组，保留成员顺序并排序来源；作品 `supply_phase.open_window` 只收集成员与 `direct:`／`hq:` 来源名，`splits` 由通规返回，删除作品内的共同来源枚举。条款登记 `formation.splitSources`（`ruleset.gd` `CLAUSES`）。新增 `series_formation_cases.gd`。Godot 六参数 **5450/5450**；第三冬 npm **727/730**（同 3 项外部数据城市数/轨距计数漂移）；仓根 `check` 的 series **78/78**、probe-mini **6/6** 通过，仅 third-winter 外部数据 3 项失败。
+
 - [x] 2026-11-30，§13.9 合并判定上提 Godot 通规。新增 `scripts/rules/series/consolidation.gd`：多步单位资格、同格同面同步分组键、留存步数与溢出损失、§13.9-2/3 编成互换、§13.9-4/§14.1b 飞机合并均为纯判定；作品 `dnieper_rebuild.gd` 只保留错误码、死堆/RVGK/档案检查与状态写入，`_consolidation_groups` 改用通规组键，`_consolidate` 改用通规留存步数。条款登记 `ground.consolidation`（`ruleset.gd` `CLAUSES`）。新增 `series_consolidation_cases.gd`。Godot 六参数 **5438/5438**；第三冬 npm **727/730**，3 项失败为外部数据库城市数 211≠210 与 01 轨距计数漂移，本次只改 GDScript；仓根 `check:boundaries` 通过。
 
 - [x] 2026-11-30，阶段 5 最小第二作演练与通规对外面固化。新增 `packages/series/src/contracts/surface.ts`（`77e744a`）：5 个能力点与 Godot `RULES` 同键同来源，13 个 `series:ruleset-*` 拒绝码与 `series:manifest-<field>` 前缀登记，判定链沿用 `veto(hook, facts)`；`surface.test.mjs` 校验能力点、拒绝码与第三冬清单一致，series **78/78**。接入文档与四份模板见[通规对外面与接入清单](../../docs/2026-11-30-通规对外面与接入清单.md)（`00ff448`）。新增真实工作区 `games/probe-mini`（`f18f6c4`）：1 个 `work.json`、1 个 `00-smoke` 剧本、专规 1 条 `add` 常量与 1 个 judge、剧本 1 条覆盖与 1 个 judge，3 格地图与双方各 1 单位；只引用 `packages/series` 对外面，未改 `packages/series`。演练覆盖三层来源（series/work/scenario）、`pbm:`/`s00:` 否决链、8 阶段×双方 16 次推进后回合收口、补给义务 recovery→feeding→attrition→complete；probe-mini **6/6**，第三冬 npm **709/709**，Godot 向量一致，仓根检查通过。本轮未做战斗结算、存档/续档与 Godot 侧第二作接入。
