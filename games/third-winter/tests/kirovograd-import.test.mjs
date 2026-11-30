@@ -4,7 +4,7 @@ import { indexTtwCampaignMap } from '../src/import/campaign-map-index.ts'
 import { campaignTerrain } from '../src/import/campaign-terrain.ts'
 import { openCampaignMatch, submitCampaignMatch } from '../src/match/campaign-match.ts'
 import { campaignMapInPlayArea, ttwCampaignPlayArea } from '../src/ttw/campaign/play-area.ts'
-import { kirovogradScenario } from '../src/ttw/campaign/kirovograd.ts'
+import { kirovogradOpening, kirovogradScenario } from '../src/ttw/campaign/kirovograd.ts'
 
 const hex = (hex_id, fields = {}) => ({ hex_id, terrains_present: ['Woods', 'Open'], movement_terrain: 'Open', ...fields })
 const edge = (hex_a, hex_b, fields = {}) => ({ hex_a, hex_b, edge_key: `${hex_a}|${hex_b}`, edge_terrain: 'none', ...fields })
@@ -31,9 +31,9 @@ test('Kirovograd uses the printed D window including seam aliases and authoritat
 })
 
 test('Kirovograd later turns retain the prescribed ground and flight conditions without a weather roll', () => {
-  const initial = openCampaignMatch({ when: { scenarioId: kirovogradScenario, date: '1944-01-05' }, turn: 1, counters: {} }, 55)
+  const initial = openCampaignMatch({ when: { scenarioId: kirovogradScenario, date: '1944-01-05' }, turn: 1, opening: kirovogradOpening, counters: {} }, 55)
   assert.equal(initial.state.opening.first, 'soviet')
-  const record = openCampaignMatch({ when: { scenarioId: kirovogradScenario, date: '1944-01-15' }, turn: 4, counters: {} }, 55)
+  const record = openCampaignMatch({ when: { scenarioId: kirovogradScenario, date: '1944-01-15' }, turn: 4, opening: kirovogradOpening, counters: {} }, 55)
   const { record: updated } = submitCampaignMatch(record, 'soviet',
     { id: 'weather', expectedRevision: 0, action: { type: 'determine-campaign-weather' } }, {})
   assert.deepEqual(updated.state.weather, { ground: 'freeze', flight: 'limited' })

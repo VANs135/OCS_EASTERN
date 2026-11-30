@@ -20,7 +20,6 @@ import { workCampaignAirfield } from './campaign-airfield.ts'
 import { collapseCampaignExtender, convertCampaignExtender, flipCampaignExtender } from './campaign-extender.ts'
 import { settleCampaignTransportCapture } from './campaign-transport-capture.ts'
 import { barrageMarkerRecoveryTurn } from '../ttw/combat-special.ts'
-import { kirovogradOpening, kirovogradScenario } from '../ttw/campaign/kirovograd.ts'
 import { consolidateCampaignAircraft } from './campaign-aircraft-consolidation.ts'
 import { refitCampaignAircraft } from './campaign-aircraft-refit.ts'
 import { applyCampaignBreakout } from './campaign-breakout.ts'
@@ -45,10 +44,19 @@ import { emptyCampaignReplacementHoldings } from './campaign-reinforcement-state
 
 export type CampaignMatch = MatchRecord<CampaignTurnState, CampaignTurnAction, Side>
 
+/** 剧本装配层注入的剧本对象；编排层只读取，不按 scenarioId 分支。 */
+export interface CampaignMatchScenario {
+  readonly id: string
+  readonly opening: NonNullable<CampaignTurnState['opening']>
+}
+
 export type CampaignMatchOpening = Pick<CampaignTurnState, 'when' | 'turn' | 'opening' | 'counters'> & Partial<
   Pick<CampaignTurnState, 'weatherHistory' | 'ferries' | 'volgaBridgeDecisions' | 'volgaBridgeRepairs' |
   'supplyDumps' | 'withdrawalSupplyDebt' | 'railGaugeByEdge' | 'initialRailheadMarkers' | 'edgeSupplySources' | 'trainbusting' | 'replacementHoldings' | 'hedgehogs' | 'hexControl' |
-  'airBases' | 'fortresses' | 'rvgkMarkers'>>
+  'airBases' | 'fortresses' | 'rvgkMarkers'>> & {
+  /** 由剧本装配层注入；缺省时沿用 opening.opening。 */
+  scenario?: CampaignMatchScenario
+}
 
 /** Use a normalized board after scenario setup, or a small board for single-mechanism tests. */
 export function openCampaignMatch(opening: CampaignMatchOpening, seed: number | RngState): CampaignMatch {
@@ -58,7 +66,7 @@ export function openCampaignMatch(opening: CampaignMatchOpening, seed: number | 
     !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== when.date) {
     throw new Error('Invalid campaign turn or date')
   }
-  const prescribed = when.scenarioId === kirovogradScenario && turn === 1 ? kirovogradOpening : opening.opening
+  const prescribed = opening.scenario?.opening ?? opening.opening
   const rng = typeof seed === 'number' ? createRngState(seed) : { ...seed }
   if (!verifyRngState(rng)) throw new Error('Invalid opening random state')
   return { revision: 0, receipts: [], state: { ...opening, opening: prescribed, cursor: { phase: 'pre-turn', segment: 'weather' },
