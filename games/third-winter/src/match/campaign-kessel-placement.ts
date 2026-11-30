@@ -3,10 +3,11 @@
 // 资格（isKesselHq）/落点友方战斗单位事实由调用方注入；返回调度账本 kesselReturn[kesselId]=可用回合。
 
 import type { Side } from '@ocs-eastern/series/state-types'
+import { KESSEL_RETURN_TURNS } from '../ttw/kessel-hq.ts'
 import type { CampaignTurnState } from './campaign-turn-state.ts'
 
-/** §2.3a：被毁或自愿移除后三回合返回（与数据库 rebuild_after_turns 一致）。 */
-export const KESSEL_RETURN_TURNS = 3
+/** §2.3a：被毁或自愿移除后三回合返回；回合数由专规层提供，编排层不重复定义。 */
+export { KESSEL_RETURN_TURNS }
 
 export type CampaignKesselPlacementAction =
   | { type: 'place-campaign-kessel'; kesselId: string; hex: string }
