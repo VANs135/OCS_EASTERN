@@ -34,6 +34,10 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	var kind := str(action.get("type", ""))
 	if reaction and kind != TYPE_MOVE:
 		return Result.failure("campaign_action_unavailable", "反应阶段只接地面移动与阶段收口")
+	if kind == DnieperVolga.TYPE_DEPLOY_FERRY:
+		return DnieperVolga.deploy_ferry(state, actor, action, data)
+	if kind == DnieperVolga.TYPE_REMOVE_FERRY:
+		return DnieperVolga.remove_ferry(state, actor, action, data)
 	if kind == TYPE_END_BREAKOUT:
 		return _complete_breakout(state, actor)
 	if kind == TYPE_END_MOVEMENT:
@@ -85,6 +89,12 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	next.opening.hexControl = controls
 	var progress_value: Variant = next.get("groundMovement")
 	var progress: Dictionary = progress_value if progress_value is Dictionary else {"moved": [], "zocLocks": []}
+	var charges: Dictionary = checked.get("ferryCharges", {})
+	if not charges.is_empty():
+		var ledger: Dictionary = (progress.get("crossedReByHexside", {}) as Dictionary).duplicate()
+		for key: String in charges:
+			ledger[key] = int(ledger.get(key, 0)) + int(charges[key])
+		progress["crossedReByHexside"] = ledger
 	var moved: Array = (progress.get("moved", []) as Array).duplicate()
 	for unit_id: String in unit_ids:
 		next.opening.units[unit_id].hex = to
@@ -118,7 +128,14 @@ static func check_stack(state: Dictionary, actor: String, unit_ids: Array, path:
 		return _refuse("movement_unit", "请选择移动单位")
 	if Reserve.hexes(units, actor, unit_ids, to).size() > Reserve.marker_limit(data, actor):
 		return _refuse("movement_reserve_limit", "移动后的预备格数超过本方标记额度")
-	return {"ok": true, "to": to, "enemyCombat": enemy_combat}
+	var graph: Dictionary = data.get("view", {}).get("mapGraph", {})
+	var movers := []
+	for id: String in unit_ids:
+		movers.append(units.get(id, {}))
+	var charges := DnieperVolga.ferry_charges(state, graph, actor, movers, path)
+	if DnieperVolga.ferry_capacity_error(state, charges) != "":
+		return _refuse("movement_ferry_capacity", "该渡口河岸本阶段已满 3 RE")
+	return {"ok": true, "to": to, "enemyCombat": enemy_combat, "ferryCharges": charges}
 
 
 ## 纯校验：视图的“移动到 X”与规则落地共用。
@@ -163,6 +180,9 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 	if not reaction and str(cursor.get("phase", "")) == "exploitation" \
 			and unit.get("exploit", false) != true and unit.get("released", false) != true:
 		return _refuse("movement_exploit", "进击阶段只有带进击标记或已释放的预备可以移动")
+	# TTW 1.5a：渡口未撤除前，舟桥单位不能移动。
+	if DnieperVolga.ferry_of(state, unit_id) != null:
+		return _refuse("movement_ferry_lock", "舟桥须先撤除渡口才能移动")
 	var progress_value: Variant = state.get("groundMovement")
 	var progress: Dictionary = progress_value if progress_value is Dictionary else {}
 	if (progress.get("moved", []) as Array).has(unit_id):
@@ -215,6 +235,12 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 			step = TerrainCost.campaign_ordinary_step_cost(graph, from, to, mobility, weather, data)
 		if step == null:
 			return _refuse("movement_passable", "没有可通行的格边")
+		# TTW 1.5a：每阶段每渡口河岸两侧合计 ≤3 RE。
+		if DnieperVolga.ferry_crossing(state, graph, actor, from, to, mobility):
+			var key := TerrainCost.edge_key(from, to)
+			var re := int(unit.get("currentRe", unit.get("printedRe", 0)))
+			if DnieperVolga.ferry_capacity_error(state, {key: re}) != "":
+				return _refuse("movement_ferry_capacity", "该渡口河岸本阶段已满 3 RE")
 		# OCS 地面移动：第一步不够付时可耗尽剩余 MP，但只能停在那一格。
 		if step is String:
 			if not last:

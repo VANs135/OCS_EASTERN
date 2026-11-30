@@ -845,6 +845,7 @@ static func _resolve_combat_result(state: Dictionary, actor: String, action: Dic
 	if not settled.get("ok", false):
 		return settled
 	var next: Dictionary = settled.value
+	DnieperVolga.drop_ferries(next)
 	var distance := int(obligations.get("retreatDistance", 0))
 	var raw_plans: Variant = action.get("retreats", [])
 	if not raw_plans is Array:
@@ -1076,6 +1077,8 @@ static func _retreat_step(state: Dictionary, side: String, route: Dictionary, in
 	for id: String in moving:
 		if next.opening.units.has(id) and str(next.opening.units[id].get("hex", "")) != "":
 			next.opening.units[id]["hex"] = to
+	# TTW 1.5a：舟桥被逼撤退时其渡口立即移除。
+	DnieperVolga.remove_ferries_of(next, moving)
 	if bool(effects.get("disorganize", false)):
 		for id: String in next.opening.units:
 			var unit: Dictionary = next.opening.units[id]

@@ -6,6 +6,7 @@ const ScorpionData := preload("res://scripts/data/scorpion_opening_data.gd")
 const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaign.gd")
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
 const DnieperCombat := preload("res://works/third-winter/rules/dnieper_combat.gd")
+const CampaignWeather := preload("res://works/third-winter/rules/campaign_weather.gd")
 const DnieperVolga := preload("res://works/third-winter/rules/dnieper_volga.gd")
 
 const SCENARIO := "01-dnepr-battles"
@@ -27,6 +28,8 @@ static func run(ctx: Dictionary) -> void:
 	_crossing_move(expect, data)
 	_combat_crossing(expect, data)
 	_advance(expect, data)
+	_ferry(expect, data)
+	_ice(expect)
 
 
 static func _geometry(expect: Callable, data: Dictionary) -> void:
@@ -250,6 +253,89 @@ static func _advance(expect: Callable, data: Dictionary) -> void:
 	if one.ok:
 		expect.call(str(one.value.opening.units["campaign-setup:1"].hex) == "D24.4", "推进落到对岸")
 		expect.call(int(one.value.volgaAdvance.re[BRIDGE]) == 3, "推进账记入该河岸 3 RE")
+
+
+static func _ferry(expect: Callable, data: Dictionary) -> void:
+	var pontoon := "campaign-setup:24"
+	var wrong := _record(data)
+	wrong.state.cursor.phase = "exploitation"
+	wrong.state.opening.units = {pontoon: _unit(data.opening.units[pontoon], "D24.4")}
+	var early: Dictionary = DnieperCampaign.submit(wrong, "soviet", {"id": "ferry-early",
+		"expectedRevision": wrong.revision, "action": {"type": "deploy-campaign-ferry",
+			"unitId": pontoon}}, data)
+	expect.call(not early.ok and early.errorCode == "pontoon_phase", "只有移动阶段可架渡口")
+
+	var record := _record(data)
+	record.state.opening.units = {pontoon: _unit(data.opening.units[pontoon], "D24.4")}
+	var deployed: Dictionary = DnieperCampaign.submit(record, "soviet", {"id": "ferry-deploy",
+		"expectedRevision": record.revision, "action": {"type": "deploy-campaign-ferry",
+			"unitId": pontoon}}, data)
+	expect.call(deployed.ok, deployed.get("message", "战斗面舟桥可放渡口"))
+	if not deployed.ok:
+		return
+	var after: Dictionary = deployed.value.record
+	expect.call((after.state.ferries as Array).size() == 1, "渡口标记落到舟桥格")
+	var again: Dictionary = DnieperCampaign.submit(after, "soviet", {"id": "ferry-again",
+		"expectedRevision": after.revision, "action": {"type": "deploy-campaign-ferry",
+			"unitId": pontoon}}, data)
+	expect.call(not again.ok and again.errorCode == "pontoon_ferry_exists", "同一舟桥不能再放渡口")
+	var locked: Dictionary = DnieperMovement.check(after.state, "soviet", pontoon, ["D24.5"], data)
+	expect.call(not locked.ok and locked.errorCode == "movement_ferry_lock", "渡口未撤舟桥不能移动")
+
+	var removed: Dictionary = DnieperCampaign.submit(after, "soviet", {"id": "ferry-remove",
+		"expectedRevision": after.revision, "action": {"type": "remove-campaign-ferry",
+			"unitId": pontoon}}, data)
+	expect.call(removed.ok, removed.get("message", "可撤除本方渡口"))
+	if not removed.ok:
+		return
+	var cleared: Dictionary = removed.value.record
+	expect.call((cleared.state.ferries as Array).is_empty(), "撤除后渡口清空")
+	expect.call((cleared.state.groundMovement.usedFerryIds as Array).has("ferry:%s" % pontoon),
+		"撤除的渡口本阶段禁用")
+	var missing: Dictionary = DnieperCampaign.submit(cleared, "soviet", {"id": "ferry-missing",
+		"expectedRevision": cleared.revision, "action": {"type": "remove-campaign-ferry",
+			"unitId": pontoon}}, data)
+	expect.call(not missing.ok and missing.errorCode == "pontoon_ferry_missing", "无渡口可撤时被拒")
+
+	var flow := _record(data)
+	flow.state.opening.units = {
+		pontoon: _unit(data.opening.units[pontoon], "D24.4"),
+		"campaign-setup:2": _unit(data.opening.units["campaign-setup:2"], "D24.4"),
+		"campaign-setup:7": _unit(data.opening.units["campaign-setup:7"], "D24.4"),
+		"campaign-setup:4": _unit(data.opening.units["campaign-setup:4"], "D24.4")}
+	var opened: Dictionary = DnieperCampaign.submit(flow, "soviet", {"id": "ferry-open",
+		"expectedRevision": flow.revision, "action": {"type": "deploy-campaign-ferry",
+			"unitId": pontoon}}, data)
+	expect.call(opened.ok, opened.get("message", "容量测试前先架渡口"))
+	if not opened.ok:
+		return
+	var first: Dictionary = DnieperCampaign.submit(opened.value.record, "soviet", {"id": "ferry-a",
+		"expectedRevision": opened.value.record.revision, "action": {"type": "move-campaign-ground",
+			"movers": [{"id": "campaign-setup:2"}], "path": ["D24.3"]}}, data)
+	expect.call(first.ok, first.get("message", "2 RE 可经渡口过河"))
+	if not first.ok:
+		return
+	var over: Dictionary = DnieperCampaign.submit(first.value.record, "soviet", {"id": "ferry-b",
+		"expectedRevision": first.value.record.revision, "action": {"type": "move-campaign-ground",
+			"movers": [{"id": "campaign-setup:7"}], "path": ["D24.3"]}}, data)
+	expect.call(not over.ok and over.errorCode == "movement_ferry_capacity",
+		"同一渡口河岸每阶段最多 3 RE")
+	var third: Dictionary = DnieperCampaign.submit(first.value.record, "soviet", {"id": "ferry-c",
+		"expectedRevision": first.value.record.revision, "action": {"type": "move-campaign-ground",
+			"movers": [{"id": "campaign-setup:4"}], "path": ["D24.3"]}}, data)
+	expect.call(third.ok, third.get("message", "再用 1 RE 正好满 3 RE"))
+	if third.ok:
+		var ledger: Dictionary = third.value.record.state.groundMovement.crossedReByHexside
+		expect.call(int(ledger.get("D24.3|D24.4", 0)) == 3, "渡口用量记入两侧合计 3 RE")
+
+
+static func _ice(expect: Callable) -> void:
+	var previous := {"freezeRun": 2, "thawRun": 0, "aprilMudRun": 0, "ice": false, "iceNextTurn": true}
+	var resolved: Dictionary = CampaignWeather.resolve({"month": 12, "day": 1}, previous,
+		func(_key: String) -> int: return 1, {"ground": "freeze", "flight": "normal"})
+	expect.call(resolved.get("ok") == true and resolved.state.ice == true, "第三次冻结当回合河面转 Ice")
+	expect.call(resolved.get("ok") == true and resolved.get("removeFerries") == true,
+		"转冰时立即移除全部渡口标记")
 
 
 static func _record(data: Dictionary) -> Dictionary:

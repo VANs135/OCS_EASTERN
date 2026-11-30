@@ -10,6 +10,7 @@ const Rng := preload("res://scripts/core/rng.gd")
 const CampaignWeather := preload("res://works/third-winter/rules/campaign_weather.gd")
 const DnieperReinforcement := preload("res://works/third-winter/rules/dnieper_reinforcement.gd")
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
+const DnieperVolga := preload("res://works/third-winter/rules/dnieper_volga.gd")
 const DnieperFuel := preload("res://works/third-winter/rules/dnieper_fuel.gd")
 const DnieperSupplyStage := preload("res://works/third-winter/rules/dnieper_supply_stage.gd")
 const DnieperReaction := preload("res://works/third-winter/rules/dnieper_reaction.gd")
@@ -120,6 +121,9 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	if kind in [DnieperKampfgruppe.TYPE_ROLL, DnieperKampfgruppe.TYPE_CLAIM,
 			DnieperKampfgruppe.TYPE_SUPPLY]:
 		return DnieperKampfgruppe.apply(state, actor, action, data)
+	# TTW 1.5/1.5a：渡口操作由舟桥模块按移动阶段校验，不随阶段路由落到战斗。
+	if kind in [DnieperVolga.TYPE_DEPLOY_FERRY, DnieperVolga.TYPE_REMOVE_FERRY]:
+		return DnieperMovement.apply(state, actor, action, data)
 	if str(cursor.get("phase", "")) == "setup":
 		return DnieperSetup.apply(state, actor, action, data)
 	if str(cursor.get("phase", "")) == "aircraft-refit":

@@ -246,3 +246,174 @@ static func retreat_eligible(state: Dictionary, graph: Dictionary, from: String,
 	if bridge == INTACT or bridge == REPAIRED:
 		return true
 	return mobility == "leg" and ice(state)
+
+
+# ── 1.5 / 1.5a 舟桥与渡口 ────────────────────────────────────────
+
+const TYPE_DEPLOY_FERRY := "deploy-campaign-ferry"
+const TYPE_REMOVE_FERRY := "remove-campaign-ferry"
+const FERRY_RE_LIMIT := 3
+
+
+static func is_pontoon(unit: Dictionary) -> bool:
+	if unit.get("combat") != true or not (str(unit.get("kind", "")) in ["land", "hq"]):
+		return false
+	var abilities: Variant = unit.get("abilities", [])
+	return abilities is Array and (abilities as Array).has("pontoon")
+
+
+static func adjacent_to_volga(graph: Dictionary, hex: String) -> bool:
+	for raw: Variant in graph.get("neighbors", {}).get(hex, []):
+		if is_volga(graph, hex, str(raw)):
+			return true
+	return false
+
+
+static func ferry_of(state: Dictionary, unit_id: String) -> Variant:
+	for raw: Variant in state.get("ferries", []):
+		if raw is Dictionary and str((raw as Dictionary).get("pontoonId", "")) == unit_id:
+			return raw
+	return null
+
+
+## TTW 1.5 A：战斗面舟桥在紧邻伏尔加级河的格可免费放置渡口，立即供 Leg 使用。
+static func deploy_ferry(state: Dictionary, actor: String, action: Dictionary,
+		data: Dictionary) -> Dictionary:
+	var checked := _pontoon_action(state, actor, action, data)
+	if not checked.ok:
+		return checked
+	var unit: Dictionary = checked.value.unit
+	var hex := str(unit.get("hex", ""))
+	if str(checked.value.ferry) != "":
+		return Result.failure("pontoon_ferry_exists", "该舟桥已有渡口标记")
+	if ice(state):
+		return Result.failure("pontoon_ice", "冰面期不能放置渡口")
+	if not adjacent_to_volga(data.get("view", {}).get("mapGraph", {}), hex):
+		return Result.failure("pontoon_volga_adjacent", "舟桥必须紧邻伏尔加级河才能放置渡口")
+	var next: Dictionary = state.duplicate(true)
+	var ferries: Array = (next.get("ferries", []) as Array).duplicate(true)
+	ferries.append({"id": "ferry:%s" % str(checked.value.unit_id), "hex": hex,
+		"side": actor, "pontoonId": str(checked.value.unit_id)})
+	next["ferries"] = ferries
+	return Result.success(next)
+
+
+## TTW 1.5 B：撤除本方渡口；本阶段该渡口不能再用于过河。
+static func remove_ferry(state: Dictionary, actor: String, action: Dictionary,
+		data: Dictionary) -> Dictionary:
+	var checked := _pontoon_action(state, actor, action, data)
+	if not checked.ok:
+		return checked
+	if str(checked.value.ferry) == "":
+		return Result.failure("pontoon_ferry_missing", "该舟桥没有可撤除的渡口")
+	var next: Dictionary = state.duplicate(true)
+	var kept := []
+	for raw: Variant in next.get("ferries", []):
+		if raw is Dictionary and str((raw as Dictionary).get("pontoonId", "")) == str(checked.value.unit_id):
+			continue
+		kept.append(raw)
+	next["ferries"] = kept
+	var progress: Dictionary = next.get("groundMovement", {})
+	var used: Array = (progress.get("usedFerryIds", []) as Array).duplicate()
+	used.append(str(checked.value.ferry))
+	progress["usedFerryIds"] = used
+	next["groundMovement"] = progress
+	return Result.success(next)
+
+
+## 1.5/1.5a 的公共入口校验：移动阶段、本方、尚未移动、战斗面舟桥。
+static func _pontoon_action(state: Dictionary, actor: String, action: Dictionary,
+		_data: Dictionary) -> Dictionary:
+	var cursor: Dictionary = state.get("cursor", {})
+	if str(cursor.get("phase", "")) != "movement" or str(cursor.get("phasing", "")) != actor:
+		return Result.failure("pontoon_phase", "只有本方移动阶段可以操作渡口")
+	if str(state.get("movementSegment", "")) != "movement":
+		return Result.failure("pontoon_segment", "突破段不能操作渡口")
+	var unit_id := str(action.get("unitId", ""))
+	var unit: Dictionary = state.get("opening", {}).get("units", {}).get(unit_id, {})
+	if unit.is_empty() or str(unit.get("side", "")) != actor or not is_pontoon(unit):
+		return Result.failure("pontoon_unit", "请选择本方的舟桥单位")
+	if str(unit.get("hex", "")) == "":
+		return Result.failure("pontoon_unit", "舟桥必须在图上")
+	if unit.get("reserve", false) == true or str(unit.get("mode", "combat")) != "combat" \
+			or unit.get("moveMode", false) == true:
+		return Result.failure("pontoon_mode", "舟桥须以战斗面执行架桥作业")
+	if (state.get("groundMovement", {}).get("moved", []) as Array).has(unit_id):
+		return Result.failure("pontoon_moved", "本阶段已移动的舟桥不能再作业")
+	var marker: Variant = ferry_of(state, unit_id)
+	return Result.success({"unit": unit, "unit_id": unit_id,
+		"ferry": str((marker as Dictionary).get("id", "")) if marker is Dictionary else ""})
+
+
+## 只有无印刷桥的伏尔加级河岸才按渡口过河（有炸桥时走桥，不受渡口 3 RE 限制）。
+static func ferry_crossing(state: Dictionary, graph: Dictionary, side: String, from: String,
+		to: String, mobility: String) -> bool:
+	if mobility != "leg" or not is_volga(graph, from, to) or ice(state):
+		return false
+	if condition(state, graph, from, to) != NONE:
+		return false
+	return ferry_at(state, side, from) or ferry_at(state, side, to)
+
+
+## 本次移动在各渡口河岸的 RE 占用；同堆一起过河时按整堆 RE 计。
+static func ferry_charges(state: Dictionary, graph: Dictionary, side: String, units: Array,
+		path: Array) -> Dictionary:
+	var charges := {}
+	if units.is_empty() or path.is_empty():
+		return charges
+	var total_re := 0
+	for raw: Variant in units:
+		var unit: Dictionary = raw
+		if str(unit.get("mobility", "leg")) != "leg":
+			return charges
+		total_re += int(unit.get("currentRe", unit.get("printedRe", 0)))
+	var from := str((units[0] as Dictionary).get("hex", ""))
+	for raw: Variant in path:
+		var to := str(raw)
+		if ferry_crossing(state, graph, side, from, to, "leg"):
+			var key := TerrainCost.edge_key(from, to)
+			charges[key] = int(charges.get(key, 0)) + total_re
+		from = to
+	return charges
+
+
+static func ferry_capacity_error(state: Dictionary, charges: Dictionary) -> String:
+	var ledger: Dictionary = state.get("groundMovement", {}).get("crossedReByHexside", {})
+	for key: String in charges:
+		if int(ledger.get(key, 0)) + int(charges[key]) > FERRY_RE_LIMIT:
+			return key
+	return ""
+
+
+static func settle_ferry_charges(state: Dictionary, charges: Dictionary) -> void:
+	if charges.is_empty():
+		return
+	var progress: Dictionary = state.get("groundMovement", {})
+	var ledger: Dictionary = (progress.get("crossedReByHexside", {}) as Dictionary).duplicate()
+	for key: String in charges:
+		ledger[key] = int(ledger.get(key, 0)) + int(charges[key])
+	progress["crossedReByHexside"] = ledger
+	state["groundMovement"] = progress
+
+
+## 1.5a：舟桥被毁或在战斗中被逼撤退时，其渡口立即移除。
+static func drop_ferries(state: Dictionary) -> void:
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	var kept := []
+	for raw: Variant in state.get("ferries", []):
+		if not raw is Dictionary:
+			continue
+		var marker: Dictionary = raw
+		var pontoon := str(marker.get("pontoonId", ""))
+		if units.has(pontoon) and str(units[pontoon].get("hex", "")) != "":
+			kept.append(marker)
+	state["ferries"] = kept
+
+
+static func remove_ferries_of(state: Dictionary, unit_ids: Array) -> void:
+	var kept := []
+	for raw: Variant in state.get("ferries", []):
+		if raw is Dictionary and (unit_ids as Array).has(str((raw as Dictionary).get("pontoonId", ""))):
+			continue
+		kept.append(raw)
+	state["ferries"] = kept
