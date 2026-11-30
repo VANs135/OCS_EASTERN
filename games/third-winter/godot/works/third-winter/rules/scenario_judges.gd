@@ -7,9 +7,18 @@ const Result := preload("res://scripts/core/result.gd")
 const SeriesArtillery := preload("res://scripts/rules/series/artillery.gd")
 const SeriesBreakout := preload("res://scripts/rules/series/breakout.gd")
 
+const S01 := "01-dnepr-battles"
 const S08 := "08-korsun-pocket"
 const S09 := "09-kirovograd-armor-defense"
 const KIROVOGRAD_HEX := "D16.28"
+
+## TTW 01 p.3 — 1943-09-26 开局各方面军姿态与已处回合数（3.3e 起点）。
+const DNEPR_OPENING_POSTURES := {
+	1: {"posture": "offensive", "turnsInPosture": 3},
+	2: {"posture": "offensive", "turnsInPosture": 3},
+	3: {"posture": "regrouping", "turnsInPosture": 3},
+	4: {"posture": "regrouping", "turnsInPosture": 2},
+}
 
 ## TTW S08 p.54 — 本剧本不允许 Breakout。
 const SCORPION_BREAKOUT_ALLOWED := false
@@ -79,9 +88,75 @@ static func scorpion_resolve_bid(axis_bid: Variant, soviet_bid: Variant, random_
 		"vpAdjustment": absi(int(axis_bid) - int(soviet_bid))})
 
 
+## TTW 01 p.3 — 开局方面军姿态必须停在印刷回合数，供 3.3e 换姿态下限起算。
+static func dnepr_opening_posture_refusal(fronts: Array) -> Variant:
+	var seen := {}
+	for entry: Variant in fronts:
+		if not entry is Dictionary:
+			return {"code": "s01:posture", "message": "方面军姿态数据必须是对象（TTW 01 p.3）"}
+		var front := int(entry.get("front", 0))
+		if not DNEPR_OPENING_POSTURES.has(front) or seen.has(front):
+			return {"code": "s01:posture",
+				"message": "方面军 %d 未登记或重复（TTW 01 p.3）" % front}
+		seen[front] = true
+		var expected: Dictionary = DNEPR_OPENING_POSTURES[front]
+		if str(entry.get("posture", "")) != str(expected.posture) \
+				or int(entry.get("turnsInPosture", 0)) != int(expected.turnsInPosture):
+			return {"code": "s01:posture",
+				"message": "第 %d 方面军开局应为%s姿态第 %d 回合（TTW 01 p.3、3.3e）"
+					% [front, "进攻" if expected.posture == "offensive" else "守势",
+						int(expected.turnsInPosture)]}
+	if seen.size() != DNEPR_OPENING_POSTURES.size():
+		return {"code": "s01:posture", "message": "开局须登记全部四个方面军（TTW 01 p.3）"}
+	return null
+
+
+## TTW 01 p.3 — 所有 Volga-Class 桥在开局完好；非 Volga 桥不在本条约束内。
+static func dnepr_volga_bridge_refusal(bridge: Dictionary) -> Variant:
+	if bool(bridge.get("volgaClass", false)) and bool(bridge.get("destroyedAtStart", false)):
+		return {"code": "s01:volga-bridge",
+			"message": "所有 Volga-Class 桥在开局必须完好（TTW 01 p.3）"}
+	return null
+
+
+## TTW 01 p.3 — Poltava 在开局已宣布要塞（2.4a）。
+static func dnepr_poltava_fortress_refusal(city: String, declared: bool) -> Variant:
+	if city == "Poltava" and not declared:
+		return {"code": "s01:poltava-fortress",
+			"message": "Poltava 开局必须已宣布要塞（TTW 01 p.3、2.4a）"}
+	return null
+
+
 ## TTW S09 p.62 — 剧本覆盖层。比例、下限与城市格等契约常量由剧本提供，通用折算在 series。
 static func overlay(scenario_id: String) -> Dictionary:
 	match scenario_id:
+		S01:
+			return {
+				"layer": "scenario",
+				"id": S01,
+				"rulePrefix": "TTW 01",
+				"codePrefix": "s01:",
+				"constants": {
+					"ttw.s01.openingPostures": {"add": DNEPR_OPENING_POSTURES, "rule": "TTW 01 p.3"},
+					"ttw.s01.volgaBridgesIntact": {"add": true, "rule": "TTW 01 p.3"},
+					"ttw.s01.poltavaFortressDeclared": {"add": true, "rule": "TTW 01 p.3"},
+				},
+				"judges": {
+					"openingPosture": {
+						"rule": "TTW 01 p.3",
+						"veto": func(facts): return dnepr_opening_posture_refusal(facts.fronts),
+					},
+					"volgaBridgeIntact": {
+						"rule": "TTW 01 p.3",
+						"veto": func(facts): return dnepr_volga_bridge_refusal(facts),
+					},
+					"poltavaFortress": {
+						"rule": "TTW 01 p.3",
+						"veto": func(facts): return dnepr_poltava_fortress_refusal(
+							str(facts.city), bool(facts.declared)),
+					},
+				},
+			}
 		S08:
 			return {
 				"layer": "scenario",
