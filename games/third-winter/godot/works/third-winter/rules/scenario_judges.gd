@@ -3,6 +3,7 @@ extends RefCounted
 ## 第三冬作品层剧本判定（S01/S08/S09）。
 ## 这里只放剧本差异；能通用的算术与资格调用 scripts/rules/series，作品层薄委托。
 
+const Result := preload("res://scripts/core/result.gd")
 const SeriesArtillery := preload("res://scripts/rules/series/artillery.gd")
 const SeriesBreakout := preload("res://scripts/rules/series/breakout.gd")
 
@@ -12,6 +13,10 @@ const KIROVOGRAD_HEX := "D16.28"
 
 ## TTW S08 p.54 — 本剧本不允许 Breakout。
 const SCORPION_BREAKOUT_ALLOWED := false
+
+## TTW S08 p.54 — 可选秘密竞价上限 4 VP。
+const BID_MAX_VP := 4
+const SIDES := ["axis", "soviet"]
 
 
 ## TTW S09 p.62 — 轴心国炮兵开火费用减半（向下取整），但至少 1T。
@@ -53,6 +58,27 @@ static func scorpion_supply_source_entry_refusal(hex: String, enemy_source_hexes
 	return null
 
 
+## TTW S08 p.54 — 可选秘密竞价：双方秘密出 0–4 VP，胜方选边，初设 VP 标记向所选边的
+## 对手调整两价之差；同价随机选边且不调整。出价与选边由调用方提供。
+static func scorpion_resolve_bid(axis_bid: Variant, soviet_bid: Variant, random_side: String,
+		winner_choice: String = "") -> Dictionary:
+	for bid: Variant in [axis_bid, soviet_bid]:
+		if typeof(bid) != TYPE_INT or int(bid) < 0 or int(bid) > BID_MAX_VP:
+			return Result.failure("s08:bid-range",
+				"竞价须为 0–%d 的整数 VP（TTW S08 p.54）" % BID_MAX_VP)
+	if int(axis_bid) == int(soviet_bid):
+		if not SIDES.has(random_side):
+			return Result.failure("s08:bid-side", "同价须给出 axis 或 soviet 作为随机选边")
+		return Result.success({"side": random_side, "winner": "", "favoredSide": "", "vpAdjustment": 0})
+	var winner := "axis" if int(axis_bid) > int(soviet_bid) else "soviet"
+	var side := winner_choice if winner_choice != "" else winner
+	if not SIDES.has(side):
+		return Result.failure("s08:bid-side", "胜方选边须为 axis 或 soviet")
+	return Result.success({"side": side, "winner": winner,
+		"favoredSide": "soviet" if side == "axis" else "axis",
+		"vpAdjustment": absi(int(axis_bid) - int(soviet_bid))})
+
+
 ## TTW S09 p.62 — 剧本覆盖层。比例、下限与城市格等契约常量由剧本提供，通用折算在 series。
 static func overlay(scenario_id: String) -> Dictionary:
 	match scenario_id:
@@ -65,6 +91,7 @@ static func overlay(scenario_id: String) -> Dictionary:
 				"constants": {
 					"ttw.s08.breakoutAllowed": {"add": SCORPION_BREAKOUT_ALLOWED,
 						"rule": "TTW S08 p.54"},
+					"ttw.s08.bidMaxVp": {"add": BID_MAX_VP, "rule": "TTW S08 p.54"},
 				},
 				"judges": {
 					"breakout": {
