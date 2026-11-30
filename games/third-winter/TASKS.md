@@ -19,6 +19,8 @@
 
 ## 已通过核验
 
+- [x] 2026-11-30，剧本 01 Godot 统一补员点数。开局、TTW SR §1.7a/b 主表与特殊表、TTW S01 轴心到达日程和 TTW SR §1.9 的补员事件共用 `campaign.replacementPools`，支用与关窗从同账本处理，旧档按当前窗口折算。回合 4 固定 Eq4 和 Eq5 各 1，回合 57 掷 1d6−1 发 Eq5，核验日程与主表、事件奖励累加。C-35 是 B-25 算子到达，已登记待决入场。Godot 六参数 **5145/5145**，第三冬 npm **695/695**，仓根检查通过。
+
 - [x] 2026-11-30，剧本 01 Godot 增援阶段的重建／整编窗口已接通。行动方可从侧栏选择图上或死堆单位，从侧栏或地图右键提交 TTW SR §1.7a 点数重建、§1.7b 特殊补员、OCS v4.3 §13.9-1 整编及 TTW SR §2.3b E、§2.3c G、§2.3d 的独立 HQ 免费回收。关窗结转 Pax／Ally，按死堆资格保留虎式额度并清理当期 Eq／Air 和其他特殊补员。Eq 限死堆，图上缩编原地恢复沿用当前口径。Godot 六参数 **5123/5123**，第三冬 npm **695/695**，仓根检查通过。补员点数来源合并、重建表成本逐行核对，以及 HH／Alert 特殊补员仍待办。
 
 - [x] 2026-11-29 08 空运补给：`AirTransport`（`air_transport.gd`）按 `scorpion-airlift.ts` 接 `supplySource` 装载、`normal / double-capacity / extended` 三档运力、航程与总运力校验、目标机场 `2 × max(1, level)` 卸载容量、留场运输机选择与同阶段已用容量；补给落地走 `SupplyDumps.credit`，报告记录 `airlift.unloading`。`08-air.json` 扩为 **8 接受 / 8 拒绝**，新增 Li.2 从 `s18.07` 运 1T 至 `s18.11` 的 `airliftSupply`，以及三架 Li.2 运 3T、触发目标卸载超容并留场一架的 `airliftLanding`；两者均从侧栏选中格真实提交、逐步比对。Godot 六参数 **3960/3960**，全仓检查通过，第三冬 TS **689/689**。空投待接。

@@ -175,6 +175,7 @@ export interface CampaignStateInput {
   gaps: readonly CampaignGap[]
   deadPile: readonly { ref: string }[]
   objectives: unknown
+  reinforcementSchedule: unknown
   resolveDefinition: (ref: string) => DefinitionLookup | null
   frontHqIds: Readonly<Record<number, string>>
   turnDates: ReadonlyMap<number, string>
@@ -187,6 +188,60 @@ const asArray = (value: unknown): readonly unknown[] => Array.isArray(value) ? v
 const asNumber = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null
 
+// TTW SR §1.9, Common and Rare Events. These printed awards are added to the main table.
+const replacementEventEffects = {
+  'C-11': [{ kind: 'replacement', side: 'axis', air: 2 }],
+  'C-26': [{ kind: 'replacement', side: 'soviet', air: 2 }],
+  'C-35': [{ kind: 'aircraft-arrival', side: 'soviet', ref: 'Sov B-25' }],
+  'R-13-14': [{ kind: 'replacement', side: 'axis', pax: 5 },
+    { kind: 'replacement', side: 'axis', ally: 3, requiresAxisRomania: true }],
+  'R-15': [{ kind: 'replacement', side: 'axis', pax: 8, air: 1 },
+    { kind: 'reinforcement-arrival', side: 'axis', ref: 'Ge 1 Mtn Div' }],
+  'R-24-25': [{ kind: 'replacement', side: 'axis', eq: [4, 4, 5, 5] }],
+  'R-51-52': [{ kind: 'replacement', side: 'soviet', eq: [4, 5] }],
+} satisfies Record<string, object[]>
+
+function campaignEventRows(rows: readonly TtwRandomEvent[]) {
+  return rows.map((row) => ({
+    ...row,
+    effects: (replacementEventEffects as Record<string, object[]>)[row.id] ??
+      [{ kind: 'unimplemented-event', id: row.id }],
+  }))
+}
+
+/** TTW S01 Arrival Schedule, Axis Player Booklet, 5 Oct 43 / 5 Apr 44. */
+function replacementSchedule(input: unknown, gaps: CampaignGap[]) {
+  const awards = []
+  for (const rawGroup of asArray(input)) {
+    const group = asObject(rawGroup)
+    if (!group || group.phase !== 'reinforce') continue
+    for (const rawAward of asArray(group.replacements)) {
+      const award = asObject(rawAward)
+      const rating = Number(/^AR([1-6]) Eq$/.exec(String(award?.type))?.[1])
+      const turn = asNumber(group.turn)
+      const side = group.side
+      const source = typeof award?.source === 'string' ? award.source : ''
+      const quantity = asNumber(award?.qty)
+      const byFace = asObject(award?.qty_by_roll)
+      const quantities = byFace && [1, 2, 3, 4, 5, 6].map((face) => asNumber(byFace[face]))
+      const valid = (value: number | null): value is number =>
+        value !== null && Number.isSafeInteger(value) && value >= 0
+      if (turn && Number.isSafeInteger(turn) && (side === 'axis' || side === 'soviet') && rating && source) {
+        if (valid(quantity)) {
+          awards.push({ turn, side, rating, source, quantity })
+          continue
+        }
+        if (award?.roll === '1d6' && quantities && quantities.every(valid)) {
+          awards.push({ turn, side, rating, source, quantities })
+          continue
+        }
+      }
+      gaps.push({ code: 'replacement-schedule-row', note: `未能解析回合 ${turn} 的补员：${String(award?.type)}` })
+    }
+  }
+  return awards
+}
+
 /** 01 开局需要、但引擎目前没有的事件/终局状态。只从剧本与资料库赋值，缺项进 gaps。 */
 export function buildDnieperCampaignState(input: CampaignStateInput) {
   const gaps = [...input.gaps]
@@ -194,6 +249,7 @@ export function buildDnieperCampaignState(input: CampaignStateInput) {
   const vp = asObject(objectives.vp) ?? {}
   const terminal = asObject(objectives.terminal) ?? {}
   const sudden = asObject(terminal.autoVictory) ?? {}
+  const scheduledReplacements = replacementSchedule(input.reinforcementSchedule, gaps)
 
   const deadPile: DeadPileEntry[] = []
   for (const entry of input.deadPile) {
@@ -257,7 +313,11 @@ export function buildDnieperCampaignState(input: CampaignStateInput) {
   return {
     gaps,
     events: {
-      table: dnieperEventTable,
+      table: {
+        ...dnieperEventTable,
+        common: campaignEventRows(dnieperEventTable.common),
+        rare: campaignEventRows(dnieperEventTable.rare),
+      },
       onceUsed: {},
       pending: [],
     },
@@ -280,6 +340,7 @@ export function buildDnieperCampaignState(input: CampaignStateInput) {
       soviet: { pax: 0, allyPax: 0, eq4: 0, eq5: 0, air: 0, special: 0 },
       source: '剧本 01 未给开局替换持有；按 0 起账，事件/替换表掷骰再入池',
     },
+    replacementSchedule: scheduledReplacements,
     deadPile,
     vp: {
       start: asNumber(vp.start) ?? 0,

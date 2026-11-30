@@ -6,6 +6,9 @@ extends RefCounted
 const ScorpionData := preload("res://scripts/data/scorpion_opening_data.gd")
 const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaign.gd")
 const Tables := preload("res://works/third-winter/rules/campaign_replacement_tables.gd")
+const ReplacementBank := preload("res://works/third-winter/rules/dnieper_replacement_bank.gd")
+const Reinforcement := preload("res://works/third-winter/rules/dnieper_reinforcement.gd")
+const Rng := preload("res://scripts/core/rng.gd")
 
 const SCENARIO := "01-dnepr-battles"
 const BUNDLE_REL := "../../../dist/godot/01-opening-data.json"
@@ -21,6 +24,7 @@ static func run(ctx: Dictionary) -> void:
 	_check_axis_special(expect, bundle.value)
 	_check_axis_plain(expect, bundle.value)
 	_check_soviet_special(expect, bundle.value)
+	_check_scheduled(expect, bundle.value)
 
 
 static func _check_tables(expect: Callable) -> void:
@@ -113,3 +117,47 @@ static func _record(data: Dictionary, side: String, seed: float) -> Dictionary:
 		"window": {"settledOrders": [], "segment": "variable-replacements",
 			"replacementAward": null, "specialReplacements": [], "rolls": []}}
 	return record
+
+
+static func _check_scheduled(expect: Callable, data: Dictionary) -> void:
+	for turn: int in [4, 57]:
+		var record := _record(data, "axis", 4.0)
+		var initial_rng: Dictionary = record.state.rng
+		var window: Dictionary = record.state.reinforcement.window
+		record.state.turn = turn
+		window.segment = "scheduled"
+		for order: Dictionary in Reinforcement.due(data, turn, "axis"):
+			window.settledOrders.append(order.id)
+		ReplacementBank.credit(record.state, "axis", {"eq": [4], "air": 2})
+		var command := {"id": "schedule-close", "expectedRevision": 0,
+			"action": {"type": "complete-scheduled-reinforcements"}}
+		var done := DnieperCampaign.submit(record, "axis", command, data)
+		expect.call(done.ok, done.get("errorMessage", "日程补员到账"))
+		if not done.ok:
+			continue
+		record = done.value.record
+		var expected: Array = [4, 4, 5] if turn == 4 else [4]
+		if turn == 57:
+			var expected_draw := Rng.roll_dice(initial_rng, 1)
+			for _index in range(int(expected_draw.value.value.total) - 1):
+				expected.append(5)
+		var balance := ReplacementBank.available(record.state, "axis")
+		expect.call(balance.eq == expected and balance.air == 2,
+			"回合 %d 日程 Eq 叠加已有的事件奖励" % turn)
+		expect.call(int(record.state.rng.drawCount) == (1 if turn == 57 else 0),
+			"回合 %d 日程骰数正确" % turn)
+		var retry := DnieperCampaign.submit(record, "axis", command, data)
+		expect.call(retry.ok and retry.value.duplicate and retry.value.record == record,
+			"重试增援日程关闭不重复奖励或掷骰")
+		record.state.reinforcement.window.segment = "variable-replacements"
+		var roll := DnieperCampaign.submit(record, "axis",
+			{"id": "main", "expectedRevision": 1, "action": {"type": "roll-campaign-replacements"}}, data)
+		expect.call(roll.ok, roll.get("errorMessage", "主表可以在日程奖励后结算"))
+		if roll.ok:
+			var after: Dictionary = roll.value.record.state
+			var award: Dictionary = after.reinforcement.window.replacementAward
+			expected.append_array(award.eq)
+			expected.sort()
+			var total := ReplacementBank.available(after, "axis")
+			expect.call(total.eq == expected and total.air == 2 + int(award.air),
+				"主表奖励加到既有点数行")

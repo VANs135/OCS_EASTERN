@@ -7,6 +7,7 @@ const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaig
 const DnieperView := preload("res://scripts/view/dnieper_view.gd")
 const DnieperRebuild := preload("res://works/third-winter/rules/dnieper_rebuild.gd")
 const LocalSession := preload("res://scripts/session/local_session.gd")
+const ReplacementBank := preload("res://works/third-winter/rules/dnieper_replacement_bank.gd")
 
 const SCENARIO := "01-dnepr-battles"
 const BUNDLE_REL := "../../../dist/godot/01-opening-data.json"
@@ -28,10 +29,10 @@ static func run(ctx: Dictionary) -> void:
 		return
 	record = banked.value.record
 	expect.call(record.state.reinforcement.stage == "closing", "关闭重建后进入增援收尾")
-	expect.call(int(record.state.replacementHoldings.soviet.pax) == 2
-		and int(record.state.replacementHoldings.soviet.ally) == 1,
+	expect.call(int(record.state.campaign.replacementPools.soviet.pax) == 2
+		and int(record.state.campaign.replacementPools.soviet.allyPax) == 1,
 		"未花 2 PAX / 1 Ally 入账")
-	expect.call(int(record.state.replacementHoldings.axis.pax) == 0, "不污染对方持有")
+	expect.call(int(record.state.campaign.replacementPools.axis.pax) == 0, "不污染对方持有")
 	var retried := DnieperCampaign.submit(record, "soviet",
 		{"id": "rebuild-close", "expectedRevision": 0,
 			"action": {"type": "complete-campaign-rebuilds"}}, data)
@@ -112,10 +113,12 @@ static func _check_wired_window(expect: Callable, data: Dictionary) -> void:
 	if closed.ok:
 		var after: Dictionary = session.state()
 		var window: Dictionary = after.reinforcement.window
-		expect.call(int(after.replacementHoldings.soviet.pax) == 4
-			and int(after.replacementHoldings.soviet.ally) == 1, "往期 Pax 支用正确入账，Ally 保留")
+		var balance := ReplacementBank.available(after, "soviet")
+		expect.call(balance.pax == 4 and balance.ally == 1 and not after.has("replacementHoldings"),
+			"旧档转到统一点数行，往期 Pax 支用正确入账，Ally 保留")
 		expect.call(window.replacementAward == null and window.specialReplacements.is_empty()
-			and not window.has("replacementSpent"), "关窗清理当期 Eq、Air 及非留存特殊补员")
+			and balance.eq.is_empty() and balance.air == 0
+			and ReplacementBank.special_results(after, "soviet").is_empty(), "关窗清理 Eq、Air 及非留存特殊补员")
 
 
 static func _check_hq_recovery(expect: Callable, data: Dictionary) -> void:
@@ -170,7 +173,7 @@ static func _check_rebuild(expect: Callable, data: Dictionary) -> void:
 		and int(unit.get("currentRe", 0)) == printed and int(unit.get("stepsLost", -1)) == 0
 		and unit.get("deadPile", false) != true and str(unit.get("mode", "")) == "combat",
 		"死堆重建落 RVGK 并恢复满编")
-	expect.call(int(after.reinforcement.window.replacementSpent.pax) == 2 * printed,
+	expect.call(ReplacementBank.available(after, "soviet").pax == 8 - 2 * printed,
 		"步兵师按每步 2 Pax 扣账")
 
 	var poor := _rebuild_state(data, "soviet", {"pax": 1})
@@ -193,7 +196,7 @@ static func _check_rebuild(expect: Callable, data: Dictionary) -> void:
 		expect.call(str(restored.get("hex", "")) == original_hex
 			and int(restored.get("currentRe", 0)) == printed and int(restored.get("stepsLost", -1)) == 0,
 			"缩编恢复不移动、步损归零")
-		expect.call(int(in_place.value.reinforcement.window.replacementSpent.pax) == 2,
+		expect.call(ReplacementBank.available(in_place.value, "soviet").pax == 6,
 			"恢复一步步兵扣 2 Pax")
 	var misplaced_state := _rebuild_state(data, "soviet", {"pax": 8})
 	var misplaced_id := _find_unit(data, misplaced_state, "soviet", "Rifle Div")
@@ -246,14 +249,14 @@ static func _check_rebuild(expect: Callable, data: Dictionary) -> void:
 	if hq_id != "":
 		var hq_state := _rebuild_state(data, "soviet", {})
 		_kill(hq_state, hq_id)
-		hq_state.reinforcement.window["specialReplacements"] = ["hq"]
+		ReplacementBank.credit_special(hq_state, "soviet", ["hq"])
 		var special: Dictionary = DnieperRebuild.apply(hq_state, "soviet",
 			{"type": "apply-campaign-special-replacement", "index": 0, "counterId": hq_id,
 				"destination": {"kind": "rvgk", "key": "RVGK-2"}}, data)
 		expect.call(special.ok, special.get("errorMessage", "HQ 特殊补员可免费重建"))
 		if special.ok:
-			expect.call((special.value.reinforcement.window.specialReplacements as Array).is_empty()
-				and int(special.value.reinforcement.window.replacementSpent.pax) == 0,
+			expect.call(ReplacementBank.special_results(special.value, "soviet").is_empty()
+				and ReplacementBank.available(special.value, "soviet").pax == 0,
 				"特殊补员不扣普通点数并消耗结果")
 			expect.call(str(special.value.opening.units[hq_id].get("rvgkBox", "")) == "RVGK-2",
 				"HQ 特殊补员落 RVGK-2")
@@ -288,7 +291,7 @@ static func _check_rebuild(expect: Callable, data: Dictionary) -> void:
 				and int(restored_air.get("stepsLost", -1)) == 0
 				and restored_air.get("reduced", true) == false and restored_air.get("active", false) == true,
 				"飞机满步落到机场并激活")
-			expect.call(int(air_res.value.reinforcement.window.replacementSpent.air) == 1, "重建飞机扣 1 Air")
+			expect.call(ReplacementBank.available(air_res.value, "soviet").air == 0, "重建飞机扣 1 Air")
 
 	var fake_data := data.duplicate(true)
 	fake_data.view.catalog.rebuild["test:breakdown"] = {
@@ -407,8 +410,8 @@ static func _rebuild_state(data: Dictionary, side: String, award: Dictionary) ->
 	for key: Variant in award:
 		composed[key] = award[key]
 	state.reinforcement = {"stage": "ordinary", "window": {"settledOrders": [],
-		"segment": "rebuild-consolidate", "rolls": [], "replacementAward": composed,
-		"replacementSpent": {"pax": 0, "air": 0, "eq": [], "ally": 0}}}
+		"segment": "rebuild-consolidate", "rolls": []}}
+	ReplacementBank.credit(state, side, composed)
 	return state
 
 
@@ -453,6 +456,8 @@ static func _axis_hq_hex(state: Dictionary) -> String:
 static func _record(data: Dictionary, side: String) -> Dictionary:
 	var created := DnieperCampaign.create_record(data.opening, 9.0)
 	var record: Dictionary = created.value
+	record.state.erase("campaign")
+	record.state["replacementHoldings"] = {"soviet": {"pax": 0, "ally": 0}, "axis": {"pax": 0, "ally": 0}}
 	record.state.cursor = {"first": "soviet", "phasing": side, "phase": "reinforcement"}
 	record.state.reinforcement = {"stage": "ordinary",
 		"window": {"settledOrders": [], "segment": "rebuild-consolidate",

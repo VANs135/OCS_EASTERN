@@ -106,7 +106,7 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	if segment != "scheduled":
 		return Result.failure("campaign_reinforcement_wrong_segment", "当前不是增援日程段")
 	if kind == "complete-scheduled-reinforcements":
-		return _complete(state, actor, data, window)
+		return _complete(state, actor, data)
 	return _execute(state, actor, action, data, window)
 
 
@@ -177,15 +177,18 @@ static func _place_supply(state: Dictionary, actor: String, order: Dictionary, i
 	return Result.success(state)
 
 
-static func _complete(state: Dictionary, actor: String, data: Dictionary, window: Dictionary) -> Dictionary:
+static func _complete(state: Dictionary, actor: String, data: Dictionary) -> Dictionary:
 	var outstanding := Schedule.outstanding(progress(state, data, actor))
 	if not outstanding.is_empty():
 		return Result.failure("campaign_reinforcement_outstanding",
 			"增援日程仍有 %d 条未结算" % outstanding.size())
 	var next: Dictionary = state.duplicate(true)
+	var scheduled := ReplacementPhase.credit_scheduled(next, actor, data)
+	if not scheduled.ok:
+		return scheduled
 	next.reinforcement.window = {"settledOrders": [], "segment": "supply", "supplyAward": null,
 		"replacementAward": null, "specialReplacements": [],
-		"rolls": (window.get("rolls", []) as Array).duplicate()}
+		"rolls": next.reinforcement.window.rolls}
 	return Result.success(next)
 
 

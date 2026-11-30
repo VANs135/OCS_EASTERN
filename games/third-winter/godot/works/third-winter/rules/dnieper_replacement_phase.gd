@@ -6,6 +6,7 @@ extends RefCounted
 const Result := preload("res://scripts/core/result.gd")
 const Rng := preload("res://scripts/core/rng.gd")
 const Tables := preload("res://works/third-winter/rules/campaign_replacement_tables.gd")
+const ReplacementBank := preload("res://works/third-winter/rules/dnieper_replacement_bank.gd")
 
 
 static func apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
@@ -28,6 +29,35 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	return Result.failure("campaign_action_unavailable", "这项补员操作尚未迁移")
 
 
+## TTW S01 Axis Arrival Schedule，5 Oct 43 和 5 Apr 44。
+## 抽象 Eq 在日程关闭时到账。日程单骰先于随后的补给和主表骰。
+static func credit_scheduled(state: Dictionary, actor: String, data: Dictionary) -> Dictionary:
+	var turn := int(state.get("turn", 1))
+	var window: Dictionary = state.reinforcement.window
+	var rolls: Array = window.get("rolls", [])
+	for award: Dictionary in data.get("campaign", {}).get("replacementSchedule", []):
+		if int(award.turn) != turn or award.side != actor:
+			continue
+		var quantity := int(award.get("quantity", 0))
+		if award.has("quantities"):
+			var draw := Rng.roll_dice(state.get("rng", {}), 1)
+			if not draw.ok:
+				return draw
+			var dice: Dictionary = draw.value.value
+			var before := int(state.rng.drawCount)
+			state.rng = draw.value.rng
+			quantity = int(award.quantities[int(dice.total) - 1])
+			rolls.append({"check": "scheduled-replacement", "side": actor, "turn": turn,
+				"phase": "reinforcement", "segment": "scheduled", "step": "complete-scheduled-reinforcements",
+				"dice": dice, "before": before, "after": int(state.rng.drawCount)})
+		var eq: Array = []
+		for _index in range(quantity):
+			eq.append(int(award.rating))
+		ReplacementBank.credit(state, actor, {"eq": eq})
+	window.rolls = rolls
+	return Result.success(state)
+
+
 static func _roll_main(state: Dictionary, actor: String) -> Dictionary:
 	var window: Dictionary = state.get("reinforcement", {}).get("window", {})
 	if window.get("replacementAward") != null:
@@ -47,6 +77,7 @@ static func _roll_main(state: Dictionary, actor: String) -> Dictionary:
 		"phase": "reinforcement", "segment": "variable-replacements", "step": "roll-replacements",
 		"dice": faces, "before": before, "after": int(next.rng.drawCount)})
 	next.reinforcement.window.rolls = rolls
+	ReplacementBank.credit(next, actor, row)
 	next.reinforcement.window.replacementAward = row
 	next.reinforcement.window.specialReplacements = []
 	if not bool(row.get("special", false)):
@@ -79,6 +110,7 @@ static func _roll_special(state: Dictionary, actor: String) -> Dictionary:
 		"phase": "reinforcement", "segment": "variable-replacements", "step": "roll-special-replacement",
 		"dice": faces, "before": before, "after": int(next.rng.drawCount)})
 	next.reinforcement.window.rolls = rolls
+	ReplacementBank.credit_special(next, actor, results)
 	next.reinforcement.window.specialReplacements = results
 	next.reinforcement.window.segment = "rebuild-consolidate"
 	return Result.success(next)

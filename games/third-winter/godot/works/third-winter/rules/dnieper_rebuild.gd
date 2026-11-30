@@ -2,6 +2,7 @@
 ## 印刷步数、行动值、费用与资格取自双方手册 p.3 的重建表。
 const Supply := preload("res://works/third-winter/rules/dnieper_supply.gd")
 const Losses := preload("res://works/third-winter/rules/dnieper_combat_losses.gd")
+const ReplacementBank := preload("res://works/third-winter/rules/dnieper_replacement_bank.gd")
 
 const SPECIAL_CATEGORIES := ["artillery", "assault", "flak", "aa", "hq", "pontoon", "tiger"]
 
@@ -9,19 +10,16 @@ const SPECIAL_CATEGORIES := ["artillery", "assault", "flak", "aa", "hq", "pontoo
 static func options(state: Dictionary, actor: String, data: Dictionary) -> Variant:
 	if _gate_error(state, actor) != "":
 		return null
-	var window: Dictionary = _window(state)
 	var units: Dictionary = _units(state)
 	var counters := units.duplicate()
 	for piece: Dictionary in state.get("opening", {}).get("pieces", []):
 		if str(piece.get("kind", "")) == "aircraft":
 			counters[str(piece.get("id", ""))] = piece
-	var holdings := _holdings(state, actor)
-	var award := _award(state)
-	var spent := _spent(window)
+	var balance := ReplacementBank.available(state, actor)
 	var candidates: Array = []
 	var rejected: Array = []
 	var special: Array = []
-	var results := _special_list(state, actor, window)
+	var results := ReplacementBank.special_results(state, actor)
 	for index in range(results.size()):
 		var category := str(results[index])
 		special.append({"index": index, "category": category,
@@ -40,7 +38,7 @@ static func options(state: Dictionary, actor: String, data: Dictionary) -> Varia
 		var steps_before := 0 if in_dead else _steps_on_counter(unit, printed)
 		if not in_dead and (steps_before >= printed or _counter_hex(unit) == ""):
 			continue
-		var payments := _payment_choices(profile, printed - steps_before, in_dead, holdings, award, spent)
+		var payments := _payment_choices(profile, printed - steps_before, in_dead, balance)
 		var destination_group := [profile.get("isAircraft", false), profile.get("nation", ""), profile.get("isAlert", false)]
 		if in_dead and not destination_cache.has(destination_group):
 			destination_cache[destination_group] = _destinations(state, actor, profile, data)
@@ -64,7 +62,7 @@ static func options(state: Dictionary, actor: String, data: Dictionary) -> Varia
 			"faceKey": str(profile.get("faceKey", "")),
 		})
 	return {
-		"available": _available(state, actor, window),
+		"available": balance,
 		"rebuild": {"candidates": candidates, "rejected": rejected},
 		"special": {"results": special},
 		"consolidation": {"groups": _consolidation_groups(state, actor, data)},
@@ -184,10 +182,8 @@ static func _rebuild(state: Dictionary, actor: String, action: Dictionary, data:
 	if not (cost is Dictionary):
 		return _fail("campaign_rebuild_cost_unavailable", "该单位没有可用的重建成本行")
 	var costs: Dictionary = cost
-	var spent := _spent(window_of(state))
-	var holdings: Dictionary = _holdings(state, actor)
-	var award: Dictionary = _award(state)
-	var payment := _payment(point, costs, profile, steps_to_restore, action, holdings, award, spent, in_dead)
+	var balance := ReplacementBank.available(state, actor)
+	var payment := _payment(point, costs, profile, steps_to_restore, action, balance, in_dead)
 	if not payment.ok:
 		return payment
 	var after_steps := steps_before + steps_to_restore
@@ -198,8 +194,7 @@ static func _rebuild(state: Dictionary, actor: String, action: Dictionary, data:
 		_restore_in_place(counter, after_steps, printed, true, dest_check.value)
 	else:
 		_restore_in_place(counter, after_steps, printed, false, {})
-	_charge(spent, payment.value)
-	window_of(state)["replacementSpent"] = spent
+	ReplacementBank.spend(state, actor, payment.value)
 	state["lastRebuild"] = {"side": actor, "counterId": str(action.get("counterId", "")),
 		"inDeadPile": in_dead, "stepsRestored": steps_to_restore, "point": point,
 		"destination": (destination if destination is Dictionary else null)}
@@ -207,8 +202,7 @@ static func _rebuild(state: Dictionary, actor: String, action: Dictionary, data:
 
 
 static func _special(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
-	var window := window_of(state)
-	var results := _special_list(state, actor, window)
+	var results := ReplacementBank.special_results(state, actor)
 	var index := int(action.get("index", -1))
 	if index < 0 or index >= results.size():
 		return _fail("campaign_special_no_result", "没有这个特殊补员结果")
@@ -248,12 +242,7 @@ static func _special(state: Dictionary, actor: String, action: Dictionary, data:
 	elif destination is Dictionary and not (destination as Dictionary).is_empty():
 		return _fail("campaign_rebuild_reduced_in_place", "图上缩编只在本格恢复，不能另选落点")
 	_restore_in_place(counter, steps_after, printed, in_dead, dest_value)
-	var current: Array = window.get("specialReplacements", [])
-	if index < current.size():
-		current.remove_at(index)
-		window["specialReplacements"] = current
-	else:
-		state.replacementHoldings[actor].tiger = int(_holdings(state, actor).get("tiger", 0)) - 1
+	ReplacementBank.spend_special(state, actor, index)
 	state["lastSpecialRebuild"] = {"side": actor, "counterId": str(action.get("counterId", "")),
 		"category": category, "inDeadPile": in_dead, "stepsRestored": steps_after - steps_before}
 	return _ok(state)
@@ -314,7 +303,7 @@ static func _consolidate(state: Dictionary, actor: String, action: Dictionary, d
 
 
 static func _payment(point: String, costs: Dictionary, profile: Dictionary, steps: int, action: Dictionary,
-		holdings: Dictionary, award: Dictionary, spent: Dictionary, in_dead_pile: bool) -> Dictionary:
+		balance: Dictionary, in_dead_pile: bool) -> Dictionary:
 	var per_step := bool(costs.get("perStep", false))
 	var multiplier := steps if per_step else 1
 	match point:
@@ -322,7 +311,7 @@ static func _payment(point: String, costs: Dictionary, profile: Dictionary, step
 			var need := int(costs.get("pax", 0)) * multiplier
 			if need <= 0:
 				return _fail("campaign_rebuild_wrong_point", "该单位不能用 Pax 重建")
-			if _available_pax(holdings, award, spent) < need:
+			if int(balance.pax) < need:
 				return _fail("campaign_rebuild_insufficient_points", "Pax 不足")
 			return _ok({"point": "pax", "amount": need})
 		"ally":
@@ -331,14 +320,14 @@ static func _payment(point: String, costs: Dictionary, profile: Dictionary, step
 				return _fail("campaign_rebuild_wrong_point", "该单位不能用盟军 Pax 重建")
 			if not bool(profile.get("allyEligible", false)):
 				return _fail("campaign_rebuild_ally_not_allowed", "只有罗/匈单位可用盟军补员")
-			if _available_ally(holdings, award, spent) < ally_need:
+			if int(balance.ally) < ally_need:
 				return _fail("campaign_rebuild_insufficient_points", "盟军 Pax 不足")
 			return _ok({"point": "ally", "amount": ally_need})
 		"air":
 			if not bool(profile.get("isAircraft", false)) or int(costs.get("air", 0)) <= 0:
 				return _fail("campaign_rebuild_wrong_point", "该单位不能用 Air 重建")
 			var air_need := int(costs.get("air", 0)) * multiplier
-			if _available_air(award, spent) < air_need:
+			if int(balance.air) < air_need:
 				return _fail("campaign_rebuild_insufficient_points", "Air 不足")
 			return _ok({"point": "air", "amount": air_need})
 		"eq":
@@ -352,18 +341,14 @@ static func _payment(point: String, costs: Dictionary, profile: Dictionary, step
 			var eq_ar := int(action.get("eqAr", -1))
 			if eq_ar < int(profile.get("ar", 0)):
 				return _fail("campaign_rebuild_eq_ar", "Eq 的 AR 低于该单位印刷 AR")
-			var pool := _available_eq(award, spent)
-			for index in range(eq_need):
-				if not pool.has(eq_ar):
-					return _fail("campaign_rebuild_insufficient_points", "Eq 点数不足")
-				pool.erase(eq_ar)
+			if balance.eq.count(eq_ar) < eq_need:
+				return _fail("campaign_rebuild_insufficient_points", "Eq 点数不足")
 			return _ok({"point": "eq", "amount": eq_need, "eqAr": eq_ar})
 		_:
 			return _fail("campaign_rebuild_unknown_point", "未知的重建点数类型")
 
 
-static func _payment_choices(profile: Dictionary, missing_steps: int, in_dead: bool, holdings: Dictionary,
-		award: Dictionary, spent: Dictionary) -> Array:
+static func _payment_choices(profile: Dictionary, missing_steps: int, in_dead: bool, balance: Dictionary) -> Array:
 	var cost: Variant = profile.get("cost")
 	if not cost is Dictionary:
 		return []
@@ -371,30 +356,15 @@ static func _payment_choices(profile: Dictionary, missing_steps: int, in_dead: b
 	var first_steps := missing_steps if in_dead or bool(profile.get("isAircraft", false)) else 1
 	for steps in range(first_steps, missing_steps + 1):
 		for point: String in _points(profile):
-			var ratings := [0] if point != "eq" else _available_eq(award, spent)
+			var ratings: Array = [0] if point != "eq" else balance.eq
 			for rating: int in ratings:
-				var payment := _payment(point, cost, profile, steps, {"eqAr": rating}, holdings, award, spent, in_dead)
+				var payment := _payment(point, cost, profile, steps, {"eqAr": rating}, balance, in_dead)
 				if payment.ok:
 					var choice: Dictionary = payment.value
 					choice["stepsToRestore"] = steps
 					if not choices.has(choice):
 						choices.append(choice)
 	return choices
-
-
-static func _charge(spent: Dictionary, payment: Dictionary) -> void:
-	match str(payment.get("point", "")):
-		"pax":
-			spent["pax"] = int(spent.get("pax", 0)) + int(payment.get("amount", 0))
-		"ally":
-			spent["ally"] = int(spent.get("ally", 0)) + int(payment.get("amount", 0))
-		"air":
-			spent["air"] = int(spent.get("air", 0)) + int(payment.get("amount", 0))
-		"eq":
-			var used: Array = spent.get("eq", [])
-			for _index in range(int(payment.get("amount", 0))):
-				used.append(int(payment.get("eqAr", 0)))
-			spent["eq"] = used
 
 
 static func _check_destination(state: Dictionary, actor: String, profile: Dictionary,
@@ -586,47 +556,15 @@ static func _gate_error(state: Dictionary, actor: String) -> String:
 	return ""
 
 
-static func _window(state: Dictionary) -> Dictionary:
-	var reinforcement: Dictionary = state.get("reinforcement", {})
-	var window: Variant = reinforcement.get("window", {})
-	if window is Dictionary:
-		var value: Dictionary = window
-		if str(value.get("segment", "")) != "rebuild-consolidate":
-			return {}
-		return value
-	return {}
-
-
-static func window_of(state: Dictionary) -> Dictionary:
-	return _window(state)
-
-
-static func remaining_points(state: Dictionary, actor: String) -> Dictionary:
-	return _available(state, actor, _window(state))
-
-
 static func _units(state: Dictionary) -> Dictionary:
 	var opening: Dictionary = state.get("opening", {})
 	var units: Variant = opening.get("units", {})
 	return units if units is Dictionary else {}
 
 
-static func _award(state: Dictionary) -> Dictionary:
-	var award: Variant = _window(state).get("replacementAward", {})
-	return award if award is Dictionary else {}
-
-
-static func _special_list(state: Dictionary, actor: String, window: Dictionary) -> Array:
-	var results: Variant = window.get("specialReplacements", [])
-	var combined: Array = results.duplicate() if results is Array else []
-	for _index in range(int(_holdings(state, actor).get("tiger", 0))):
-		combined.append("tiger")
-	return combined
-
-
 ## TTW SR §1.7b：只有死堆中没有虎式时，才能保留未用的虎式特殊补员。
 static func remaining_tiger(state: Dictionary, actor: String, data: Dictionary) -> int:
-	var amount := _special_list(state, actor, _window(state)).count("tiger")
+	var amount := ReplacementBank.special_results(state, actor).count("tiger")
 	if amount <= 0:
 		return 0
 	for unit: Dictionary in _units(state).values():
@@ -634,56 +572,6 @@ static func remaining_tiger(state: Dictionary, actor: String, data: Dictionary) 
 				and str(_profile(data, unit).get("special", "")) == "tiger":
 			return 0
 	return amount
-
-
-static func _holdings(state: Dictionary, actor: String) -> Dictionary:
-	var holdings: Variant = state.get("replacementHoldings", {})
-	if holdings is Dictionary:
-		var side: Variant = (holdings as Dictionary).get(actor, {})
-		if side is Dictionary:
-			return side
-	return {}
-
-
-static func _spent(window: Dictionary) -> Dictionary:
-	var spent: Variant = window.get("replacementSpent")
-	if not (spent is Dictionary):
-		return {"pax": 0, "air": 0, "eq": [], "ally": 0}
-	return spent
-
-
-static func _available(state: Dictionary, actor: String, window: Dictionary) -> Dictionary:
-	var holdings := _holdings(state, actor)
-	var award := _award(state)
-	var spent: Variant = window.get("replacementSpent", {})
-	var spent_value: Dictionary = spent if spent is Dictionary else {}
-	return {
-		"pax": _available_pax(holdings, award, spent_value),
-		"ally": _available_ally(holdings, award, spent_value),
-		"air": _available_air(award, spent_value),
-		"eq": _available_eq(award, spent_value),
-	}
-
-
-static func _available_pax(holdings: Dictionary, award: Dictionary, spent: Dictionary) -> int:
-	return int(holdings.get("pax", 0)) + int(award.get("pax", 0)) - int(spent.get("pax", 0))
-
-
-static func _available_ally(holdings: Dictionary, award: Dictionary, spent: Dictionary) -> int:
-	return int(holdings.get("ally", 0)) + int(award.get("ally", 0)) - int(spent.get("ally", 0))
-
-
-static func _available_air(award: Dictionary, spent: Dictionary) -> int:
-	return int(award.get("air", 0)) - int(spent.get("air", 0))
-
-
-static func _available_eq(award: Dictionary, spent: Dictionary) -> Array:
-	var pool: Array = []
-	for value: Variant in award.get("eq", []):
-		pool.append(int(value))
-	for value: Variant in spent.get("eq", []):
-		pool.erase(int(value))
-	return pool
 
 
 static func _ok(value: Variant) -> Dictionary:

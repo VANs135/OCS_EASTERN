@@ -20,6 +20,7 @@ const DnieperKampfgruppe := preload("res://works/third-winter/rules/dnieper_kamp
 const DnieperEvents := preload("res://works/third-winter/rules/dnieper_events.gd")
 const DnieperInitiative := preload("res://works/third-winter/rules/dnieper_initiative.gd")
 const DnieperVictory := preload("res://works/third-winter/rules/dnieper_victory.gd")
+const ReplacementBank := preload("res://works/third-winter/rules/dnieper_replacement_bank.gd")
 
 const DNEPER := "01-dnepr-battles"
 const SEAT := "soviet"
@@ -58,19 +59,11 @@ static func create_record(facts: Dictionary, seed: float, replacement_pools: Dic
 		"preTurnRolls": [],
 		"ferries": [],
 		"supplyDumps": _opening_dumps(facts.get("dumps", {})),
-		"replacementHoldings": _opening_replacement_holdings(replacement_pools),
+		"campaign": {"replacementPools": ReplacementBank.initial(replacement_pools)},
 		"vp": int(facts.get("vp", 0)),
 		"totalTurns": int(facts.get("turns", 63)),
 	}
 	return Result.success(CommandLog.create_record(state))
-
-
-static func _opening_replacement_holdings(pools: Dictionary) -> Dictionary:
-	var holdings := {}
-	for side: String in ["axis", "soviet"]:
-		var bank: Dictionary = pools.get(side, {})
-		holdings[side] = {"pax": int(bank.get("pax", 0)), "ally": int(bank.get("allyPax", 0))}
-	return holdings
 
 
 ## 初设补给堆与战役层 side→格→T 记账同源；空表会让后续补给规则看不到开局存量。

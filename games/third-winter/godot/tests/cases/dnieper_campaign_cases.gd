@@ -251,7 +251,7 @@ static func _check_no_event(expect: Callable, data: Dictionary) -> void:
 	expect.call(rebuild.ok, rebuild.get("errorMessage", "重建段可关闭"))
 	state = session.state()
 	expect.call(state.reinforcement.stage == "closing"
-		and int(state.replacementHoldings.soviet.pax) == 2,
+		and int(state.campaign.replacementPools.soviet.pax) == 2,
 		"关闭重建后入账 2 PAX 并进入收尾")
 	view = session.view()
 	expect.call((view.get("actions", []) as Array).size() == 1

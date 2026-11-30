@@ -5,6 +5,8 @@ extends RefCounted
 
 const Rng := preload("res://scripts/core/rng.gd")
 const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaign.gd")
+const ScorpionData := preload("res://scripts/data/scorpion_opening_data.gd")
+const ReplacementBank := preload("res://works/third-winter/rules/dnieper_replacement_bank.gd")
 
 
 static func run(ctx: Dictionary) -> void:
@@ -73,6 +75,40 @@ static func run(ctx: Dictionary) -> void:
 		and str(sudden.value.victory.winner) == "soviet"
 		and str(sudden.value.victory.reason) == "sudden-death",
 		"5.0b：VP 达 16 立即苏军胜利")
+	_check_printed_replacements(expect)
+
+
+static func _check_printed_replacements(expect: Callable) -> void:
+	var bundle := ScorpionData.read_for("../../../dist/godot/01-opening-data.json", "01-dnepr-battles")
+	expect.call(bundle.ok, bundle.get("errorMessage", "读取印刷事件表"))
+	if not bundle.ok:
+		return
+	var data: Dictionary = bundle.value
+	var cases := [
+		["common", 11, "axis", {"pax": 0, "ally": 0, "air": 2, "eq": []}],
+		["common", 26, "soviet", {"pax": 0, "ally": 0, "air": 2, "eq": []}],
+		["common", 35, "soviet", {"pax": 0, "ally": 0, "air": 0, "eq": []}],
+		["rare", 13, "axis", {"pax": 5, "ally": 3, "air": 0, "eq": []}],
+		["rare", 15, "axis", {"pax": 8, "ally": 0, "air": 1, "eq": []}],
+		["rare", 24, "axis", {"pax": 0, "ally": 0, "air": 0, "eq": [4, 4, 5, 5]}],
+		["rare", 51, "soviet", {"pax": 0, "ally": 0, "air": 0, "eq": [4, 5]}],
+	]
+	for entry: Array in cases:
+		var state := _event_state(2, entry[1])
+		state.cursor.event.table = entry[0]
+		var settled := DnieperCampaign.apply(state, "soviet", {"type": "resolve-campaign-event"}, data)
+		expect.call(settled.ok and ReplacementBank.available(settled.value, entry[2]) == entry[3],
+			"印刷事件 %s:%d 奖励正确入账" % [entry[0], entry[1]])
+		if settled.ok and entry[0] == "common" and entry[1] == 35:
+			expect.call(settled.value.campaign.events.pending[0].effect.ref == "Sov B-25",
+				"C-35 记录算子到达义务，独立于 Air 点数")
+	var surrendered := _event_state(45, 14)
+	surrendered.cursor.event.table = "rare"
+	surrendered["rumaniaSurrendered"] = true
+	var settled := DnieperCampaign.apply(surrendered, "soviet", {"type": "resolve-campaign-event"}, data)
+	expect.call(settled.ok and ReplacementBank.available(settled.value, "axis").pax == 5
+		and ReplacementBank.available(settled.value, "axis").ally == 0,
+		"罗马尼亚投降后 R-13/14 仍发德国 Pax")
 
 
 static func _events(rows: Dictionary) -> Dictionary:

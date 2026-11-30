@@ -8,6 +8,7 @@ extends RefCounted
 
 const Result := preload("res://scripts/core/result.gd")
 const DnieperVictory := preload("res://works/third-winter/rules/dnieper_victory.gd")
+const ReplacementBank := preload("res://works/third-winter/rules/dnieper_replacement_bank.gd")
 
 const TYPE_RESOLVE := "resolve-campaign-event"
 
@@ -27,7 +28,7 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	if not table in ["common", "rare"] or code <= 0:
 		return Result.failure("campaign_event_missing", "随机事件记录不完整")
 	var entry := _entry(data, table, code)
-	var key := "%s:%d" % [table, code]
+	var key := str(entry.get("usageKey", "%s:%d" % [table, code]))
 	var next: Dictionary = state.duplicate(true)
 	var used: Dictionary = next.get("eventUsed", {})
 	var log: Dictionary = {"turn": int(next.get("turn", 1)), "table": table, "code": code,
@@ -36,7 +37,10 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 		log.outcome = "event-table-unavailable"
 	else:
 		log.id = str(entry.get("id", ""))
-		if entry.get("once") == true and used.has(key):
+		var max_uses := int(entry.get("maxUses", 1 if entry.get("once") == true else 0))
+		var uses: Dictionary = next.get("eventUses", {})
+		var count := int(uses.get(key, 1 if used.has(key) else 0))
+		if max_uses > 0 and count >= max_uses:
 			log.outcome = "already-used"
 		else:
 			var pre := _preconditions_ok(next, entry)
@@ -48,8 +52,12 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 				var effects := _apply_effects(next, entry)
 				log.applied = effects.applied
 				log.pending = effects.pending
-				if entry.get("once") == true:
+				if not log.pending.is_empty():
+					_record_pending(next, log)
+				if max_uses > 0:
 					used[key] = int(next.get("turn", 1))
+					uses[key] = count + 1
+					next["eventUses"] = uses
 	next["eventUsed"] = used
 	var history: Array = next.get("eventLog", [])
 	history.append(log)
@@ -63,6 +71,12 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 
 
 static func _entry(data: Dictionary, table: String, code: int) -> Dictionary:
+	var campaign_tables: Dictionary = data.get("campaign", {}).get("events", {}).get("table", {})
+	for row: Dictionary in campaign_tables.get(table, []):
+		if code in row.get("codes", []):
+			var entry := row.duplicate()
+			entry["usageKey"] = row.id
+			return entry
 	var tables: Variant = data.get("view", {}).get("events")
 	if not tables is Dictionary:
 		return {}
@@ -73,6 +87,17 @@ static func _entry(data: Dictionary, table: String, code: int) -> Dictionary:
 	if raw == null:
 		raw = (rows as Dictionary).get(code)
 	return raw if raw is Dictionary else {}
+
+
+static func _record_pending(state: Dictionary, event: Dictionary) -> void:
+	var campaign: Dictionary = state.get("campaign", {})
+	var events: Dictionary = campaign.get("events", {})
+	var pending: Array = events.get("pending", [])
+	for effect: Dictionary in event.pending:
+		pending.append({"turn": event.turn, "id": event.id, "effect": effect.duplicate(true)})
+	events["pending"] = pending
+	campaign["events"] = events
+	state["campaign"] = campaign
 
 
 ## 只认数据包能支撑的前置：回合区间、天气；其余前置原样标记为不支持。
@@ -134,6 +159,15 @@ static func _apply_effects(state: Dictionary, entry: Dictionary) -> Dictionary:
 		elif kind == "vp":
 			var delta := int(effect.get("delta", 0))
 			state["vp"] = int(state.get("vp", 0)) + delta
+			applied.append(effect.duplicate(true))
+		elif kind == "replacement":
+			var side := str(effect.get("side", ""))
+			if side not in ["axis", "soviet"]:
+				pending.append(effect)
+				continue
+			if effect.get("requiresAxisRomania") == true and bool(state.get("rumaniaSurrendered", false)):
+				continue
+			ReplacementBank.credit(state, side, effect)
 			applied.append(effect.duplicate(true))
 		elif kind == "supply":
 			var side := str(effect.get("side", ""))

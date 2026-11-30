@@ -396,7 +396,8 @@ const reserveCounts = {
   soviet: Number(setupRaw.meta?.reserve_markers_soviet ?? 0),
 }
 const campaign = buildDnieperCampaignState({ gaps, deadPile: deadPileRaw, objectives: objectivesRaw,
-  resolveDefinition: resolveCampaignDefinition, frontHqIds, turnDates, reserveCounts })
+  reinforcementSchedule: reinforcementsRaw, resolveDefinition: resolveCampaignDefinition,
+  frontHqIds, turnDates, reserveCounts })
 
 const supplySources = { axis: [], soviet: [] }
 for (const [side, list] of Object.entries(board.edgeSupplySources ?? {})) {
