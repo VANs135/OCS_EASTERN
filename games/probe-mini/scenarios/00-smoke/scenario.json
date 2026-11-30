@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "00-smoke",
+  "workId": "probe-mini",
+  "name": "最小演练",
+  "status": "playable",
+  "seriesVersion": "4.3",
+  "implementationVersion": 1,
+  "requiredSeriesRules": ["ground.terrain-cost", "supply.trace", "supply.attrition"],
+  "provides": ["weather", "opening", "reinforcements", "victory", "map", "oob"],
+  "data": { "version": "2026-11-30", "fingerprint": "probe-mini:smoke" }
+}

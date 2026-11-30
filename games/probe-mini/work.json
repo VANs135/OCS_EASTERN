@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "workId": "probe-mini",
+  "name": "通规最小演练",
+  "series": { "version": "4.3", "implementationVersion": 1 },
+  "workRules": {
+    "prefix": "PBM SR",
+    "version": "Drill",
+    "document": "probe-mini 专规覆盖（演练）"
+  },
+  "capabilities": [
+    "ground.terrain-cost",
+    "ground.modes",
+    "ground.stacking",
+    "supply.trace",
+    "supply.attrition"
+  ],
+  "data": { "version": "2026-11-30", "fingerprint": "probe-mini:smoke" },
+  "scenarios": [
+    { "scenarioId": "00-smoke", "path": "scenarios/00-smoke/scenario.json", "status": "playable" }
+  ]
+}
