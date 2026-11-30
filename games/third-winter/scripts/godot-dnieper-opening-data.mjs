@@ -17,6 +17,7 @@ import { prepareDnieperBoard } from '../src/match/dnieper-opening.ts'
 import { dnieperCampaignBoards } from '../src/match/dnieper-campaign-boards.ts'
 import { dnieperGroundMovementBoard } from '../src/match/dnieper-ground-movement.ts'
 import { campaignArrivalCandidates } from '../src/ttw/campaign/arrival-sites.ts'
+import { buildDnieperCampaignState } from '../src/import/ttw-dnieper-campaign.ts'
 
 // 剧本 01 是覆盖全部专规的验收底座：774 条初设、A-D 四图 8680 格、63 回合。
 // 本导出器只产出原生引擎需要的最小只读切片（初设算子 + 地图图 + 印刷目录），
@@ -64,10 +65,10 @@ function campaignPitch(items) {
   return median
 }
 
-const [hexes, edges, catalog, setupRaw, reinforcementsRaw] = await Promise.all([
+const [hexes, edges, catalog, setupRaw, reinforcementsRaw, objectivesRaw] = await Promise.all([
   read('地图数据库', 'map_hexes.json'), read('地图数据库', 'map_edges.json'),
   loadThirdWinterV2Units((file) => read('data', file)), read('scenarios', SCENARIO, 'setup.json'),
-  read('scenarios', SCENARIO, 'reinforcements.json'),
+  read('scenarios', SCENARIO, 'reinforcements.json'), read('scenarios', SCENARIO, 'objectives.json'),
 ])
 const geometry = indexTtwCampaignMap(hexes, edges)
 const playable = campaignMapInPlayArea(geometry, ttwCampaignPlayArea(SCENARIO))
@@ -184,9 +185,26 @@ const markers = Object.fromEntries(markerRefs.flatMap((ref) => {
   return [[ref, { combat: faces.combat?.asset ?? null, move: faces.move?.asset ?? null }]]
 }))
 
+const gaps = []
 const referencedIds = [...new Set([...Object.values(units).map((unit) => unit.definition),
   ...pieces.map((piece) => piece.definition),
   ...reinforcement.entries.filter((order) => order.status === 'classified').map((order) => order.definition)])]
+// 事件 C-35 / R-15 需要、但初设与增援都未引用的两枚算子；定义仍取原素材，不另造。
+const EVENT_DEFINITION_NAMES = ['Sov B-25', 'Ge 1 Mtn Div']
+for (const name of EVENT_DEFINITION_NAMES) {
+  const matches = catalog.aliases.get(name)
+  if (matches?.length !== 1) {
+    gaps.push({ code: 'event-unit-definition', note: `原素材未唯一命中 ${name}（候选 ${matches?.length ?? 0}）` })
+    continue
+  }
+  referencedIds.push(matches[0].key)
+}
+// Dead Pile 里的算子同样要在目录里能按 definition 查回；解析失败留给 campaign.gaps。
+const deadPileRaw = Array.isArray(setupRaw.dead_pile) ? setupRaw.dead_pile : []
+for (const entry of deadPileRaw) {
+  const matches = typeof entry.ref === 'string' ? catalog.aliases.get(entry.ref) : null
+  if (matches?.length === 1) referencedIds.push(matches[0].key)
+}
 function definitionSummary(id) {
   const definition = catalog.definitions.get(id)
   if (!definition) throw new Error(`剧本 01 引用了不存在的定义 ${id}`)
@@ -212,13 +230,18 @@ const edgeKeyOf = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`)
 const gauge = dnieperInitialRailGauge({ map: playable, railAt: terrain.railAt })
 const mapGraph = { neighbors: {}, cities: {}, terrains: {}, edges: {}, railGauge: {} }
 const seenEdges = new Set()
+const dnieperAdjacency = new Map()
+const dnieperEstuaryHexes = new Set()
+const riverCenters = new Map(hexes.items.filter((hex) => Array.isArray(hex.center_px))
+  .map((hex) => [campaignHexKey(hex.hex_id), hex.center_px]))
 let undisputedEdges = 0
 for (const hex of hexIds) {
   mapGraph.neighbors[hex] = [...playable.neighbors(hex)]
   const terrains = terrain.terrainAt(hex)
   mapGraph.terrains[hex] = terrains ? [...terrains] : []
   const city = geometry.cityOf(hex)
-  if (city) mapGraph.cities[hex] = { name: city.name ?? '', level: city.level ?? null }
+  // 地图库已按 printed_name_read 读出 city_name；旧代码误取 city.name 导致 210 格全空。
+  if (city) mapGraph.cities[hex] = { name: city.city, level: city.level ?? null }
   for (const near of playable.neighbors(hex)) {
     const key = edgeKeyOf(hex, near)
     if (seenEdges.has(key)) continue
@@ -241,12 +264,122 @@ for (const hex of hexIds) {
     } else if (source.blocked_kind) {
       edge.river = 'blocked'
     }
+    // river_class = dnieper 是地图库印刷河名，旧代码只保留 minor/major 等级而丢掉河名。
+    if (source.river_class === 'dnieper') {
+      edge.riverName = 'dnieper'
+      for (const [a, b] of [[hex, near], [near, hex]]) {
+        if (!dnieperAdjacency.has(a)) dnieperAdjacency.set(a, new Set())
+        dnieperAdjacency.get(a).add(b)
+      }
+      if (source.lake_edge || source.blocked_kind) {
+        dnieperEstuaryHexes.add(hex)
+        dnieperEstuaryHexes.add(near)
+      }
+    }
     // 空白格边也要落盘：原生的 step_cost 以“边存在”为前提，缺边等于不可通行。
     mapGraph.edges[key] = edge
     undisputedEdges++
     if (edge.rail) mapGraph.railGauge[key] = gauge[key] ?? 'axis'
   }
 }
+
+// 上下游由地图库的 Dnieper 边网到河口的最短距离派生，不是原文逐边字段；
+// 只用于 C-24/25 的“Dnepropetrovsk 及以下”定位，来源写在每条边的 riverFlowBasis。
+if (dnieperAdjacency.size > 0) {
+  if (dnieperEstuaryHexes.size === 0) {
+    gaps.push({ code: 'dnieper-estuary-anchor', note: 'Dnieper 边网没有连到 lake/sea 边的格，无法派生上下游' })
+  } else {
+    const distance = new Map()
+    const queue = []
+    for (const hex of dnieperEstuaryHexes) {
+      distance.set(hex, 0)
+      queue.push(hex)
+    }
+    for (let index = 0; index < queue.length; index++) {
+      const hex = queue[index]
+      for (const next of dnieperAdjacency.get(hex) ?? []) {
+        if (distance.has(next)) continue
+        distance.set(next, distance.get(hex) + 1)
+        queue.push(next)
+      }
+    }
+    let missingFlow = 0
+    const estuaryPoints = [...dnieperEstuaryHexes]
+      .map((hex) => riverCenters.get(hex)).filter((point) => Array.isArray(point))
+    const distanceToEstuary = (point) => Math.min(...estuaryPoints
+      .map((other) => (point[0] - other[0]) ** 2 + (point[1] - other[1]) ** 2))
+    for (const [key, edge] of Object.entries(mapGraph.edges)) {
+      if (edge.riverName !== 'dnieper') continue
+      const [a, b] = key.split('|')
+      const left = distance.get(a)
+      const right = distance.get(b)
+      if (left === undefined || right === undefined) {
+        missingFlow++
+        continue
+      }
+      if (left === right) {
+        // 河口/湖缘两边同距，上下游不再有意义；河湾环也先按到河口的欧氏距离定向。
+        if (dnieperEstuaryHexes.has(a) && dnieperEstuaryHexes.has(b)) {
+          edge.riverFlow = 'estuary'
+          continue
+        }
+        const pa = riverCenters.get(a)
+        const pb = riverCenters.get(b)
+        if (!Array.isArray(pa) || !Array.isArray(pb)) {
+          missingFlow++
+          continue
+        }
+        const nearA = distanceToEstuary(pa)
+        const nearB = distanceToEstuary(pb)
+        if (!Number.isFinite(nearA) || !Number.isFinite(nearB) || nearA === nearB) {
+          missingFlow++
+          continue
+        }
+        edge.riverDownstreamHex = nearA < nearB ? a : b
+        edge.riverFlowBasis = 'derived:map-graph-distance-to-estuary+euclidean-tiebreak'
+        continue
+      }
+      edge.riverDownstreamHex = left < right ? a : b
+      edge.riverFlowBasis = 'derived:map-graph-distance-to-estuary'
+    }
+    if (missingFlow > 0) {
+      gaps.push({ code: 'dnieper-flow-unresolved', note: `${missingFlow} 条 Dnieper 边无法从河口距离定上下游` })
+    }
+  }
+}
+// Dnestr 在 map_edges.json 的 river_class 中没有身份值（只有 minor/major/dnieper）。
+gaps.push({
+  code: 'dnestr-river-identity',
+  note: '地图库 river_class 无 Dnestr 身份，R-35/36 的“西岸邻河”格集合无法按河名筛出',
+})
+
+const frontHqIds = {}
+for (const [id, unit] of Object.entries(units)) {
+  if (unit.hqKind !== 'front') continue
+  const name = definitions[unit.definition]?.name ?? ''
+  const match = /^Sov HQ (\d)(?:st|nd|rd|th) Ukr Front$/.exec(name)
+  if (match) frontHqIds[Number(match[1])] = id
+}
+const resolveCampaignDefinition = (ref) => {
+  const matches = catalog.aliases.get(ref)
+  if (matches?.length !== 1) return null
+  const summary = definitions[matches[0].key]
+  if (!summary) return null
+  return { definition: matches[0].key, name: summary.name, side: summary.side ?? null,
+    kind: summary.kind, re: typeof summary.re === 'number' ? summary.re : null }
+}
+const turnDates = new Map()
+for (const row of Array.isArray(reinforcementsRaw) ? reinforcementsRaw : []) {
+  if (Number.isInteger(row?.turn) && typeof row?.date === 'string' && !turnDates.has(row.turn)) {
+    turnDates.set(row.turn, row.date)
+  }
+}
+const reserveCounts = {
+  axis: Number(setupRaw.meta?.reserve_markers_axis ?? 0),
+  soviet: Number(setupRaw.meta?.reserve_markers_soviet ?? 0),
+}
+const campaign = buildDnieperCampaignState({ gaps, deadPile: deadPileRaw, objectives: objectivesRaw,
+  resolveDefinition: resolveCampaignDefinition, frontHqIds, turnDates, reserveCounts })
 
 const supplySources = { axis: [], soviet: [] }
 for (const [side, list] of Object.entries(board.edgeSupplySources ?? {})) {
@@ -354,7 +487,7 @@ const fingerprint = createHash('sha256')
   .digest('hex')
 const manifest = { version: 1, workId: 'third-winter', scenarioId: SCENARIO, rulesVersion: '4.3',
   fingerprint,
-  hexIds, opening, deployment,
+  hexIds, opening, deployment, campaign,
   view: { catalog: { definitions, markers }, mapGraph, supplySources, supply, model, hexLayout,
     reinforcement: reinforcementView,
     firstTurn: { number: 1, date: '1943-09-26', ground: 'dry', flight: 'normal', vp: 0 },
