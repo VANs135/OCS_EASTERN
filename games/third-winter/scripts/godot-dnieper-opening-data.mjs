@@ -17,6 +17,7 @@ import { prepareDnieperBoard } from '../src/match/dnieper-opening.ts'
 import { dnieperCampaignBoards } from '../src/match/dnieper-campaign-boards.ts'
 import { dnieperGroundMovementBoard } from '../src/match/dnieper-ground-movement.ts'
 import { campaignArrivalCandidates } from '../src/ttw/campaign/arrival-sites.ts'
+import { buildDnieperCampaignState } from '../src/import/ttw-dnieper-campaign.ts'
 
 // 剧本 01 是覆盖全部专规的验收底座：774 条初设、A-D 四图 8680 格、63 回合。
 // 本导出器只产出原生引擎需要的最小只读切片（初设算子 + 地图图 + 印刷目录），
@@ -64,10 +65,10 @@ function campaignPitch(items) {
   return median
 }
 
-const [hexes, edges, catalog, setupRaw, reinforcementsRaw] = await Promise.all([
+const [hexes, edges, catalog, setupRaw, reinforcementsRaw, objectivesRaw] = await Promise.all([
   read('地图数据库', 'map_hexes.json'), read('地图数据库', 'map_edges.json'),
   loadThirdWinterV2Units((file) => read('data', file)), read('scenarios', SCENARIO, 'setup.json'),
-  read('scenarios', SCENARIO, 'reinforcements.json'),
+  read('scenarios', SCENARIO, 'reinforcements.json'), read('scenarios', SCENARIO, 'objectives.json'),
 ])
 const geometry = indexTtwCampaignMap(hexes, edges)
 const playable = campaignMapInPlayArea(geometry, ttwCampaignPlayArea(SCENARIO))
@@ -197,6 +198,12 @@ for (const name of EVENT_DEFINITION_NAMES) {
     continue
   }
   referencedIds.push(matches[0].key)
+}
+// Dead Pile 里的算子同样要在目录里能按 definition 查回；解析失败留给 campaign.gaps。
+const deadPileRaw = Array.isArray(setupRaw.dead_pile) ? setupRaw.dead_pile : []
+for (const entry of deadPileRaw) {
+  const matches = typeof entry.ref === 'string' ? catalog.aliases.get(entry.ref) : null
+  if (matches?.length === 1) referencedIds.push(matches[0].key)
 }
 function definitionSummary(id) {
   const definition = catalog.definitions.get(id)
@@ -346,6 +353,34 @@ gaps.push({
   note: '地图库 river_class 无 Dnestr 身份，R-35/36 的“西岸邻河”格集合无法按河名筛出',
 })
 
+const frontHqIds = {}
+for (const [id, unit] of Object.entries(units)) {
+  if (unit.hqKind !== 'front') continue
+  const name = definitions[unit.definition]?.name ?? ''
+  const match = /^Sov HQ (\d)(?:st|nd|rd|th) Ukr Front$/.exec(name)
+  if (match) frontHqIds[Number(match[1])] = id
+}
+const resolveCampaignDefinition = (ref) => {
+  const matches = catalog.aliases.get(ref)
+  if (matches?.length !== 1) return null
+  const summary = definitions[matches[0].key]
+  if (!summary) return null
+  return { definition: matches[0].key, name: summary.name, side: summary.side ?? null,
+    kind: summary.kind, re: typeof summary.re === 'number' ? summary.re : null }
+}
+const turnDates = new Map()
+for (const row of Array.isArray(reinforcementsRaw) ? reinforcementsRaw : []) {
+  if (Number.isInteger(row?.turn) && typeof row?.date === 'string' && !turnDates.has(row.turn)) {
+    turnDates.set(row.turn, row.date)
+  }
+}
+const reserveCounts = {
+  axis: Number(setupRaw.meta?.reserve_markers_axis ?? 0),
+  soviet: Number(setupRaw.meta?.reserve_markers_soviet ?? 0),
+}
+const campaign = buildDnieperCampaignState({ gaps, deadPile: deadPileRaw, objectives: objectivesRaw,
+  resolveDefinition: resolveCampaignDefinition, frontHqIds, turnDates, reserveCounts })
+
 const supplySources = { axis: [], soviet: [] }
 for (const [side, list] of Object.entries(board.edgeSupplySources ?? {})) {
   for (const entry of list) {
@@ -452,7 +487,7 @@ const fingerprint = createHash('sha256')
   .digest('hex')
 const manifest = { version: 1, workId: 'third-winter', scenarioId: SCENARIO, rulesVersion: '4.3',
   fingerprint,
-  hexIds, opening, deployment, campaign: { gaps },
+  hexIds, opening, deployment, campaign,
   view: { catalog: { definitions, markers }, mapGraph, supplySources, supply, model, hexLayout,
     reinforcement: reinforcementView,
     firstTurn: { number: 1, date: '1943-09-26', ground: 'dry', flight: 'normal', vp: 0 },

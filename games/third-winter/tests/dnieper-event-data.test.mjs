@@ -68,3 +68,73 @@ test('01 catalog contains the two unreferenced event units', () => {
   assert.equal(mountain.kind, 'land')
   assert.equal(mountain.re, 3)
 })
+
+test('01 campaign state exposes the 1.9 event table and one-time markers', () => {
+  const events = bundle.campaign.events
+  assert.equal(events.table.common.length, 27)
+  assert.equal(events.table.rare.length, 19)
+  assert.equal(events.table.common.length + events.table.rare.length, 46)
+  assert.deepEqual(events.table.firstDie, { 1: 'common', 2: 'common', 3: 'common', 4: 'common', 5: 'rare', 6: 'no-event' })
+  assert.deepEqual(events.onceUsed, {})
+  const onceIds = [...events.table.common, ...events.table.rare].filter((event) => event.once).map((event) => event.id)
+  assert.deepEqual(onceIds.sort(), ['C-12-13', 'C-14', 'C-23', 'C-41-42', 'R-15', 'R-16-21', 'R-26', 'R-35-36', 'R-41-42', 'R-53-54'].sort())
+  assert.equal(events.table.common.find((event) => event.id === 'C-35').maxUses, 2)
+  const rareCodes = events.table.rare.flatMap((event) => event.codes)
+  const expectedRareCodes = []
+  for (const [from, to] of [[11, 26], [31, 36], [41, 46], [51, 56], [61, 66]]) {
+    for (let code = from; code <= to; code++) expectedRareCodes.push(code)
+  }
+  assert.deepEqual(rareCodes, expectedRareCodes)
+})
+
+test('01 campaign state exposes front posture, 3.3e limits and barrage track', () => {
+  const campaign = bundle.campaign
+  assert.equal(campaign.fronts.length, 4)
+  const byFront = Object.fromEntries(campaign.fronts.map((front) => [front.front, front]))
+  assert.equal(byFront[1].posture, 'offensive')
+  assert.equal(byFront[2].posture, 'offensive')
+  assert.equal(byFront[3].posture, 'regrouping')
+  assert.equal(byFront[4].posture, 'regrouping')
+  assert.equal(byFront[1].turnsInPosture, 3)
+  assert.equal(byFront[3].turnsInPosture, 3)
+  assert.equal(byFront[4].turnsInPosture, 2)
+  for (const front of campaign.fronts) {
+    assert.equal(front.minTurnsInPosture, 3)
+    assert.equal(front.maxOffensiveTurns, 9)
+    assert.ok(bundle.opening.units[front.hqId], 'front HQ instance exists')
+    assert.ok(bundle.view.catalog.definitions[bundle.opening.units[front.hqId].definition], 'front HQ definition exists')
+  }
+  assert.equal(campaign.barrageMarkers.length, 4)
+  assert.equal(campaign.barrageMarkers.filter((marker) => marker.state === 'ready').length, 2)
+  assert.deepEqual(campaign.barrageMarkers.filter((marker) => marker.state === 'track').map((marker) => marker.trackSlot), [2, 2])
+  assert.equal(campaign.initiative.firstTurn.first, 'soviet')
+})
+
+test('01 campaign state carries reserve/trainbusting/pools/dead pile/VP/mud', () => {
+  const campaign = bundle.campaign
+  assert.equal(campaign.reserveMarkers.filter((marker) => marker.side === 'soviet').length, 10)
+  assert.equal(campaign.reserveMarkers.filter((marker) => marker.side === 'axis').length, 8)
+  assert.equal(campaign.trainbusting.length, 0)
+  for (const side of ['axis', 'soviet']) {
+    assert.deepEqual(campaign.replacementPools[side], { pax: 0, allyPax: 0, eq4: 0, eq5: 0, air: 0, special: 0 })
+  }
+  assert.equal(campaign.deadPile.length, 46)
+  for (const entry of campaign.deadPile) {
+    assert.ok(entry.definition, `${entry.ref} resolves to a definition`)
+    assert.ok(bundle.view.catalog.definitions[entry.definition], `${entry.ref} definition is exported`)
+    assert.ok(['land', 'aircraft'].includes(entry.kind), `${entry.ref} kind`)
+  }
+  assert.equal(campaign.vp.start, 0)
+  assert.equal(campaign.vp.score, 0)
+  assert.deepEqual(campaign.vp.ledger, [])
+  assert.equal(campaign.vp.sources.length, 14)
+  assert.equal(campaign.vp.terminal.turn, 63)
+  assert.deepEqual(campaign.vp.terminal.suddenDeath, { axisAtOrBelow: -2, sovietAtOrAbove: 16 })
+  assert.equal(campaign.weather.ground, 'dry')
+  assert.equal(campaign.weather.mudStreak, 0)
+  assert.equal(campaign.weather.mudStreakMonth, null)
+  assert.deepEqual(campaign.weather.april.turns, [56, 57, 58, 59, 60, 61, 62, 63])
+  assert.deepEqual(campaign.weather.april.dryFaces, [1, 2])
+  assert.deepEqual(campaign.weather.april.mudFaces, [3, 4, 5, 6])
+  assert.equal(campaign.weather.april.endOnStreak, 3)
+})
