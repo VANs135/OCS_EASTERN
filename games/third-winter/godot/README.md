@@ -145,7 +145,7 @@ godot --headless --path games/third-winter/godot --script res://tests/runner.gd 
    突袭（overrun，`overrun.gd`）已接会话分派与侧栏：移动/反应/进击段内，选中同格攻方后点相邻敌格出「突袭 X · N 枚 · 3 MP · 堆 支付 T」；宣告扣 3 MP 并记余量，守方清空后存活者自动进格，未清空则留原格并用余量出「继续突袭行军到 X」。战前移动前缀、逐枚 inline 加油与拆分订单仍未接。
    战果侧栏（`CombatResult.resolve_options`）按 §9.11c 展开合法损失序列：AR 领导先受第一点，其余按轮转取证；可选损失逐档列行，守方忽略选项单独一行。某师会被打光且残部有多个落点时，行内直接带 `remnants` 选择，08 的 198 师在 s4.11 被打光即列 s2.10/s3.10 两条。单落点仍由规则层自动放置；直接调 `CombatResult.resolve` 未给多落点时，原生会话把它转成 `pendingCombat` 待决窗口，侧栏只列落点，选中后沿同一损失序列重放并清窗。
    延补队崩溃位移已接（`extender.gd`：射程内有补给的落点、玩家崩溃、翻回运输队并清载货；进格夺取按 TS 同序先挂 `capture.extenders`，无落点原地翻回）；`form-extender`/`dismantle-extender` 与 08 延补队数据导出仍未接。折分离场已原生（`breakdown.gd`：开始移动、战后推进、战后撤退三窗口拆出，段末强制吸收，侧栏逐条选择；20.0a/20.0d）。Kessel 司令部入盒/移除、被毁返还与特规行军（`kessel-move`）已接；运输装卸、卸货补给的「本阶段不可再装」来源标记与部队储备恢复已原生，详见下方 2026-11-28 批次；加油与这些账本共用支付入口。进格夺取本身已原生（`capture.gd`，`08-capture.json` 8 场景 9 步）；残部落点候选已公开（`Remnants.destinations`/`destinations_from`，战损结算挂起时 `pending.candidates` 带名单），战果行已按合法损失序列透传多落点选择；移动阶段侧栏已能走子（点邻格出 `ground-move` 行，`ground_move.check` 与落地同源），机械化战斗面单枚付油已接（`fuel.gd`，`fuelDumpId` 随 `ground-move` 一起付 1T），暂驻运输队付油、编队/司令部批量油、已加油司令部向独立单位投送与运输点重新打包（`transport_points.gd`）也已接，运输分母的库存上限已按 `transportRows[].limit` 校验，有货载运输也逐种分盒装法出行（≤24 条）；移动进格夺取已接（`ground_move` 逐格走 `Capture.resolve_entry`），夺取归属即时结算（控制/机场/补给/工事不等确认），窗口只在出现真实位移选择时挂起（player 默认 / manual 夹具 / auto AI 代选）；多机多落点时按候选组合逐套成行（≤8 套）；战斗/进击阶段的攻击行已接（_append_engage_menu，付弹药或动用部队储备两路）；地面炮击已接（地面目标、整轮炮组费用与共同司令部投送支付；机场/设施目标表未迁），飞机任务同样未接；整备阶段的逐架激活已接（`refit-aircraft`），减员恢复与转场仍未接。
-2. 存档与续档：`schemaVersion`、数据指纹、原子写入与恢复。
+2. 存档与续档：信封版本迁移、跨窗口写锁、槽位列表与原子写入已接；剩余全剧本验收。
 3. 通过同一会话接入双人和多人 PVP、单人和多人 PVE、Linux 无头 AI 与可选 LLM 指挥适配器。
 4. 验证 Windows 独立导出以及 Linux 无头会话。
 
@@ -402,3 +402,13 @@ node --experimental-strip-types games/third-winter/scripts/godot-dnieper-terrain
 - `tests/cases/dnieper_supply_stage_cases.gd` 追加整段驱动：选完全部编队锚点 → 检查损耗（断言每堆掷两骰、drawCount +2×堆数）→ 逐堆分配 → 收口进入 reaction。
 
 六参数 Godot 无头回归 **4671/4671**，全仓 `npm run check` 通过。
+
+## 2026-11-30 Godot 存档续档：迁移、写锁与槽位列表
+
+- 信封 `VERSION` 升到 2，新增 `savedAt`。`native_store.gd` 的 `migrate()` 把 v1 及更早的档补齐 `version/scenario/seriesRules/savedAt`（旧档时间取文件修改时间），高于当前版本的档返回 `save_version` 明确拒绝；`restore()` 先迁移再走原有指纹/回执/骰序/格号校验。
+- 写盘前在存档同目录取 `<档>.lock`，内容是 pid、时间与 token。存活进程持有且未超 120 秒的锁拒绝写入（`save_locked`）；过期或进程已退出的锁视为残留可接管。临时文件 rename 落盘后按 token 释放锁，覆盖写不残留锁。`native_bridge.gd` 遇到 `save_locked` 只跳过本次落盘，后续命令继续尝试。
+- `NativeStore.slots(dir)`/`metadata(path)` 只列可解析、可迁移且带 `record` 的槽位，返回 `name/scenario/revision/fingerprint/savedAt`，按时间倒序；坏档、锁与临时文件不出现。
+- 菜单主页面在有可续档位时出现唯一「继续对局」入口；存档页只列 08/01 的已知槽位（剧本、修订、时间），点击按槽位路径设置 `OCS_NATIVE_SAVE` 并带 `OCS_NATIVE_RESUME=1` 进入原生场景；不可用槽位不出现，页内不放描述文字，说明收进右下 `?`。
+- `save_resume_cases.gd` 新增迁移（缺字段补齐、上一版补齐、更高版本拒绝、非法版本拒绝）、写锁（持锁拒写、被拒不改原档、过期锁接管、写后释放）与槽位列表（元信息、修订、时间、坏档跳过、倒序）用例；先红后绿。
+
+六参数 Godot 无头回归 **5406/5406**，第三冬 `npm test` **710/710**，仓根 `npm run check` 通过。

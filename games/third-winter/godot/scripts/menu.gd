@@ -3,6 +3,9 @@ extends Control
 ## 正式客户端入口：主页面 → 模式 → 剧本选择。规则与盘面仍由 Node 引擎提供。
 ## 本页只负责入口、模式/剧本元数据和桥接状态，不复制任何规则判定。
 
+const NativeStore := preload("res://scripts/session/native_store.gd")
+const SAVE_SCENARIOS := {"scorpion-08.json": "08-korsun-pocket", "dnieper-01.json": "01-dnepr-battles"}
+
 const ACCENT := Color(0.84, 0.65, 0.28)
 const ACCENT_SOFT := Color(0.84, 0.65, 0.28, 0.16)
 const BG := Color(0.030, 0.045, 0.055)
@@ -155,13 +158,18 @@ func _ready() -> void:
 		_selected_scenario = _scenario_index(str(state.scenario_id))
 	# 仅用于截图/检查：godot --path ... -- --scenarios --capture=E:/...
 	var start_scenarios := false
+	var start_saves := false
 	var capture_path := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--scenarios":
 			start_scenarios = true
+		elif arg == "--saves":
+			start_saves = true
 		elif arg.begins_with("--capture="):
 			capture_path = arg.trim_prefix("--capture=")
-	if start_scenarios:
+	if start_saves:
+		_show_saves()
+	elif start_scenarios:
 		_show_scenarios()
 	else:
 		_show_home()
@@ -276,13 +284,18 @@ func _render_home_detail() -> void:
 	_home_detail.add_child(desc)
 
 	_home_detail.add_child(_stat_line("入口状态", str(mode.badge), GOOD if bool(mode.available) else WARN))
-	_home_detail.add_child(_stat_line("本地存档", "user://eastern-godot-save.json", MUTED))
+	_home_detail.add_child(_stat_line("本地存档", "%d 个可续档位" % _save_slots().size(), MUTED))
 	_home_detail.add_child(_stat_line("规则内核", "Godot / GDScript（08 开局）", MUTED))
 	_home_detail.add_child(_spacer(8))
 	var next := _button("进入剧本选择  →", true)
 	next.custom_minimum_size = Vector2(0, 48)
 	next.pressed.connect(_show_scenarios)
 	_home_detail.add_child(next)
+	if not _save_slots().is_empty():
+		var resume := _button("继续对局  →", false)
+		resume.custom_minimum_size = Vector2(0, 44)
+		resume.pressed.connect(_show_saves)
+		_home_detail.add_child(resume)
 	var note := _label("剧本选择页可查看 01–09 的日期、回合、地图与桥接状态。", 12, DIM, true)
 	_home_detail.add_child(note)
 	_home_detail.add_child(_spacer(6))
@@ -359,6 +372,119 @@ func _show_scenarios() -> void:
 	_scenario_detail.add_theme_constant_override("separation", 10)
 	right_margin.add_child(_scenario_detail)
 	_render_scenario_detail()
+
+
+func _save_slots() -> Array:
+	var dir := ProjectSettings.globalize_path("user://").trim_suffix("/")
+	var rows: Array = []
+	for slot: Dictionary in NativeStore.slots(dir):
+		if SAVE_SCENARIOS.has(str(slot.get("name", ""))):
+			rows.append(slot)
+	return rows
+
+
+## 存档页只列入可续档的槽位：剧本、修订与时间；空列表时直接回主页面。
+func _show_saves() -> void:
+	var slots := _save_slots()
+	if slots.is_empty():
+		_show_home()
+		return
+	_current_page = "saves"
+	_clear_page()
+	var page := MarginContainer.new()
+	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page.add_theme_constant_override("margin_left", 48)
+	page.add_theme_constant_override("margin_right", 48)
+	page.add_theme_constant_override("margin_top", 36)
+	page.add_theme_constant_override("margin_bottom", 32)
+	_page_root.add_child(page)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 18)
+	page.add_child(column)
+	column.add_child(_topbar("SAVE SLOTS", "本机存档", "存档", true))
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 8)
+	column.add_child(list)
+	for slot: Dictionary in slots:
+		_add_save_card(list, slot)
+	var strip := HBoxContainer.new()
+	strip.add_theme_constant_override("separation", 8)
+	column.add_child(strip)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	strip.add_child(spacer)
+	var help := _button("?", false)
+	help.custom_minimum_size = Vector2(32, 28)
+	help.tooltip_text = "本地存档 · 原子写入 ／ 续档校验"
+	strip.add_child(help)
+
+
+func _add_save_card(parent: VBoxContainer, slot: Dictionary) -> void:
+	var scenario_id := str(SAVE_SCENARIOS.get(str(slot.get("name", "")), ""))
+	var scenario: Dictionary = SCENARIOS[_scenario_index(scenario_id)]
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(0, 68)
+	card.add_theme_stylebox_override("panel", _box(PANEL_RAISED, Color(0.40, 0.52, 0.56, 0.20), 1, 6))
+	parent.add_child(card)
+	var margin := _margin(18, 16, 10, 10)
+	card.add_child(margin)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	margin.add_child(row)
+	var no := _label(str(scenario.no), 20, ACCENT)
+	no.custom_minimum_size = Vector2(40, 0)
+	no.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(no)
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.add_theme_constant_override("separation", 2)
+	row.add_child(text)
+	text.add_child(_label(str(scenario.zh), 15, TEXT, true))
+	text.add_child(_label("修订 %d" % int(slot.get("revision", 0)), 11, MUTED))
+	var when := _label(_local_time(int(slot.get("savedAt", 0))), 11, DIM)
+	when.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(when)
+	var overlay := Button.new()
+	overlay.flat = true
+	overlay.text = ""
+	overlay.focus_mode = Control.FOCUS_NONE
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	overlay.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	overlay.pressed.connect(_resume_slot.bind(slot))
+	card.add_child(overlay)
+
+
+func _resume_slot(slot: Dictionary) -> void:
+	var scenario_id := str(SAVE_SCENARIOS.get(str(slot.get("name", "")), ""))
+	if scenario_id == "":
+		return
+	var scenario: Dictionary = SCENARIOS[_scenario_index(scenario_id)]
+	var state := get_node_or_null("/root/AppState")
+	if state != null:
+		state.mode_id = str(MODES[0].id)
+		state.mode_label = str(MODES[0].title)
+		state.scenario_id = scenario_id
+		state.scenario_label = "%s · %s" % [str(scenario.no), str(scenario.zh)]
+	if scenario_id == "01-dnepr-battles":
+		OS.set_environment("OCS_NATIVE_DATA", "../../../dist/godot/01-opening-data.json")
+	else:
+		OS.unset_environment("OCS_NATIVE_DATA")
+	OS.set_environment("OCS_NATIVE_SAVE", str(slot.get("path", "")))
+	OS.set_environment("OCS_NATIVE_RESUME", "1")
+	get_tree().change_scene_to_file("res://main-native.tscn")
+
+
+static func _local_time(unix: int) -> String:
+	if unix <= 0:
+		return ""
+	var offset := Time.get_unix_time_from_datetime_dict(Time.get_datetime_dict_from_system()) \
+		- int(Time.get_unix_time_from_system())
+	var date := Time.get_datetime_dict_from_unix_time(unix + offset)
+	return "%04d-%02d-%02d %02d:%02d" % [int(date.year), int(date.month), int(date.day),
+		int(date.hour), int(date.minute)]
 
 
 func _render_scenario_detail() -> void:
@@ -679,7 +805,7 @@ func _box(color: Color, border: Color, width: int, radius: int) -> StyleBoxFlat:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		if _current_page == "scenarios":
+		if _current_page == "scenarios" or _current_page == "saves":
 			_show_home()
 		else:
 			get_tree().quit()

@@ -96,6 +96,9 @@ static func run(ctx: Dictionary) -> void:
 	_bridge(ctx, bundle, path, fingerprint, dir, {"kind": "command", "action": {"type": "complete-refit"}}, resume_revision)
 	_again_overwrite(ctx, session, path, fingerprint, dir)
 	_rejections(ctx, bundle, read.value, fingerprint, path)
+	_migration(ctx, read.value, fingerprint, bundle)
+	_write_lock(ctx, session, path, fingerprint)
+	_slots(ctx, dir, path, session.revision())
 
 
 static func _again_overwrite(ctx: Dictionary, session: RefCounted, path: String, fingerprint: String, dir: String) -> void:
@@ -112,8 +115,8 @@ static func _rejections(ctx: Dictionary, bundle: Dictionary, saved: Dictionary, 
 	bad_fingerprint.fingerprint = "0".repeat(64)
 	expect.call(not NativeStore.restore(bad_fingerprint, fingerprint, bundle).ok, "续档拒绝：指纹不符")
 	var bad_version := saved.duplicate(true)
-	bad_version.version = 2
-	expect.call(not NativeStore.restore(bad_version, fingerprint, bundle).ok, "续档拒绝：版本不符")
+	bad_version.version = int(saved.get("version", 0)) + 1
+	expect.call(not NativeStore.restore(bad_version, fingerprint, bundle).ok, "续档拒绝：更高版本")
 	var bad_scenario := saved.duplicate(true)
 	bad_scenario.scenario = "kirovograd"
 	expect.call(not NativeStore.restore(bad_scenario, fingerprint, bundle).ok, "续档拒绝：剧本不符")
@@ -149,6 +152,89 @@ static func _rejections(ctx: Dictionary, bundle: Dictionary, saved: Dictionary, 
 	file.store_string("{not json")
 	file.close()
 	expect.call(not NativeStore.read(corrupt_path).ok, "续档：坏 JSON 如实报错")
+
+
+## 旧档缺信封字段时由 migrate 补齐；更晚的版本明确拒绝，不猜字段。
+static func _migration(ctx: Dictionary, saved: Dictionary, fingerprint: String, bundle: Dictionary) -> void:
+	var expect: Callable = ctx.expect
+	var legacy := saved.duplicate(true)
+	legacy.erase("version")
+	legacy.erase("scenario")
+	legacy.erase("seriesRules")
+	legacy.erase("savedAt")
+	var migrated := NativeStore.migrate(legacy, 1700000000)
+	expect.call(migrated.ok, "存档迁移：旧档缺字段可补齐")
+	if migrated.ok:
+		expect.call(int(migrated.value.get("version", 0)) == NativeStore.VERSION, "存档迁移：补齐到当前版本")
+		expect.call(str(migrated.value.get("scenario", "")) == NativeStore.SCENARIO, "存档迁移：补齐剧本标识")
+		expect.call(migrated.value.get("seriesRules") == NativeStore.LEGACY_SERIES_RULES, "存档迁移：补齐默认通规")
+		expect.call(int(migrated.value.get("savedAt", 0)) == 1700000000, "存档迁移：以文件修改时间补齐存档时间")
+		expect.call(NativeStore.restore(migrated.value, fingerprint, bundle).ok, "存档迁移：补齐后通过续档校验")
+	var previous := saved.duplicate(true)
+	previous.version = NativeStore.VERSION - 1
+	previous.erase("savedAt")
+	var migrated_previous := NativeStore.migrate(previous, 1700000001)
+	expect.call(migrated_previous.ok \
+		and int(migrated_previous.value.get("version", 0)) == NativeStore.VERSION \
+		and int(migrated_previous.value.get("savedAt", 0)) == 1700000001,
+		"存档迁移：上一版信封补齐版本与存档时间")
+	var future := saved.duplicate(true)
+	future.version = NativeStore.VERSION + 1
+	var refused := NativeStore.migrate(future)
+	expect.call(not refused.ok and str(refused.get("errorCode", "")) == "save_version",
+		"存档迁移：明确拒绝更高版本")
+	var broken := saved.duplicate(true)
+	broken.version = -1
+	expect.call(not NativeStore.migrate(broken).ok, "存档迁移：拒绝非法版本号")
+
+
+## 另一窗口持锁时写盘被拒；过期锁可接管，正常写盘后锁不残留。
+static func _write_lock(ctx: Dictionary, session: RefCounted, path: String, fingerprint: String) -> void:
+	var expect: Callable = ctx.expect
+	var lock_path := path + NativeStore.LOCK_SUFFIX
+	var before := int(NativeStore.read(path).value.record.revision)
+	_write_json(lock_path, {"pid": OS.get_process_id(),
+		"at": int(Time.get_unix_time_from_system()), "token": "other-window"})
+	var blocked: Dictionary = session.save_to(path, fingerprint)
+	expect.call(not blocked.ok and str(blocked.get("errorCode", "")) == "save_locked",
+		"写锁：另一窗口持锁时拒绝写入")
+	expect.call(int(NativeStore.read(path).value.record.revision) == before, "写锁：被拒写入不改原档")
+	_write_json(lock_path, {"pid": 999999, "at": 0, "token": "stale"})
+	var taken: Dictionary = session.save_to(path, fingerprint)
+	expect.call(taken.ok, "写锁：过期锁可接管")
+	expect.call(not FileAccess.file_exists(lock_path), "写锁：写盘后释放锁")
+
+
+## 槽位列表只报可解析的存档；元信息含修订、指纹与时间，按时间倒序。
+static func _slots(ctx: Dictionary, dir: String, path: String, revision: int) -> void:
+	var expect: Callable = ctx.expect
+	var listed: Array = NativeStore.slots(dir)
+	var entry: Dictionary = {}
+	for candidate: Dictionary in listed:
+		if str(candidate.get("path", "")) == path:
+			entry = candidate
+			break
+	expect.call(not entry.is_empty(), "存档列表：列出已写槽位")
+	if not entry.is_empty():
+		expect.call(str(entry.get("name", "")) == path.get_file(), "存档列表：槽位名取自文件名")
+		expect.call(int(entry.get("revision", -1)) == revision, "存档列表：槽位修订与存档一致")
+		expect.call(int(entry.get("savedAt", 0)) > 0, "存档列表：槽位带存档时间")
+	var corrupt_listed := false
+	for candidate: Dictionary in listed:
+		if str(candidate.get("name", "")).begins_with("corrupt"):
+			corrupt_listed = true
+	expect.call(not corrupt_listed, "存档列表：跳过无法解析的档")
+	var ordered := true
+	for index in range(1, listed.size()):
+		if int(listed[index - 1].get("savedAt", 0)) < int(listed[index].get("savedAt", 0)):
+			ordered = false
+	expect.call(ordered, "存档列表：按存档时间倒序")
+
+
+static func _write_json(path: String, value: Dictionary) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(value))
+	file.close()
 
 
 static func _bridge(ctx: Dictionary, bundle: Dictionary, path: String, fingerprint: String, dir: String,

@@ -104,9 +104,14 @@ func _pump() -> void:
 		if session.revision() != _saved_revision:
 			var saved: Dictionary = session.save_to(save_path, _fingerprint)
 			if not saved.ok:
-				_fail(str(saved.get("errorMessage", "unknown")))
-				continue
-			_saved_revision = session.revision()
+				# 另一个窗口正持有写锁时只跳过本次落盘，后续命令继续尝试。
+				if str(saved.get("errorCode", "")) == "save_locked":
+					bridge_log.emit(str(saved.get("errorMessage", "")))
+				else:
+					_fail(str(saved.get("errorMessage", "unknown")))
+					continue
+			else:
+				_saved_revision = session.revision()
 		view_ready.emit(view)
 
 
