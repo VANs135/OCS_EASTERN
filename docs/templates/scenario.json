@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "00-smoke",
+  "workId": "example-work",
+  "name": "冒烟剧本",
+  "status": "declared",
+  "seriesVersion": "4.3",
+  "implementationVersion": 1,
+  "requiredSeriesRules": ["ground.terrain-cost"],
+  "provides": ["weather", "opening", "reinforcements", "victory", "map", "oob"],
+  "data": { "version": "2026-11-30", "fingerprint": "pending" }
+}
