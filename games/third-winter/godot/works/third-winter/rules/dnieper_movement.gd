@@ -7,6 +7,7 @@ extends RefCounted
 const Result := preload("res://scripts/core/result.gd")
 const TerrainCost := preload("res://works/third-winter/rules/terrain_cost.gd")
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
+const DnieperVolga := preload("res://works/third-winter/rules/dnieper_volga.gd")
 const Reserve := preload("res://works/third-winter/rules/dnieper_reserve.gd")
 const FrontBarrage := preload("res://works/third-winter/rules/dnieper_front_barrage.gd")
 const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
@@ -65,7 +66,17 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	var checked := check_stack(state, actor, unit_ids, path, data, reaction)
 	if not checked.ok:
 		return Result.failure(str(checked.errorCode), str(checked.message))
-	var next: Dictionary = state.duplicate(true)
+	# TTW 1.4a：苏军战斗单位首次进入伏尔加桥端时，轴心须当场选择炸或不炸。
+	var settled := state
+	var mover: Dictionary = state.get("opening", {}).get("units", {}).get(unit_ids[0], {})
+	var offers := DnieperVolga.decisions_for_path(state, data.get("view", {}).get("mapGraph", {}),
+		mover, path)
+	if not offers.is_empty():
+		var decided := DnieperVolga.settle_decisions(state, offers, action.get("bridgeDecisions"))
+		if not decided.ok:
+			return decided
+		settled = decided.value
+	var next: Dictionary = settled.duplicate(true)
 	var to := str(checked.to)
 	var controls: Dictionary = next.opening.get("hexControl", {})
 	for hex: String in path:
