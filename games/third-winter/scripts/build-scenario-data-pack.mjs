@@ -601,6 +601,8 @@ async function buildSupplySources(sourceRoot, scenariosList, mapTables) {
       number: scenario.number,
       source: 'TTBDATA NEW/ttw_scenarios_db.json scenario_N.axis_setup/soviet_setup.supply_sources',
       rule: scenario.rule,
+      panels: scenario.panels,
+      start: scenario.start,
       sides,
       ...(supplyInitial ? { initial: supplyInitial } : {}),
       ...(supplyTransfers ? { transfers: supplyTransfers } : {}),

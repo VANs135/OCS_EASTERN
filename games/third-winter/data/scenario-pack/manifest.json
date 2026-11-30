@@ -59,7 +59,7 @@
         "oob": "02-gotterdammerung/oob.json",
         "supplySources": "02-gotterdammerung/supply-sources.json"
       },
-      "fingerprint": "sha256:0b8eae77cf6b8a5d",
+      "fingerprint": "sha256:54e3fa318a342a25",
       "gaps": [
         "10 个 ref 未在算子库找到定义：17th Air Army HQ Marker、2nd Air Army HQ Marker、5th Air Army HQ Marker、8th Air Army HQ Marker、Pontoon Track Bridge、RVGK-1 Marker、RVGK-2 Marker、Supply Point、Truck Points、Wagon Points",
         "补给源：轴心：原始库无结构化字段；按 2.1a 图缘生成",
@@ -111,7 +111,7 @@
         "oob": "03-red-thunder/oob.json",
         "supplySources": "03-red-thunder/supply-sources.json"
       },
-      "fingerprint": "sha256:9665101880b1112e",
+      "fingerprint": "sha256:3b99bf7468a1069d",
       "gaps": [
         "10 个 ref 未在算子库找到定义：17th Air Army HQ Marker、2nd Air Army HQ Marker、5th Air Army HQ Marker、Pontoon Track Bridge、RVGK-1 Marker、RVGK-2 Marker、Special Truck Extender、Supply Point、Truck Points、Wagon Points",
         "补给源：轴心：axis 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补",
@@ -161,7 +161,7 @@
         "oob": "04-mansteins-fire-brigade/oob.json",
         "supplySources": "04-mansteins-fire-brigade/supply-sources.json"
       },
-      "fingerprint": "sha256:f62ef8a9cb857633",
+      "fingerprint": "sha256:b54d46760aadcd76",
       "gaps": [
         "4 个 ref 未在算子库找到定义：2nd Air Army HQ Marker、Supply Point、Truck Points、Wagon Points",
         "补给源：轴心：axis 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补",
@@ -210,7 +210,7 @@
         "oob": "05-ii-ss-pz-corps-strike/oob.json",
         "supplySources": "05-ii-ss-pz-corps-strike/supply-sources.json"
       },
-      "fingerprint": "sha256:0ff27a51dc352949",
+      "fingerprint": "sha256:d7cb87fd1ce94647",
       "gaps": [
         "7 个 ref 未在算子库找到定义：2nd Air Army HQ Marker、5th Air Army HQ Marker、Pontoon Track Bridge、RVGK-2 Marker、Supply Point、Truck Points、Wagon Points",
         "地形：map_hexes.meta.fields 不含 supply_source；items.supply_source 字段 8928/8928 条存在、8928 条为 null；未建 supply_sources.json",
@@ -258,7 +258,7 @@
         "oob": "06-rumanian-finish/oob.json",
         "supplySources": "06-rumanian-finish/supply-sources.json"
       },
-      "fingerprint": "sha256:d6508d4c7bf89b67",
+      "fingerprint": "sha256:18e5d48bd873117c",
       "gaps": [
         "8 个 ref 未在算子库找到定义：17th Air Army HQ Marker、5th Air Army HQ Marker、Pontoon Track Bridge、RVGK-1 Marker、Special Truck Extender、Supply Point、Truck Points、Wagon Points",
         "地形：map_hexes.meta.fields 不含 supply_source；items.supply_source 字段 8928/8928 条存在、8928 条为 null；未建 supply_sources.json",
@@ -306,7 +306,7 @@
         "oob": "07-hubes-pocket/oob.json",
         "supplySources": "07-hubes-pocket/supply-sources.json"
       },
-      "fingerprint": "sha256:5482d4f48ec1fdce",
+      "fingerprint": "sha256:e8e4467702d6ec25",
       "gaps": [
         "5 个 ref 未在算子库找到定义：2nd Air Army HQ Marker、5th Air Army HQ Marker、Supply Point、Truck Points、Wagon Points",
         "补给源：苏军：soviet 原文未点名图幅，按剧本 A 图派生",
@@ -355,5 +355,5 @@
       "fingerprint": "sha256:309d14a609d1bdb3"
     }
   ],
-  "packFingerprint": "sha256:416a9bea9c648c25"
+  "packFingerprint": "sha256:172c244a890b87ed"
 }

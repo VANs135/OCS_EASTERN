@@ -4,6 +4,11 @@
   "number": 3,
   "source": "TTBDATA NEW/ttw_scenarios_db.json scenario_N.axis_setup/soviet_setup.supply_sources",
   "rule": "TTW S03 pp.23–33",
+  "panels": [
+    "A",
+    "C"
+  ],
+  "start": "1944-04-08",
   "sides": {
     "axis": {
       "side": "axis",
