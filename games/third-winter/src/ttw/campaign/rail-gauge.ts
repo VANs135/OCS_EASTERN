@@ -1,8 +1,2 @@
-import type { Side } from '@ocs-eastern/series/state-types'
-
-export type TtwRailGauge = 'standard' | 'broad'
-
-// TTW 1.2. National gauge restrictions apply to rail transport and rail trace.
-export function ttwRailGauge(side: Side): TtwRailGauge {
-  return side === 'axis' ? 'standard' : 'broad'
-}
+// 迁移壳：专规已迁至 src/work/judges/campaign/rail-gauge.ts，旧路径保留以免其他分支与编排层编译失败。
+export * from '../../work/judges/campaign/rail-gauge.ts'

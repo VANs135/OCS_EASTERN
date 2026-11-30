@@ -1,6 +1,2 @@
-import type { Side } from '@ocs-eastern/series/state-types'
-
-// TTW 1.3. The Romania Air Box is an Axis off-map base with free refit.
-export function romaniaAirRefitAllowed(side: Side, stationed: number) {
-  return side === 'axis' && stationed <= 4
-}
+// 迁移壳：专规已迁至 src/work/judges/campaign/romania-air.ts，旧路径保留以免其他分支与编排层编译失败。
+export * from '../../work/judges/campaign/romania-air.ts'
