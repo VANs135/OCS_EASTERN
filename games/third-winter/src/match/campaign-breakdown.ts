@@ -1,6 +1,7 @@
 import { breakdownAbsorbObligations, canAbsorbBreakdown, canDetachBreakdownSteps, isBreakdownCounter } from '@ocs-eastern/series/breakdown'
 import type { InternalStocks } from '@ocs-eastern/series/internal-stocks'
 import type { Side } from '@ocs-eastern/series/state-types'
+import { COMBAT_RE_LIMIT } from '@ocs-eastern/series/stacking'
 import type { CampaignCounter } from './campaign-reinforcement-state.ts'
 import type { CampaignTurnState } from './campaign-turn-state.ts'
 
@@ -41,7 +42,7 @@ export type CampaignBreakdownAction =
   | { type: 'detach-campaign-breakdown'; parentId: string; definitions: readonly string[] }
   | { type: 'absorb-campaign-breakdown'; parentId: string; breakdownId: string }
 
-const CAMPAIGN_STACKING_LIMIT_RE = 10
+const CAMPAIGN_STACKING_LIMIT_RE = COMBAT_RE_LIMIT
 
 function counterFlags(counter: CampaignCounter) {
   return {

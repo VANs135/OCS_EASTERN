@@ -10,6 +10,7 @@ const DATA_KEY := "_activeSeriesRules"
 
 const GROUND_TERRAIN := "ground.terrain-cost"
 const GROUND_MODES := "ground.modes"
+const GROUND_STACKING := "ground.stacking"
 const SUPPLY_TRACE := "supply.trace"
 const SUPPLY_ATTRITION := "supply.attrition"
 
@@ -21,6 +22,10 @@ const RULES := {
 	GROUND_MODES: {
 		"source": "OCS v4.3 §5.4–§5.10、§9.6", "window": "地面移动、战斗与反应",
 		"script": preload("res://scripts/rules/series/modes.gd"),
+	},
+	GROUND_STACKING: {
+		"source": "OCS v4.3 §4.8a", "window": "移动阶段末、撤退与进击落点",
+		"script": preload("res://scripts/rules/series/stacking.gd"),
 	},
 	SUPPLY_TRACE: {
 		"source": "OCS v4.3 §12.3、§12.6", "window": "补给追溯与 HQ 投送",

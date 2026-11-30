@@ -9,6 +9,7 @@
   "requiredSeriesRules": [
     "ground.terrain-cost",
     "ground.modes",
+    "ground.stacking",
     "supply.trace",
     "supply.attrition"
   ],

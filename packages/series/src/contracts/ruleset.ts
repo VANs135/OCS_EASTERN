@@ -221,8 +221,8 @@ export function compileRuleset(input: RuleSetInput): CompiledRuleSet {
       if (current === undefined) {
         fail('series:ruleset-table-unknown', `${overlay.layer} 覆盖未登记的表 ${id}`)
       }
-      const registered = (SERIES_TABLES as Record<string, SeriesTable>)[id]
-      if (!(registered.overridableAt ?? []).includes(overlay.layer)) {
+      const registered = (SERIES_TABLES as Record<string, SeriesTable | undefined>)[id]
+      if (registered === undefined || !(registered.overridableAt ?? []).includes(overlay.layer)) {
         fail('series:ruleset-override-forbidden', `${overlay.layer} 不得覆盖通规表 ${id}`)
       }
       tables.set(id, { value: override.value, layer: overlay.layer, rule })

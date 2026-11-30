@@ -19,6 +19,8 @@
 
 ## 已通过核验
 
+- [x] 2026-11-30，地面堆叠归位并入（专线 `d361620`）。通规 `scripts/rules/series/stacking.gd` 是唯一实现，作品 `works/third-winter/rules/stacking.gd` 只做转发；契约键 `stacking.combatReLimit`（§4.8a，10 RE）已在 `constants.gd` / `constants.ts` 登记，并作为 `ground.stacking` 能力点写入 Godot `ruleset.gd`、`work.json` 与 01/08/09 剧本清单；TS `campaign-stacking/combat/breakdown` 改取 `@ocs-eastern/series/stacking`，不再保留字面量 10 的第二入口。
+
 - [x] 2026-11-30，阶段 0 通规规则集契约落地。`packages/series/src/contracts/{ruleset,manifest}.ts` 与 Godot `scripts/rules/series/contracts/{compiled_ruleset,manifest}.gd` 同键同错误码：三层覆盖（专规/剧本）、`{value, layer, rule}` 来源、拒绝码前缀校验与开局 fail-fast（版本、未知键、条款前缀、覆盖白名单、缺 provide）；`packages/series/src/constants.ts` 与 `constants.gd` 登记 10 个带 OCS 条款的通规常量，并由第三冬 npm 用例校验两侧镜像。新增 `work.json` 与 01/08/09 `scenario.json` 清单（数据指纹、剧本状态、所需通规能力）。`check:boundaries` 扩到 TS 的 work／scenarios 层与 Godot 的跨作品、专规依赖剧本、跨剧本三条。Godot 六参数 **5343/5343**，第三冬 npm **697/697**，series **73/73**，仓根检查通过。
 
 - [x] 2026-11-30，Godot 的 08 与 01 采用同一份 OCS v4.3 通规声明。开局和会话恢复固定通规版本、实现版本及选项。地形取费、地面模式、补给追溯和断补损耗从同一份绑定取用，可通过 `describe-series-rules` 查询条款来源。08 正式存档记录通规版本与选项，旧信封按首版默认配置恢复。Godot 六参数 **5288/5288**，第三冬 npm **695/695**，仓根检查通过。OCS v4.3 §21.2 与 §21.10 默认关闭，启用能力待接。作品专规与剧本覆盖留待三层装配阶段验证。

@@ -2,11 +2,12 @@
 // 规则本身只判断 RE 与“整枚移除”，具体损失路径交给 campaign-combat-losses。
 
 import type { Side } from '@ocs-eastern/series/state-types'
+import { COMBAT_RE_LIMIT } from '@ocs-eastern/series/stacking'
 import { applyCampaignCombatLosses, type CampaignLossBoard } from './campaign-combat-losses.ts'
 import type { CampaignGroundMap } from './campaign-ground-position.ts'
 import type { CampaignTurnState } from './campaign-turn-state.ts'
 
-export const CAMPAIGN_STACKING_LIMIT_RE = 10
+export const CAMPAIGN_STACKING_LIMIT_RE = COMBAT_RE_LIMIT
 
 export interface CampaignStackingBoard {
   map: CampaignGroundMap

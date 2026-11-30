@@ -5,14 +5,14 @@ const ScorpionData := preload("res://scripts/data/scorpion_opening_data.gd")
 const LocalSession := preload("res://scripts/session/local_session.gd")
 
 const REQUIRED := [SeriesRules.GROUND_TERRAIN, SeriesRules.GROUND_MODES,
-	SeriesRules.SUPPLY_TRACE, SeriesRules.SUPPLY_ATTRITION]
+	SeriesRules.GROUND_STACKING, SeriesRules.SUPPLY_TRACE, SeriesRules.SUPPLY_ATTRITION]
 const UNIT := "campaign-setup:1"
 
 
 static func run(ctx: Dictionary) -> void:
 	var expect: Callable = ctx.expect
 	var resolved := SeriesRules.resolve("4.3", {"proportionalLoss": false}, REQUIRED)
-	expect.call(resolved.ok, "OCS v4.3 可装配四项通规能力")
+	expect.call(resolved.ok, "OCS v4.3 可装配五项通规能力")
 	if resolved.ok:
 		var active: Dictionary = resolved.value
 		expect.call(active.is_read_only() and active.bindings.is_read_only() and active.options.is_read_only(),

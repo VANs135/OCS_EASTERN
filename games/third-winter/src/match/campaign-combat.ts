@@ -8,6 +8,7 @@ import { rollDie } from '@ocs-eastern/series/rng'
 import type { Side } from '@ocs-eastern/series/state-types'
 import type { CrtLike } from '@ocs-eastern/series/tables/crt'
 import { rollRegularCombat } from '@ocs-eastern/series/tables/ground-combat'
+import { COMBAT_RE_LIMIT } from '@ocs-eastern/series/stacking'
 import { actingSide } from '@ocs-eastern/series/turn'
 import { zocAffectsAction } from '@ocs-eastern/series/zoc'
 import type { Terrain } from '../import/scorpion-map.ts'
@@ -27,8 +28,8 @@ import { campaignPhysicalSupply, campaignSupplySourceKey, spendCampaignSupply } 
 import type { CampaignSupplySource } from './campaign-supply-ledger.ts'
 import type { CampaignTurnState } from './campaign-turn-state.ts'
 
-/** OCS 4.8 地面堆叠上限（RE）。 */
-export const CAMPAIGN_STACKING_LIMIT_RE = 10
+/** OCS 4.8 地面堆叠上限（RE），取通规契约常量 stacking.combatReLimit。 */
+export const CAMPAIGN_STACKING_LIMIT_RE = COMBAT_RE_LIMIT
 
 /** 阶段/玩家回合边界清空战斗账本：每阶段每格一次攻击、突袭返回移动窗口、伏尔加推进账本。 */
 export function resetCampaignCombatLedgers(state: Readonly<CampaignTurnState>): CampaignTurnState {
