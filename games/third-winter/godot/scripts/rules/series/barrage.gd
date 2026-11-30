@@ -86,9 +86,9 @@ static func can_barrage(input: Dictionary) -> Dictionary:
 		return _reject("10.0e-B", "below_printed_barrage_value")
 
 	# §10.0e-A：每格每阶段只炸一次；反舰轰炸与低空扫射为例外。
+	# 反舰轰炸须由调用方显式标记 anti_ship；海军单位对地/设施轰炸不享该例外。
 	var hip_shoot: bool = input.get("hip_shoot") == true
-	# 海军轰炸本身就是反舰任务，与显式的 anti_ship 标记同享 10.0e-A 例外。
-	var anti_ship: bool = input.get("anti_ship") == true or kind == "naval"
+	var anti_ship: bool = input.get("anti_ship") == true
 	if input.get("hex_already_barraged") == true and not hip_shoot and not anti_ship:
 		return _reject("10.0e-A", "hex_already_barraged")
 

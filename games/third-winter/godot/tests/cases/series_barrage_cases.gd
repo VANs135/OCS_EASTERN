@@ -76,8 +76,12 @@ static func _test_hex_limit(expect: Callable) -> void:
 	expect.call(SeriesBarrage.can_barrage(_with(repeat, "hip_shoot", true)).get("ok") == true,
 		"低空扫射不受每格一次限制")
 	expect.call(SeriesBarrage.can_barrage(
-		_with(_with(repeat, "kind", "naval"), "phase", "movement")).get("ok") == true,
+		_with(_with(_with(repeat, "kind", "naval"), "phase", "movement"), "anti_ship", true)).get("ok") == true,
 		"反舰轰炸不受每格一次限制")
+	var naval_ground := SeriesBarrage.can_barrage(
+		_with(_with(repeat, "kind", "naval"), "phase", "movement"))
+	expect.call(naval_ground.get("ok") == false and naval_ground.get("rule") == "10.0e-A",
+		"海军对地轰炸仍受每格每阶段一次限制")
 
 
 static func _test_unit_limit(expect: Callable) -> void:
