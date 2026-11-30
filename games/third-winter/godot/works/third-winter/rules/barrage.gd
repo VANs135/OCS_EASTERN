@@ -15,6 +15,7 @@ const StepLoss := preload("res://scripts/rules/series/step_loss.gd")
 const Stacking := preload("res://works/third-winter/rules/stacking.gd")
 const GroundModeActions := preload("res://works/third-winter/rules/ground_mode_actions.gd")
 const SeriesArtillery := preload("res://scripts/rules/series/artillery.gd")
+const SeriesBarrage := preload("res://scripts/rules/series/barrage.gd")
 const TableLoader := preload("res://scripts/rules/series/table_loader.gd")
 
 const SERIES_TABLE_DIR_REL := "../../../packages/series/data/tables"
@@ -56,13 +57,18 @@ static func volley_preview(state: Dictionary, actor: String, action: Dictionary,
 	return _prepare_barrage(state, actor, action, data, fired, target)
 
 
-## src/match/scorpion-barrage.ts `hasScorpionBarrageSpotter`：目标格邻格内有本方战斗算子。
+## OCS 10.0b 正确的观察员：相邻、本方、战斗单位、未装载于登陆艇。
+## 邻接关系由地图邻接表给出，判定本身交给通规轰炸模块。
 static func has_spotter(state: Dictionary, side: String, target: String, data: Dictionary) -> bool:
 	var graph: Dictionary = data.view.get("mapGraph", {})
 	var near: Array = graph.get("neighbors", {}).get(target, [])
 	for unit_id: String in state.get("units", {}):
 		var unit: Dictionary = state.units[unit_id]
-		if unit.get("combat") == true and str(unit.get("side")) == side and near.has(str(unit.get("hex"))):
+		if SeriesBarrage.is_correct_spotter({
+				"side": str(unit.get("side", "")), "friendly_side": side,
+				"hex": str(unit.get("hex", "")), "adjacent_hexes": near,
+				"is_combat": unit.get("combat") == true,
+				"loaded_on_landing_craft": unit.get("loadedOnLandingCraft") == true}):
 			return true
 	return false
 
@@ -183,6 +189,16 @@ static func _prepare_barrage(state: Dictionary, actor: String, action: Dictionar
 	var batteries: Array = []
 	for fired_battery: Dictionary in volley.value.batteries:
 		batteries.append({"unitId": fired_battery.get("id"), "re": fired_battery.get("re")})
+	# OCS 10.0e：每格每阶段一次、同类型、阶段门槛与最低轰炸值统一交给通规模块把关。
+	var spotter := has_spotter(state, actor, target, data)
+	var gate := SeriesBarrage.can_barrage({
+		"kind": "artillery", "phase": phase, "total_value": strength,
+		"kinds": ["artillery"], "has_spotter": spotter,
+		"hex_already_barraged": _regular_targets(state).has(target),
+	})
+	if not gate.get("ok", false):
+		return Result.failure("barrage_phase",
+			"炮击资格不满足（%s）：%s" % [str(gate.get("rule", "")), str(gate.get("reason", ""))])
 	var table := _table(data)
 	var column := _barrage_column(table, strength)
 	if not column.ok:
@@ -412,7 +428,8 @@ static func _roll_ground_barrage(table: Dictionary, initial_column: int, facts: 
 	else:
 		terrain_shift = -1.0
 	var hedgehog_shift: float = -1.0 if hedgehog > 0 else 0.0
-	var spotter_shift: float = 0.0 if spotter else -3.0
+	var spotter_shift := float(SeriesBarrage.spotter_column_shift({
+		"has_spotter": spotter, "strategic_bomber": facts.get("strategicBomber") == true}))
 	var strategic_shift: float = 3.0 if facts.get("strategicTarget") == true else 0.0
 	# OCS 10.0 空中炮击：所有飞机自 10 格内起飞时列位 +1（series/tables/barrage.ts shortRange）。
 	var short_shift: float = 1.0 if (air is Dictionary and air.get("shortRange") == true) else 0.0
