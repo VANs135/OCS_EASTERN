@@ -298,11 +298,12 @@ func _refresh_ui() -> void:
 			if unit is Dictionary:
 				_add_button(str(unit.get("label", unit.get("id", ""))), str(unit.get("id", "")), "unit")
 	var roster: Array = view.get("roster", [])
+	var rebuild: Variant = view.get("rebuild")
 	if not roster.is_empty():
-		_add_section("可操作算子（前 24 枚）")
+		_add_section("重建／整编算子" if rebuild is Dictionary else "可操作算子（前 24 枚）")
 		var shown := 0
 		for unit in roster:
-			if shown >= 24:
+			if shown >= 24 and not rebuild is Dictionary:
 				break
 			if unit is Dictionary:
 				_add_button(str(unit.get("label", unit.get("id", ""))), str(unit.get("id", "")), "unit")

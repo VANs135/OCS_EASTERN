@@ -85,7 +85,7 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	if kind != "execute-scheduled-reinforcement" and kind != "complete-scheduled-reinforcements" \
 			and kind != "roll-campaign-supply" and kind != "place-campaign-supply" \
 			and kind != "roll-campaign-replacements" and kind != "roll-campaign-special-replacement" \
-			and kind != "complete-campaign-rebuilds" and kind != "complete-campaign-reinforcement":
+			and not RebuildPhase.ACTION_TYPES.has(kind):
 		return Result.failure("campaign_action_unavailable", "这项增援操作尚未迁移")
 	var cursor: Dictionary = state.get("cursor", {})
 	if str(cursor.get("phase", "")) != "reinforcement":

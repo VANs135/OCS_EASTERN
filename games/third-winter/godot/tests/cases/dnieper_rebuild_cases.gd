@@ -1,12 +1,12 @@
 extends RefCounted
 
-## 剧本 01 重建/合并段收口：未花 PAX/Ally 入账、关闭增援并进入移动突破段。
-## 实际重建/合并候选仍待损失与 dead pile 模型；本用例只覆盖空盘收口。
+## 剧本 01 重建／整编的规则、会话动作、余额与增援阶段交接。
 
 const ScorpionData := preload("res://scripts/data/scorpion_opening_data.gd")
 const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaign.gd")
 const DnieperView := preload("res://scripts/view/dnieper_view.gd")
 const DnieperRebuild := preload("res://works/third-winter/rules/dnieper_rebuild.gd")
+const LocalSession := preload("res://scripts/session/local_session.gd")
 
 const SCENARIO := "01-dnepr-battles"
 const BUNDLE_REL := "../../../dist/godot/01-opening-data.json"
@@ -32,6 +32,15 @@ static func run(ctx: Dictionary) -> void:
 		and int(record.state.replacementHoldings.soviet.ally) == 1,
 		"未花 2 PAX / 1 Ally 入账")
 	expect.call(int(record.state.replacementHoldings.axis.pax) == 0, "不污染对方持有")
+	var retried := DnieperCampaign.submit(record, "soviet",
+		{"id": "rebuild-close", "expectedRevision": 0,
+			"action": {"type": "complete-campaign-rebuilds"}}, data)
+	expect.call(retried.ok and retried.value.duplicate and retried.value.record == record,
+		"关闭段的同 ID 重试返回原回执，余额只结转一次")
+	var repeated := DnieperCampaign.submit(record, "soviet",
+		{"id": "rebuild-close-again", "expectedRevision": record.revision,
+			"action": {"type": "complete-campaign-rebuilds"}}, data)
+	expect.call(not repeated.ok, "已关闭的重建段拒绝新关闭命令")
 
 	var moved: Dictionary = DnieperCampaign.submit(record, "soviet",
 		{"id": "reinforcement-finish", "expectedRevision": record.revision,
@@ -52,6 +61,86 @@ static func run(ctx: Dictionary) -> void:
 	expect.call((view.get("roster", []) as Array).size() > 0, "移动名册已投影")
 	_check_rebuild(expect, data)
 	_check_consolidation(expect, data)
+	_check_wired_window(expect, data)
+	_check_hq_recovery(expect, data)
+
+
+static func _check_wired_window(expect: Callable, data: Dictionary) -> void:
+	var record := _record(data, "soviet")
+	var state: Dictionary = record.state
+	var id := _find_unit(data, state, "soviet", "Rifle Div")
+	if id == "":
+		expect.call(false, "重建会话找到苏军步兵师")
+		return
+	var unit: Dictionary = state.opening.units[id]
+	var hex := str(unit.hex)
+	unit.stepsLost = 1
+	unit.currentRe = int(unit.printedSteps) - 1
+	state.replacementHoldings.soviet.pax = 5
+	state.reinforcement.window.replacementAward.pax = 1
+	var opened := LocalSession.resume(data, record)
+	var session: RefCounted = opened.value
+	var wrong: Dictionary = session.project("axis")
+	expect.call(wrong.rebuild == null and wrong.roster.is_empty() and wrong.actions.is_empty(),
+		"非行动方看不到重建库存与动作")
+	var before: Dictionary = session.state().duplicate(true)
+	var bad: Dictionary = session.dispatch({"kind": "command", "seat": "axis",
+		"action": {"type": "rebuild-campaign-unit", "counterId": id, "point": "pax"}})
+	expect.call(not bad.ok and session.state() == before and session.revision() == 0,
+		"错方命令拒绝并保留盘面、余额与骰序")
+	var selected: Dictionary = session.dispatch({"kind": "select-unit", "unitId": id})
+	expect.call(selected.ok, "侧栏可选图上缩编单位")
+	if not selected.ok:
+		return
+	var key := ""
+	for row: Dictionary in selected.value.actions:
+		if row.actions[0].type == "rebuild-campaign-unit":
+			key = str(row.key)
+			break
+	expect.call(key != "", "正常视图展示可支付的一步恢复")
+	if key == "":
+		return
+	var applied: Dictionary = session.dispatch({"kind": "apply", "key": key, "revision": 0})
+	expect.call(applied.ok, applied.get("errorMessage", "从侧栏提交恢复命令"))
+	if not applied.ok:
+		return
+	var rebuilt: Dictionary = session.state().opening.units[id]
+	expect.call(rebuilt.hex == hex and rebuilt.stepsLost == 0 and session.revision() == 1,
+		"正常入口原地恢复，推进一次修订")
+	var closed: Dictionary = session.dispatch({"kind": "apply", "key": "action:1:rebuild-close", "revision": 1})
+	expect.call(closed.ok, closed.get("errorMessage", "从侧栏关闭重建段"))
+	if closed.ok:
+		var after: Dictionary = session.state()
+		var window: Dictionary = after.reinforcement.window
+		expect.call(int(after.replacementHoldings.soviet.pax) == 4
+			and int(after.replacementHoldings.soviet.ally) == 1, "往期 Pax 支用正确入账，Ally 保留")
+		expect.call(window.replacementAward == null and window.specialReplacements.is_empty()
+			and not window.has("replacementSpent"), "关窗清理当期 Eq、Air 及非留存特殊补员")
+
+
+static func _check_hq_recovery(expect: Callable, data: Dictionary) -> void:
+	var record := _record(data, "axis")
+	var state: Dictionary = record.state
+	var id := _find_unit(data, state, "axis", "Ge HQ 8 Army")
+	var other := _find_unit(data, state, "axis", "Ge HQ 6 Army")
+	expect.call(id != "" and other != "", "01 数据包含两个轴心集团军 HQ")
+	if id == "" or other == "":
+		return
+	var destination := str(state.opening.units[other].hex)
+	_kill(state, id)
+	state.hqRecoveries = [{"id": id, "kind": "army", "result": "free-rebuild", "availableTurn": 2}]
+	var command := {"id": "hq-free", "expectedRevision": 0,
+		"action": {"type": "place-campaign-hq-recovery", "recoveryId": id, "hex": destination}}
+	var early := DnieperCampaign.submit(record, "axis", command, data)
+	expect.call(not early.ok, "免费回收拒绝未到期 HQ")
+	state.turn = 2
+	var result := DnieperCampaign.submit(record, "axis", command, data)
+	expect.call(result.ok, result.get("errorMessage", "总部可在下一轴心增援段免费回收"))
+	if result.ok:
+		var after: Dictionary = result.value.record.state
+		expect.call(after.opening.units[id].hex == destination and after.opening.units[id].currentRe == 1
+			and after.hqRecoveries.is_empty() and after.reinforcement.window == state.reinforcement.window,
+			"HQ 满步回图，消费恢复记录且不占补员点")
 
 
 ## TTW 1.7a / OCS 13.5：Pax 按步、Eq 按 AR、死堆落位、图上缩编原地恢复。

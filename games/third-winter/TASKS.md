@@ -19,6 +19,8 @@
 
 ## 已通过核验
 
+- [x] 2026-11-30，剧本 01 Godot 增援阶段的重建／整编窗口已接通。行动方可从侧栏选择图上或死堆单位，从侧栏或地图右键提交 TTW SR §1.7a 点数重建、§1.7b 特殊补员、OCS v4.3 §13.9-1 整编及 TTW SR §2.3b E、§2.3c G、§2.3d 的独立 HQ 免费回收。关窗结转 Pax／Ally，按死堆资格保留虎式额度并清理当期 Eq／Air 和其他特殊补员。Eq 限死堆，图上缩编原地恢复沿用当前口径。Godot 六参数 **5123/5123**，第三冬 npm **695/695**，仓根检查通过。补员点数来源合并、重建表成本逐行核对，以及 HH／Alert 特殊补员仍待办。
+
 - [x] 2026-11-29 08 空运补给：`AirTransport`（`air_transport.gd`）按 `scorpion-airlift.ts` 接 `supplySource` 装载、`normal / double-capacity / extended` 三档运力、航程与总运力校验、目标机场 `2 × max(1, level)` 卸载容量、留场运输机选择与同阶段已用容量；补给落地走 `SupplyDumps.credit`，报告记录 `airlift.unloading`。`08-air.json` 扩为 **8 接受 / 8 拒绝**，新增 Li.2 从 `s18.07` 运 1T 至 `s18.11` 的 `airliftSupply`，以及三架 Li.2 运 3T、触发目标卸载超容并留场一架的 `airliftLanding`；两者均从侧栏选中格真实提交、逐步比对。Godot 六参数 **3960/3960**，全仓检查通过，第三冬 TS **689/689**。空投待接。
 
 - [x] 2026-11-29 08 地面单位空运：新增 `GroundAirlift`（`ground_airlift.gd`）按 `scorpion-ground-airlift.ts` 校验移动面、步行 allowance ≤10、本段已用移动与 `airlifted`，以 `RE × 2/4` 运输当量装载；卸载落格、撤 `moved`、记入 `airlifted`，损失按 `CombatLosses` 剩余步数结算，空运后移动额度由既有 `GroundMove` 半额限制。`air_transport.gd` 支持补给/地面混装与 `choose-cargo`，侧栏新增“空运单位”行。`08-air.json` 扩为 **9 接受 / 8 拒绝**，`airliftGround` 两架 Li.2 从 `s18.07` 运 2T 步行单位至 `s18.11`，侧栏真实提交并比较新增 `ground` 快照。Godot 六参数 **4012/4012**，全仓检查通过，第三冬 TS **689/689**。空投仍待接。

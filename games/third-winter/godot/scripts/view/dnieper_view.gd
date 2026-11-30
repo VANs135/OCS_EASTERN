@@ -13,6 +13,8 @@ const DnieperSupplyPhase := preload("res://works/third-winter/rules/dnieper_supp
 const DnieperFuel := preload("res://works/third-winter/rules/dnieper_fuel.gd")
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
 const DnieperSupplyStage := preload("res://works/third-winter/rules/dnieper_supply_stage.gd")
+const DnieperRebuild := preload("res://works/third-winter/rules/dnieper_rebuild.gd")
+const RebuildView := preload("res://scripts/view/dnieper_rebuild_view.gd")
 
 
 static func project(record: Dictionary, selection: Dictionary, data: Dictionary, viewer: String) -> Dictionary:
@@ -36,7 +38,8 @@ static func project(record: Dictionary, selection: Dictionary, data: Dictionary,
 	var turn := int(state.get("turn", 1))
 	var date := str(state.get("when", {}).get("date", ""))
 	var label := _phase_label(cursor, state)
-	var roster := _roster(state, data, viewer)
+	var rebuild: Variant = DnieperRebuild.options(state, viewer, data)
+	var roster := RebuildView.roster(rebuild, state, data) if rebuild is Dictionary else _roster(state, data, viewer)
 	var unit_id := str(selection.get("unitId", ""))
 	var selected_hex := str(selection.get("hex", ""))
 	var stack := []
@@ -51,7 +54,8 @@ static func project(record: Dictionary, selection: Dictionary, data: Dictionary,
 		"roster": roster, "stack": stack, "stacking": [], "unitId": unit_id if unit_id != "" else null,
 		"unitIds": [unit_id] if unit_id != "" else [], "hex": selected_hex if selected_hex != "" else null,
 		"route": [],
-		"actions": _actions(record, data, selection, viewer), "menu": [], "ended": false,
+		"actions": _actions(record, data, selection, viewer, rebuild), "menu": [], "ended": false,
+		"rebuild": rebuild,
 		"transportStock": [], "breakdownStock": [], "frame": frame,
 	}
 
@@ -155,7 +159,7 @@ static func _phase_label(cursor: Dictionary, state: Dictionary) -> String:
 
 
 static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary = {},
-		viewer: String = "") -> Array:
+		viewer: String = "", rebuild: Variant = null) -> Array:
 	var revision := int(record.get("revision", 0))
 	var state: Dictionary = record.state
 	var cursor: Dictionary = state.get("cursor", {})
@@ -259,10 +263,11 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 			return [{"key": "action:%d:special-replacement-roll" % revision, "label": "掷特殊补员（1.7b）",
 				"actions": [{"type": "roll-campaign-special-replacement"}]}]
 		return []
-	if phase == "reinforcement" and str(state.get("reinforcement", {}).get("stage", "")) == "ordinary" \
-			and str(state.get("reinforcement", {}).get("window", {}).get("segment", "")) == "rebuild-consolidate":
-		return [{"key": "action:%d:rebuild-close" % revision, "label": "完成重建/合并（1.7d）",
-			"actions": [{"type": "complete-campaign-rebuilds"}]}]
+	if rebuild is Dictionary:
+		var choices := RebuildView.actions(rebuild, state, data, str(selection.get("unitId", "")), revision)
+		choices.append({"key": "action:%d:rebuild-close" % revision, "label": "完成重建／整编",
+			"actions": [{"type": "complete-campaign-rebuilds"}]})
+		return choices
 	if phase == "reinforcement" and str(state.get("reinforcement", {}).get("stage", "")) == "closing":
 		return [{"key": "action:%d:reinforcement-finish" % revision, "label": "结束增援阶段",
 			"actions": [{"type": "complete-campaign-reinforcement"}]}]

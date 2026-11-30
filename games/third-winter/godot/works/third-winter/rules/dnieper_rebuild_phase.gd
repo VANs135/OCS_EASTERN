@@ -1,9 +1,12 @@
 extends RefCounted
 
-## 剧本 01 重建/合并段与增援关闭：TTW 1.7a 未花 PAX/Ally 入账，
-## 关闭增援阶段后进入当前方移动段（breakout）。实际重建候选/合并尚未迁移。
+## 剧本 01 重建与整编窗口。TTW SR §1.7a 的 Pax/Ally 余额跨回合结转。
 
 const Result := preload("res://scripts/core/result.gd")
+const Rebuild := preload("res://works/third-winter/rules/dnieper_rebuild.gd")
+const ACTION_TYPES := ["rebuild-campaign-unit", "apply-campaign-special-replacement",
+	"consolidate-campaign-units", "place-campaign-hq-recovery",
+	"complete-campaign-rebuilds", "complete-campaign-reinforcement"]
 
 
 static func apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
@@ -17,32 +20,27 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	if str(reinforcement.get("stage", "")) not in ["ordinary", "closing"]:
 		return Result.failure("campaign_rebuild_not_due", "当前不是常规增援")
 	if kind == "complete-campaign-rebuilds":
-		return _bank_and_close(state, actor, reinforcement)
+		return _bank_and_close(state, actor, reinforcement, data)
 	if kind == "complete-campaign-reinforcement":
 		return _close_phase(state, actor, reinforcement)
-	return Result.failure("campaign_action_unavailable", "这项重建操作尚未迁移")
+	return Rebuild.apply(state, actor, action, data)
 
 
-static func _bank_and_close(state: Dictionary, actor: String, reinforcement: Dictionary) -> Dictionary:
+static func _bank_and_close(state: Dictionary, actor: String, reinforcement: Dictionary, data: Dictionary) -> Dictionary:
 	if str(reinforcement.get("stage", "")) != "ordinary" \
 			or str(reinforcement.get("window", {}).get("segment", "")) != "rebuild-consolidate":
 		return Result.failure("campaign_rebuild_wrong_segment", "当前不是重建/合并段")
-	var award: Variant = reinforcement.window.get("replacementAward")
-	var pax := 0
-	var ally := 0
-	if award is Dictionary:
-		var spent_value: Variant = reinforcement.window.get("replacementSpent")
-		var spent: Dictionary = spent_value if spent_value is Dictionary else {}
-		pax = maxi(0, int((award as Dictionary).get("pax", 0)) - int(spent.get("pax", 0)))
-		ally = maxi(0, int((award as Dictionary).get("ally", 0)) - int(spent.get("ally", 0)))
+	var remaining := Rebuild.remaining_points(state, actor)
 	var next: Dictionary = state.duplicate(true)
 	var holdings: Dictionary = next.get("replacementHoldings",
 		{"axis": {"pax": 0, "ally": 0}, "soviet": {"pax": 0, "ally": 0}})
-	if not holdings.has(actor):
-		holdings[actor] = {"pax": 0, "ally": 0}
-	holdings[actor].pax = int(holdings[actor].get("pax", 0)) + pax
-	holdings[actor].ally = int(holdings[actor].get("ally", 0)) + ally
+	holdings[actor] = {"pax": int(remaining.pax), "ally": int(remaining.ally)}
+	if actor == "axis":
+		holdings[actor].tiger = Rebuild.remaining_tiger(state, actor, data)
 	next["replacementHoldings"] = holdings
+	next.reinforcement.window.replacementAward = null
+	next.reinforcement.window.erase("replacementSpent")
+	next.reinforcement.window.specialReplacements = []
 	next.reinforcement.stage = "closing"
 	return Result.success(next)
 

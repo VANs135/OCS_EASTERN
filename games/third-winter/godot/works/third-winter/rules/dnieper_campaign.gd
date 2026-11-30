@@ -26,7 +26,7 @@ const SEAT := "soviet"
 const DATE := "1943-09-26"
 
 
-static func create_record(facts: Dictionary, seed: float) -> Dictionary:
+static func create_record(facts: Dictionary, seed: float, replacement_pools: Dictionary = {}) -> Dictionary:
 	var opening := {
 		"seat": SEAT,
 		"rng": {},
@@ -58,11 +58,19 @@ static func create_record(facts: Dictionary, seed: float) -> Dictionary:
 		"preTurnRolls": [],
 		"ferries": [],
 		"supplyDumps": _opening_dumps(facts.get("dumps", {})),
-		"replacementHoldings": {"axis": {"pax": 0, "ally": 0}, "soviet": {"pax": 0, "ally": 0}},
+		"replacementHoldings": _opening_replacement_holdings(replacement_pools),
 		"vp": int(facts.get("vp", 0)),
 		"totalTurns": int(facts.get("turns", 63)),
 	}
 	return Result.success(CommandLog.create_record(state))
+
+
+static func _opening_replacement_holdings(pools: Dictionary) -> Dictionary:
+	var holdings := {}
+	for side: String in ["axis", "soviet"]:
+		var bank: Dictionary = pools.get(side, {})
+		holdings[side] = {"pax": int(bank.get("pax", 0)), "ally": int(bank.get("allyPax", 0))}
+	return holdings
 
 
 ## 初设补给堆与战役层 side→格→T 记账同源；空表会让后续补给规则看不到开局存量。

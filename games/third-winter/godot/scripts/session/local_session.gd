@@ -34,7 +34,8 @@ var _command_count: int = 0
 static func open(data: Dictionary, seed: float) -> Dictionary:
 	var opening: Dictionary
 	if _is_dnieper(data):
-		opening = DnieperOpening.create_record(data.opening, seed)
+		opening = DnieperOpening.create_record(data.opening, seed,
+			data.get("campaign", {}).get("replacementPools", {}))
 	else:
 		opening = ScorpionOpening.create_record(data.opening, seed)
 	if not opening.ok:
@@ -189,10 +190,15 @@ func _board_left(request: Dictionary) -> Dictionary:
 		if _selection.has("reinforcementOrder"):
 			return _place_reinforcement(str(hit.get("hex", "")))
 		var unit_id := str(_selection.get("unitId", ""))
-		if unit_id == "" and hit.ownIds.size() == 1:
-			return _pick_unit(str(hit.ownIds[0]))
-		if unit_id != "" and hit.unitId != "" and hit.ownIds.has(hit.unitId):
-			return _pick_unit(str(hit.unitId))
+		var clicked := str(hit.unitId)
+		if not hit.ownIds.has(clicked):
+			clicked = str(hit.ownIds[0]) if unit_id == "" and hit.ownIds.size() == 1 else ""
+		if clicked != "":
+			var picked := _pick_unit(clicked)
+			if not picked.ok:
+				return picked
+			_shown = _render()
+			return Result.success(_shown)
 		var phase := str(_record.state.cursor.get("phase", ""))
 		var can_move := phase in ["movement", "reaction"] \
 			or (phase == "exploitation" and str(_record.state.get("lateTurnSegment", "")) == "movement")
@@ -254,6 +260,8 @@ func _board_menu(request: Dictionary) -> Dictionary:
 	if _is_dnieper_session():
 		var hex := str(hit.get("hex", ""))
 		var unit_id := str(hit.get("unitId", ""))
+		if unit_id == "" and (hit.get("ownIds", []) as Array).size() == 1:
+			unit_id = str(hit.ownIds[0])
 		_menu = DnieperMenu.build(_record.state, _selection, _data, _actor(), hex, unit_id,
 			int(_record.revision))
 	else:

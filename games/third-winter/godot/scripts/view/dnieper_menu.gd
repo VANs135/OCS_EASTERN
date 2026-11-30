@@ -9,6 +9,8 @@ const DnieperOverrun := preload("res://works/third-winter/rules/dnieper_overrun.
 const DnieperSetup := preload("res://works/third-winter/rules/dnieper_setup.gd")
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
 const Losses := preload("res://works/third-winter/rules/dnieper_combat_losses.gd")
+const DnieperRebuild := preload("res://works/third-winter/rules/dnieper_rebuild.gd")
+const RebuildView := preload("res://scripts/view/dnieper_rebuild_view.gd")
 
 
 static func build(state: Dictionary, selection: Dictionary, data: Dictionary,
@@ -20,6 +22,16 @@ static func build(state: Dictionary, selection: Dictionary, data: Dictionary,
 	var rows := []
 	if phase == "setup":
 		rows = _setup_rows(state, data, viewer, hex, unit_id, revision)
+	elif phase == "reinforcement":
+		var options: Variant = DnieperRebuild.options(state, viewer, data)
+		if options is Dictionary:
+			var selected := str(selection.get("unitId", ""))
+			if selected != unit_id:
+				rows = RebuildView.actions(options, state, data, selected, revision, hex)
+			if unit_id != "":
+				rows.append_array(RebuildView.actions(options, state, data, unit_id, revision))
+			for index in range(rows.size()):
+				rows[index].key = "action:%d:rebuild-menu:%d" % [revision, index]
 	elif phase == "movement" and str(state.get("movementSegment", "")) == "movement":
 		rows = _overrun_rows(state, selection, data, viewer, hex, unit_id, revision)
 	elif phase == "reaction" and str(state.get("lateTurnSegment", "")) == "movement":

@@ -1,14 +1,7 @@
-## TTW 1.7a / OCS 13.5 rebuild and OCS 13.9-1 two-step ground consolidation.
-##
-## This module owns only the three actions below. It never edits the campaign, view,
-## or menu scripts; the main line routes these action types from the rebuild window.
-##   rebuild-campaign-unit
-##   apply-campaign-special-replacement
-##   consolidate-campaign-units
-##
-## All printed facts (steps, AR, type row, face key, rebuildable) come from
-## view.catalog.rebuild, generated from TTW Player Booklet p.3.
+## TTW SR §1.7a/b 的重建与特殊补员，以及 OCS v4.3 §13.9-1 地面整编。
+## 印刷步数、行动值、费用与资格取自双方手册 p.3 的重建表。
 const Supply := preload("res://works/third-winter/rules/dnieper_supply.gd")
+const Losses := preload("res://works/third-winter/rules/dnieper_combat_losses.gd")
 
 const SPECIAL_CATEGORIES := ["artillery", "assault", "flak", "aa", "hq", "pontoon", "tiger"]
 
@@ -18,11 +11,25 @@ static func options(state: Dictionary, actor: String, data: Dictionary) -> Varia
 		return null
 	var window: Dictionary = _window(state)
 	var units: Dictionary = _units(state)
+	var counters := units.duplicate()
+	for piece: Dictionary in state.get("opening", {}).get("pieces", []):
+		if str(piece.get("kind", "")) == "aircraft":
+			counters[str(piece.get("id", ""))] = piece
+	var holdings := _holdings(state, actor)
+	var award := _award(state)
+	var spent := _spent(window)
 	var candidates: Array = []
 	var rejected: Array = []
-	for raw_id: Variant in units:
-		var unit: Dictionary = units[raw_id]
-		if str(unit.get("side", "")) != actor:
+	var special: Array = []
+	var results := _special_list(state, actor, window)
+	for index in range(results.size()):
+		var category := str(results[index])
+		special.append({"index": index, "category": category,
+			"supported": SPECIAL_CATEGORIES.has(category), "candidates": []})
+	var destination_cache := {}
+	for raw_id: Variant in counters:
+		var unit: Dictionary = counters[raw_id]
+		if str(unit.get("side", "")) != actor or bool(unit.get("consolidated", false)):
 			continue
 		var profile := _profile(data, unit)
 		if profile.is_empty():
@@ -30,10 +37,20 @@ static func options(state: Dictionary, actor: String, data: Dictionary) -> Varia
 			continue
 		var in_dead := _in_dead_pile(unit)
 		var printed := int(profile.get("printedSteps", 1))
-		var steps_before := _steps_on_counter(unit, printed)
-		if not in_dead and steps_before >= printed:
+		var steps_before := 0 if in_dead else _steps_on_counter(unit, printed)
+		if not in_dead and (steps_before >= printed or _counter_hex(unit) == ""):
 			continue
-		if not bool(profile.get("rebuildable", false)):
+		var payments := _payment_choices(profile, printed - steps_before, in_dead, holdings, award, spent)
+		var destination_group := [profile.get("isAircraft", false), profile.get("nation", ""), profile.get("isAlert", false)]
+		if in_dead and not destination_cache.has(destination_group):
+			destination_cache[destination_group] = _destinations(state, actor, profile, data)
+		var destinations: Array = destination_cache.get(destination_group, []) if in_dead else []
+		for result: Dictionary in special:
+			if bool(result.supported) and str(profile.get("special", "")) == str(result.category) \
+					and (in_dead or result.category == "artillery") and (not in_dead or not destinations.is_empty()):
+				result.candidates.append({"counterId": str(raw_id), "inDeadPile": in_dead,
+					"destinations": destinations})
+		if not bool(profile.get("rebuildable", false)) or bool(profile.get("isBreakdown", false)):
 			rejected.append({"counterId": str(raw_id), "reason": str(profile.get("reason", "not-rebuildable"))})
 			continue
 		candidates.append({
@@ -42,20 +59,16 @@ static func options(state: Dictionary, actor: String, data: Dictionary) -> Varia
 			"stepsBefore": steps_before,
 			"printedSteps": printed,
 			"points": _points(profile),
-			"destinations": _destinations(state, actor, profile, data) if in_dead else [],
+			"payments": payments,
+			"destinations": destinations,
 			"faceKey": str(profile.get("faceKey", "")),
 		})
-	var special: Array = []
-	var results: Array = _special_list(window)
-	for index in range(results.size()):
-		var category := str(results[index])
-		special.append({"index": index, "category": category,
-			"supported": SPECIAL_CATEGORIES.has(category)})
 	return {
 		"available": _available(state, actor, window),
 		"rebuild": {"candidates": candidates, "rejected": rejected},
 		"special": {"results": special},
 		"consolidation": {"groups": _consolidation_groups(state, actor, data)},
+		"hqRecovery": _hq_recovery_options(state, actor, data),
 		"lastRebuild": state.get("lastRebuild", null),
 		"lastSpecialRebuild": state.get("lastSpecialRebuild", null),
 		"lastConsolidation": state.get("lastConsolidation", null),
@@ -74,8 +87,62 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 			return _special(state, actor, action, data)
 		"consolidate-campaign-units":
 			return _consolidate(state, actor, action, data)
+		"place-campaign-hq-recovery":
+			return _place_hq_recovery(state, actor, action, data)
 		_:
 			return _fail("campaign_rebuild_unknown_action", "未知的重建/合并动作")
+
+
+## TTW SR §2.3b E、§2.3c G、§2.3d 的 HQ 免费回收独立于补员点及特殊补员。
+static func _hq_recovery_options(state: Dictionary, actor: String, data: Dictionary) -> Array:
+	var options: Array = []
+	if actor != "axis":
+		return options
+	var units := _units(state)
+	for recovery: Dictionary in state.get("hqRecoveries", []):
+		if recovery.get("result") != "free-rebuild" or int(state.get("turn", 1)) < int(recovery.availableTurn):
+			continue
+		var counter: Dictionary = units.get(str(recovery.id), {})
+		if counter.get("side") != "axis" or counter.get("kind") != "hq" or not _in_dead_pile(counter):
+			continue
+		var destinations := {}
+		var kind := str(recovery.kind)
+		if kind in Losses.ARMY_GROUP_HQ_KINDS:
+			var cities: Dictionary = data.get("view", {}).get("mapGraph", {}).get("cities", {})
+			var control: Dictionary = state.get("opening", {}).get("hexControl", {})
+			for hex: String in cities:
+				if control.get(hex) == "axis" and cities[hex].get("level") in ["Minor City", "Major City"]:
+					destinations[hex] = true
+		elif kind in Losses.ARMY_HQ_KINDS or kind in Losses.CORPS_HQ_KINDS:
+			for unit: Dictionary in units.values():
+				var hex := str(unit.get("hex", ""))
+				var hq_kind: Variant = unit.get("hqKind")
+				if unit.get("side") != "axis" or hex == "" or _in_dead_pile(unit):
+					continue
+				if hq_kind in Losses.ARMY_HQ_KINDS or (kind in Losses.CORPS_HQ_KINDS and hq_kind in Losses.ARMY_GROUP_HQ_KINDS):
+					destinations[hex] = true
+		if not destinations.is_empty():
+			options.append({"counterId": recovery.id, "destinations": destinations.keys()})
+	return options
+
+
+static func _place_hq_recovery(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
+	var id := str(action.get("recoveryId", ""))
+	var hex := str(action.get("hex", ""))
+	for candidate: Dictionary in _hq_recovery_options(state, actor, data):
+		if str(candidate.counterId) != id:
+			continue
+		if hex not in candidate.destinations:
+			return _fail("campaign_hq_recovery_bad_destination", "该格不是此 HQ 的免费回收落点")
+		# 01 的 HQ 均为一步，按满步战斗面回图。
+		_restore_in_place(_units(state)[id], 1, 1, true, {"kind": "hex", "key": hex})
+		var recoveries: Array = state.get("hqRecoveries", [])
+		for index in range(recoveries.size()):
+			if recoveries[index].id == id and recoveries[index].result == "free-rebuild":
+				recoveries.remove_at(index)
+				break
+		return _ok(state)
+	return _fail("campaign_hq_recovery_unavailable", "该 HQ 当前没有可执行的免费回收")
 
 
 static func _rebuild(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
@@ -96,7 +163,7 @@ static func _rebuild(state: Dictionary, actor: String, action: Dictionary, data:
 		return _fail("campaign_rebuild_unit_not_rebuildable", "该单位按专规不可重建")
 	var printed := int(profile.get("printedSteps", 1))
 	var in_dead := _in_dead_pile(counter)
-	var steps_before := _steps_on_counter(counter, printed)
+	var steps_before := 0 if in_dead else _steps_on_counter(counter, printed)
 	var point := str(action.get("point", ""))
 	if point == "sr":
 		return _fail("campaign_rebuild_use_special_replacement", "特殊补员走 apply-campaign-special-replacement")
@@ -132,6 +199,7 @@ static func _rebuild(state: Dictionary, actor: String, action: Dictionary, data:
 	else:
 		_restore_in_place(counter, after_steps, printed, false, {})
 	_charge(spent, payment.value)
+	window_of(state)["replacementSpent"] = spent
 	state["lastRebuild"] = {"side": actor, "counterId": str(action.get("counterId", "")),
 		"inDeadPile": in_dead, "stepsRestored": steps_to_restore, "point": point,
 		"destination": (destination if destination is Dictionary else null)}
@@ -140,7 +208,7 @@ static func _rebuild(state: Dictionary, actor: String, action: Dictionary, data:
 
 static func _special(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
 	var window := window_of(state)
-	var results := _special_list(window)
+	var results := _special_list(state, actor, window)
 	var index := int(action.get("index", -1))
 	if index < 0 or index >= results.size():
 		return _fail("campaign_special_no_result", "没有这个特殊补员结果")
@@ -153,6 +221,8 @@ static func _special(state: Dictionary, actor: String, action: Dictionary, data:
 	var counter: Dictionary = found.value
 	if str(counter.get("side", "")) != actor:
 		return _fail("campaign_rebuild_not_your_unit", "不能重建对方算子")
+	if bool(counter.get("consolidated", false)):
+		return _fail("campaign_rebuild_unit_not_rebuildable", "整编移除的算子不能再重建")
 	var profile := _profile(data, counter)
 	if profile.is_empty():
 		return _fail("campaign_rebuild_missing_profile", "该算子缺少重建成本档案")
@@ -160,9 +230,9 @@ static func _special(state: Dictionary, actor: String, action: Dictionary, data:
 		return _fail("campaign_special_wrong_category", "该单位不属于这个特殊补员类别")
 	var printed := int(profile.get("printedSteps", 1))
 	var in_dead := _in_dead_pile(counter)
-	var steps_before := _steps_on_counter(counter, printed)
-	if not in_dead and _counter_hex(counter) == "":
-		return _fail("campaign_rebuild_not_on_map", "特殊补员只能落死堆或图上缩编单位")
+	var steps_before := 0 if in_dead else _steps_on_counter(counter, printed)
+	if not in_dead and (_counter_hex(counter) == "" or category != "artillery"):
+		return _fail("campaign_rebuild_not_on_map", "只有炮兵特殊补员可恢复图上缩编单位")
 	var destination: Variant = action.get("destination")
 	var steps_after := printed
 	if category == "artillery":
@@ -178,8 +248,12 @@ static func _special(state: Dictionary, actor: String, action: Dictionary, data:
 	elif destination is Dictionary and not (destination as Dictionary).is_empty():
 		return _fail("campaign_rebuild_reduced_in_place", "图上缩编只在本格恢复，不能另选落点")
 	_restore_in_place(counter, steps_after, printed, in_dead, dest_value)
-	results.remove_at(index)
-	window["specialReplacements"] = results
+	var current: Array = window.get("specialReplacements", [])
+	if index < current.size():
+		current.remove_at(index)
+		window["specialReplacements"] = current
+	else:
+		state.replacementHoldings[actor].tiger = int(_holdings(state, actor).get("tiger", 0)) - 1
 	state["lastSpecialRebuild"] = {"side": actor, "counterId": str(action.get("counterId", "")),
 		"category": category, "inDeadPile": in_dead, "stepsRestored": steps_after - steps_before}
 	return _ok(state)
@@ -288,6 +362,26 @@ static func _payment(point: String, costs: Dictionary, profile: Dictionary, step
 			return _fail("campaign_rebuild_unknown_point", "未知的重建点数类型")
 
 
+static func _payment_choices(profile: Dictionary, missing_steps: int, in_dead: bool, holdings: Dictionary,
+		award: Dictionary, spent: Dictionary) -> Array:
+	var cost: Variant = profile.get("cost")
+	if not cost is Dictionary:
+		return []
+	var choices: Array = []
+	var first_steps := missing_steps if in_dead or bool(profile.get("isAircraft", false)) else 1
+	for steps in range(first_steps, missing_steps + 1):
+		for point: String in _points(profile):
+			var ratings := [0] if point != "eq" else _available_eq(award, spent)
+			for rating: int in ratings:
+				var payment := _payment(point, cost, profile, steps, {"eqAr": rating}, holdings, award, spent, in_dead)
+				if payment.ok:
+					var choice: Dictionary = payment.value
+					choice["stepsToRestore"] = steps
+					if not choices.has(choice):
+						choices.append(choice)
+	return choices
+
+
 static func _charge(spent: Dictionary, payment: Dictionary) -> void:
 	match str(payment.get("point", "")):
 		"pax":
@@ -319,11 +413,14 @@ static func _check_destination(state: Dictionary, actor: String, profile: Dictio
 static func _destinations(state: Dictionary, actor: String, profile: Dictionary, data: Dictionary) -> Array:
 	if bool(profile.get("isAircraft", false)):
 		var bases: Array = []
-		var opening: Dictionary = data.get("opening", {})
+		var opening: Dictionary = state.get("opening", {})
+		var seen := {}
 		for base: Dictionary in opening.get("airBases", []):
-			if str(base.get("side", "")) == actor and str(base.get("hex", "")) != "" \
-					and bool(base.get("deadPile", false)) == false:
-				bases.append({"kind": "airbase", "key": str(base.get("hex", ""))})
+			var hex := str(base.get("hex", ""))
+			if str(base.get("side", "")) == actor and hex != "" \
+					and not bool(base.get("deadPile", false)) and not seen.has(hex):
+				bases.append({"kind": "airbase", "key": hex})
+				seen[hex] = true
 		return bases
 	if actor == "soviet":
 		return [{"kind": "rvgk", "key": "RVGK-1"}, {"kind": "rvgk", "key": "RVGK-2"}]
@@ -351,7 +448,9 @@ static func _destinations(state: Dictionary, actor: String, profile: Dictionary,
 			var mobility := str(hq.get("traceDrawMobility", "leg"))
 			if not bool(network.has_trace(hex, mobility)):
 				continue
-		result.append({"kind": ("kessel-hq" if kessel else "axis-hq"), "key": hex})
+		var site := {"kind": ("kessel-hq" if kessel else "axis-hq"), "key": hex}
+		if not result.has(site):
+			result.append(site)
 	return result
 
 
@@ -372,9 +471,10 @@ static func _consolidation_groups(state: Dictionary, actor: String, data: Dictio
 		var profile := _profile(data, unit)
 		var printed := int(profile.get("printedSteps", 1))
 		var steps := _steps_on_counter(unit, printed)
-		if printed < 2 or steps <= 0 or steps > printed:
+		var face_key := str(profile.get("faceKey", ""))
+		if printed < 2 or steps <= 0 or steps > printed or face_key == "":
 			continue
-		var key := "%s|%s" % [str(profile.get("faceKey", "")), str(unit.get("hex", ""))]
+		var key := "%s|%s" % [face_key, str(unit.get("hex", ""))]
 		if not grouped.has(key):
 			grouped[key] = []
 		grouped[key].append({"counterId": str(raw_id), "steps": steps, "printedSteps": printed})
@@ -501,6 +601,10 @@ static func window_of(state: Dictionary) -> Dictionary:
 	return _window(state)
 
 
+static func remaining_points(state: Dictionary, actor: String) -> Dictionary:
+	return _available(state, actor, _window(state))
+
+
 static func _units(state: Dictionary) -> Dictionary:
 	var opening: Dictionary = state.get("opening", {})
 	var units: Variant = opening.get("units", {})
@@ -512,9 +616,24 @@ static func _award(state: Dictionary) -> Dictionary:
 	return award if award is Dictionary else {}
 
 
-static func _special_list(window: Dictionary) -> Array:
+static func _special_list(state: Dictionary, actor: String, window: Dictionary) -> Array:
 	var results: Variant = window.get("specialReplacements", [])
-	return results if results is Array else []
+	var combined: Array = results.duplicate() if results is Array else []
+	for _index in range(int(_holdings(state, actor).get("tiger", 0))):
+		combined.append("tiger")
+	return combined
+
+
+## TTW SR §1.7b：只有死堆中没有虎式时，才能保留未用的虎式特殊补员。
+static func remaining_tiger(state: Dictionary, actor: String, data: Dictionary) -> int:
+	var amount := _special_list(state, actor, _window(state)).count("tiger")
+	if amount <= 0:
+		return 0
+	for unit: Dictionary in _units(state).values():
+		if str(unit.get("side", "")) == actor and _in_dead_pile(unit) \
+				and str(_profile(data, unit).get("special", "")) == "tiger":
+			return 0
+	return amount
 
 
 static func _holdings(state: Dictionary, actor: String) -> Dictionary:
@@ -529,8 +648,7 @@ static func _holdings(state: Dictionary, actor: String) -> Dictionary:
 static func _spent(window: Dictionary) -> Dictionary:
 	var spent: Variant = window.get("replacementSpent")
 	if not (spent is Dictionary):
-		spent = {"pax": 0, "air": 0, "eq": [], "ally": 0}
-		window["replacementSpent"] = spent
+		return {"pax": 0, "air": 0, "eq": [], "ally": 0}
 	return spent
 
 
