@@ -1,4 +1,5 @@
 import type { Side } from '@ocs-eastern/series/state-types'
+import { EXTENDER_FLIP_MA_FRACTION, EXTENDER_REQUIRED_POINTS } from '@ocs-eastern/series/extender-conversion'
 import { deployScorpionGroundCounter } from '../import/scorpion-deployment.ts'
 import { scorpionHexDistance, scorpionHexId } from '../import/hex-id.ts'
 import { scorpionSupplyNetwork } from '../ttw/scorpion/supply-trace.ts'
@@ -25,22 +26,22 @@ export function changeScorpionExtender(state: Readonly<ScorpionInPlay>, side: Si
     const selected = collectTransportPoints(state, side, action.unitIds, catalog)
     const { unit } = selected[0]!
     if (side === 'soviet' && unit.mobility === 'truck') throw new Error('TTW 3.6 prohibits ordinary Soviet truck extenders')
-    const definition = regularTransportDefinition(catalog, unit, 5)
+    const definition = regularTransportDefinition(catalog, unit, EXTENDER_REQUIRED_POINTS)
     const truck = unit.mobility === 'truck'
     const face = truck ? 'Supply Extender - Truck 20MP' : 'Supply Extender - Leg 10MP'
     const asset = side === 'axis' ? catalog.aliases.get(face)?.[0]?.source.faces.combat?.asset : undefined
     if (!definition || !asset) throw new Error('This counter mix has no matching five-point Extender face')
-    if (selected.reduce((sum, { points }) => sum + points, 0) !== 5 || selected.some(({ tokens }) => tokens > 0)) {
+    if (selected.reduce((sum, { points }) => sum + points, 0) !== EXTENDER_REQUIRED_POINTS || selected.some(({ tokens }) => tokens > 0)) {
       throw new Error('Choose exactly five unloaded transport points')
     }
-    if (selected.some(({ id }) => (activity.spent[id] ?? 0) > unit.allowance / 2 ||
+    if (selected.some(({ id }) => (activity.spent[id] ?? 0) > unit.allowance * EXTENDER_FLIP_MA_FRACTION ||
       (state.moved.includes(id) && !Object.hasOwn(activity.spent, id)))) throw new Error('Each transport must retain half of its printed MA')
     const range = truck ? 20 : 10
     const network = scorpionSupplyNetwork(map, scorpionSupplyPosition(state, map, side, railroad))
     if (!network.canConnectExtender({ hex: unit.hex, range, mobility: unit.mobility })) {
       throw new Error('An Extender must connect to trace supply when formed')
     }
-    const spent = Math.max(...selected.map(({ id }) => activity.spent[id] ?? 0)) + unit.allowance / 2
+    const spent = Math.max(...selected.map(({ id }) => activity.spent[id] ?? 0)) + unit.allowance * EXTENDER_FLIP_MA_FRACTION
     const extender = { ...deployScorpionGroundCounter(definition, unit.hex, 0), extender: { range, asset } }
     return replaceScorpionTransport(state, action.unitIds, [extender], spent, { ended: true }, assets)
   }
@@ -54,14 +55,14 @@ export function changeScorpionExtender(state: Readonly<ScorpionInPlay>, side: Si
     if (!collapse?.destinations.includes(destination)) throw new Error('Choose a supplied collapse destination within the special draw range')
     return flipScorpionExtender(state, action.unitId, destination, true)
   }
-  const divisions = action.divisions ?? [5]
-  if (divisions.reduce((sum, points) => sum + points, 0) !== 5) throw new Error('Allocate all five transport points')
+  const divisions = action.divisions ?? [EXTENDER_REQUIRED_POINTS]
+  if (divisions.reduce((sum, points) => sum + points, 0) !== EXTENDER_REQUIRED_POINTS) throw new Error('Allocate all five transport points')
   const points = divisions.map((count) => {
     const definition = regularTransportDefinition(catalog, unit, count)
     if (!definition) throw new Error('Use denominations available in the counter mix')
     return { ...deployScorpionGroundCounter(definition, unit.hex, 0), transportCargoTokens: 0 }
   })
-  return replaceScorpionTransport(state, [action.unitId], points, unit.allowance / 2, { ended: false }, assets)
+  return replaceScorpionTransport(state, [action.unitId], points, unit.allowance * EXTENDER_FLIP_MA_FRACTION, { ended: false }, assets)
 }
 
 /** OCS 9.14d. The displacement itself ignores intervening terrain and enemy forces. */
