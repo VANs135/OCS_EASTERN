@@ -278,6 +278,10 @@ func _refresh_ui() -> void:
 	_status.text = "%s\n修订 %s · 阶段 %s\n左键格/算子，右键动作菜单，中键拖动，滚轮缩放%s" % [
 		str(view.get("phase", "")), str(view.get("revision", 0)), str(view.get("phaseId", "")),
 		_page_hint()]
+	var reserves: Variant = view.get("reserveMarkers")
+	if reserves is Dictionary and reserves.has(view.get("actor")):
+		var balance: Dictionary = reserves[view.actor]
+		_status.text += "\n预备标记 %d/%d 已占用" % [balance.used, balance.limit]
 	_clear_list()
 	var actions: Array = view.get("actions", [])
 	if not actions.is_empty():

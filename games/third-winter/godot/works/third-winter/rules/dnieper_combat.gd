@@ -85,6 +85,8 @@ static func _release_exploit_reserve(state: Dictionary, actor: String, action: D
 	var unit: Dictionary = state.get("opening", {}).get("units", {}).get(unit_id, {})
 	if unit.is_empty() or str(unit.get("side", "")) != actor or not unit.has("reserve"):
 		return Result.failure("campaign_release_reserve", "请选择本方的预备算子")
+	if unit.get("disorganized", false) == true:
+		return Result.failure("campaign_release_dg", "混乱算子不能释放预备")
 	var next: Dictionary = state.duplicate(true)
 	next.opening.units[unit_id].erase("reserve")
 	next.opening.units[unit_id]["released"] = true
@@ -479,7 +481,7 @@ static func _barrage_terrain(state: Dictionary, actor: String, action: Dictionar
 	var next: Dictionary = state.duplicate(true)
 	if disorganize:
 		for id: String in defenders:
-			next.opening.units[id]["disorganized"] = true
+			_disorganize(next.opening.units[id])
 	# 14.7b/10.2a：炮击结算后飞机立即转为 Inactive。
 	if str(current.get("kind", "")) == "air":
 		var pieces := _piece_index(next)
@@ -606,6 +608,8 @@ static func _declare_combat(state: Dictionary, actor: String, action: Dictionary
 		# OCS 5.7：预备单位未释放前不能攻击。
 		if unit.has("reserve"):
 			return Result.failure("combat_reserve", "预备单位不能攻击：%s" % unit_id)
+		if unit.get("mode") == "strat":
+			return Result.failure("combat_strategic", "战略模式单位不能攻击：%s" % unit_id)
 		if not overrun and (state.get("combatAttackers", []) as Array).has(unit_id):
 			return Result.failure("combat_attacker", "该单位本阶段已经参战：%s" % unit_id)
 		var hex := str(unit.get("hex", ""))
@@ -667,7 +671,7 @@ static func _declare_combat(state: Dictionary, actor: String, action: Dictionary
 	# OCS 9.12a：DG 结果在掷骰后立即生效，必须先于任何撤退（9.12e 依赖此状态）。
 	if bool(roll.value.get("disorganize", false)):
 		for id: String in defenders:
-			next.opening.units[id]["disorganized"] = true
+			_disorganize(next.opening.units[id])
 	next["combat"] = {"target": target, "attacker": actor, "defender": _opponent(actor),
 		"attackers": attackers, "defenders": defenders, "step": "attacker-result", "roll": roll.value,
 		"attackerLeader": attacker_leader, "defenderLeader": defender_leader, "terrain": terrain,
@@ -971,6 +975,22 @@ static func _retreat_step(state: Dictionary, side: String, route: Dictionary, in
 		return Result.success(state)
 	if not _retreat_hex_ok(state.opening.units, to, side):
 		return Result.failure("combat_retreat", "撤退穿过敌占格")
+	# OCS v4.3 §5.8a：战斗力为零的战略单位被迫撤入原始敌方 ZOC 时整枚消灭。
+	if raw_zoc.has(to):
+		var eliminated := {}
+		for id: String in moving:
+			var unit: Dictionary = state.opening.units[id]
+			if unit.get("mode") == "strat":
+				eliminated[id] = Losses.remaining(unit)
+		if not eliminated.is_empty():
+			var destroyed := Losses.apply(state, eliminated)
+			if not destroyed.ok:
+				return destroyed
+			state = destroyed.value
+			for id: String in eliminated:
+				moving.erase(id)
+			if moving.is_empty():
+				return Result.success(state)
 	var facts := []
 	for id: String in moving:
 		var unit: Dictionary = state.opening.units[id]
@@ -997,7 +1017,7 @@ static func _retreat_step(state: Dictionary, side: String, route: Dictionary, in
 			var unit: Dictionary = next.opening.units[id]
 			if str(unit.get("side", "")) == side and str(unit.get("hex", "")) == to \
 					and unit.get("combat") == true:
-				unit["disorganized"] = true
+				_disorganize(unit)
 	return Result.success(next)
 
 
@@ -1096,12 +1116,23 @@ static func _advance_combat(state: Dictionary, actor: String) -> Dictionary:
 static func _facts(unit: Dictionary, definitions: Dictionary, attacking: bool, terrain: String,
 		frozen: bool, supplied: bool) -> Dictionary:
 	var face := _face_stats(unit, definitions)
+	var factor := 0.0 if unit.get("mode") == "strat" else 1.0
 	return {"attacking": attacking, "terrain": terrain, "frozen": frozen, "supplied": supplied,
 		"enemyAntiTank": 0, "combatClass": str(unit.get("combatClass", "other")),
 		"strength": int(face.get("attack", unit.get("strength", 0))),
 		"printedRe": int(unit.get("printedRe", 0)), "stepsLost": int(unit.get("stepsLost", 0)),
 		"antiTank": int(unit.get("antiTank", 0)), "outOfSupply": unit.get("outOfSupply", false) == true,
-		"artilleryDivision": false, "attackFactor": 1.0, "defenseFactor": 1.0}
+		"artilleryDivision": false, "attackFactor": factor, "defenseFactor": factor}
+
+
+## OCS v4.3 §5.4：DG 替代原有模式标记，保留放置时的朝向。
+static func _disorganize(unit: Dictionary) -> void:
+	unit["disorganized"] = true
+	unit.erase("reserve")
+	unit.erase("exploit")
+	unit.erase("exploitRating")
+	if unit.get("mode") == "strat":
+		unit["mode"] = "move"
 
 
 static func _face_stats(unit: Dictionary, definitions: Dictionary) -> Dictionary:
@@ -1118,7 +1149,7 @@ static func _leader(ids: Array, units: Dictionary) -> String:
 	var rating := -1
 	for id: String in ids:
 		var unit: Dictionary = units.get(id, {})
-		var value := int(unit.get("actionRating", 0))
+		var value := CombatTerrain.combat_rating(unit)
 		if value > rating:
 			rating = value
 			best = id

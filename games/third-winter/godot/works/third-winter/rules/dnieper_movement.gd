@@ -7,13 +7,14 @@ extends RefCounted
 const Result := preload("res://scripts/core/result.gd")
 const TerrainCost := preload("res://works/third-winter/rules/terrain_cost.gd")
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
+const Reserve := preload("res://works/third-winter/rules/dnieper_reserve.gd")
 
 const TYPE_MOVE := "move-campaign-ground"
 const TYPE_MODE := "set-campaign-mode"
 const TYPE_END_BREAKOUT := "complete-campaign-breakout"
 const TYPE_END_MOVEMENT := "complete-campaign-ground-movement"
 const TYPE_END_PHASE := "complete-campaign-movement-phase"
-const MODES := ["combat", "move", "strat"]
+const MODES := ["combat", "move", "strat", "reserve"]
 
 
 ## OCS 2.2：反应阶段由非行动方行动，`cursor.phasing` 保持不变。
@@ -33,7 +34,7 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 	if kind == TYPE_END_BREAKOUT:
 		return _complete_breakout(state, actor)
 	if kind == TYPE_END_MOVEMENT:
-		return _complete_movement(state, actor)
+		return _complete_movement(state, actor, data)
 	if kind == TYPE_END_PHASE:
 		return _complete_phase(state, actor)
 	if kind == TYPE_MODE:
@@ -87,8 +88,9 @@ static func check_stack(state: Dictionary, actor: String, unit_ids: Array, path:
 	var first_hex := ""
 	var enemy_combat := {}
 	var to := ""
+	var units: Dictionary = state.get("opening", {}).get("units", {})
 	for unit_id: String in unit_ids:
-		var unit: Dictionary = state.get("opening", {}).get("units", {}).get(unit_id, {})
+		var unit: Dictionary = units.get(unit_id, {})
 		var hex := str(unit.get("hex", ""))
 		if first_hex == "":
 			first_hex = hex
@@ -101,6 +103,8 @@ static func check_stack(state: Dictionary, actor: String, unit_ids: Array, path:
 		to = str(checked.to)
 	if first_hex == "":
 		return _refuse("movement_unit", "请选择移动单位")
+	if Reserve.hexes(units, actor, unit_ids, to).size() > Reserve.marker_limit(data, actor):
+		return _refuse("movement_reserve_limit", "移动后的预备格数超过本方标记额度")
 	return {"ok": true, "to": to, "enemyCombat": enemy_combat}
 
 
@@ -184,7 +188,8 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 			return _refuse("movement_blocked", "敌方战斗算子阻挡移动")
 		if must_stop and not last:
 			return _refuse("movement_must_stop", "上一格已要求停下")
-		if mode == "strat" and zoc.has(to):
+		# OCS v4.3 §4.5b、§5.8a：友方抵消不解除战略模式的原始敌方 ZOC 限制。
+		if mode == "strat" and to in facts.enemyZoc:
 			return _refuse("movement_strategic_zoc", "战略模式不能进入敌方 ZOC")
 		var step: Variant = TerrainCost.campaign_ordinary_step_cost(graph, from, to, mobility, weather)
 		if step == null:
@@ -214,8 +219,7 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 		from = to
 	if mode == "strat":
 		var network := DnieperSupply.network_for(state, data, actor)
-		var trace_mobility := str(unit.get("traceDrawMobility", unit.get("mobility", "leg")))
-		if not network.has_trace(from, trace_mobility):
+		if not network.has_trace(from, _trace_mobility(unit)):
 			return _refuse("movement_strategic_trace", "战略模式必须在有补给 trace 的格结束移动")
 	return {"ok": true, "spent": spent, "to": from, "enemyCombat": enemy_combat}
 
@@ -252,13 +256,16 @@ static func movement_profile(unit: Dictionary, data: Dictionary, reaction: bool 
 static func mode_options(state: Dictionary, data: Dictionary, side: String, unit_id: String) -> Array:
 	var rows := []
 	for target: String in MODES:
-		var verdict := _mode_check(state, data, side, unit_id, target)
-		if bool(verdict.get("ok", false)) and target != str(verdict.get("current", "")):
-			rows.append({"mode": target, "label": _mode_label(target)})
+		var faces := ["combat", "move"] if target == "reserve" else [""]
+		for face: String in faces:
+			var verdict := _mode_check(state, data, side, unit_id, target, face)
+			if bool(verdict.get("ok", false)) and target != str(verdict.get("current", "")):
+				rows.append({"mode": target, "orientation": face, "label": _mode_label(target, face)})
 	return rows
 
 
-static func _mode_check(state: Dictionary, data: Dictionary, side: String, unit_id: String, target: String) -> Dictionary:
+static func _mode_check(state: Dictionary, data: Dictionary, side: String, unit_id: String,
+		target: String, orientation := "") -> Dictionary:
 	if not (target in MODES):
 		return {"ok": false, "errorCode": "movement_mode", "message": "未知的地面模式"}
 	var cursor: Dictionary = state.get("cursor", {})
@@ -274,7 +281,9 @@ static func _mode_check(state: Dictionary, data: Dictionary, side: String, unit_
 		return {"ok": false, "errorCode": "movement_unit", "message": "找不到该地面单位"}
 	if unit.get("combat", false) != true or not (str(unit.get("kind", "")) in ["land", "hq"]):
 		return {"ok": false, "errorCode": "movement_unit", "message": "该单位不是地面战斗单位"}
-	var current := str(unit.get("mode", "combat"))
+	if str(unit.get("hex", "")) == "":
+		return _refuse("movement_unit", "只能切换在图单位的模式")
+	var current := "reserve" if unit.has("reserve") else str(unit.get("mode", "combat"))
 	if target == current:
 		return {"ok": true, "current": current}
 	var progress: Dictionary = state.get("groundMovement", {})
@@ -285,17 +294,22 @@ static func _mode_check(state: Dictionary, data: Dictionary, side: String, unit_
 		return {"ok": false, "errorCode": "movement_mode_moved", "message": "已移动的单位不能再切换模式"}
 	var definitions: Dictionary = data.get("view", {}).get("catalog", {}).get("definitions", {})
 	var definition: Dictionary = definitions.get(str(unit.get("definition", "")), {})
-	var profile_key := "moveFaceProfile" if target in ["move", "strat"] else "moveProfile"
+	var face := orientation if target == "reserve" else ("move" if target in ["move", "strat"] else "combat")
+	if face not in ["combat", "move"]:
+		return _refuse("movement_mode_face", "请选择预备单位的战斗面或移动面")
+	var profile_key := "moveFaceProfile" if face == "move" else "moveProfile"
 	if not definition.has(profile_key):
 		return {"ok": false, "errorCode": "movement_mode_face", "message": "该单位没有对应的模式面"}
-	if target == "strat":
+	if target in ["strat", "reserve"]:
 		if unit.get("disorganized", false) == true:
-			return {"ok": false, "errorCode": "movement_mode_disorganized", "message": "混乱单位不能进入战略模式"}
-		var facts := DnieperSupply.facts(data, side)
-		if (facts.unnegatedEnemyZoc as Array).has(str(unit.get("hex", ""))):
-			return {"ok": false, "errorCode": "movement_mode_zoc", "message": "敌方 ZOC 内不能进入战略模式"}
+			return _refuse("movement_mode_disorganized", "混乱单位不能进入战略或预备模式")
+		var facts := DnieperSupply.facts(data, side, units, state.get("opening", {}).get("hexControl", {}))
+		if str(unit.hex) in facts.enemyZoc:
+			return _refuse("movement_mode_zoc", "敌方 ZOC 内不能进入战略或预备模式")
+	if target == "reserve" and not Reserve.can_add(units, data, side, str(unit.hex)):
+		return _refuse("movement_reserve_limit", "本方预备标记已用完")
 	var probe := unit.duplicate(true)
-	probe["mode"] = target
+	_apply_mode(probe, target, face)
 	var profile := movement_profile(probe, data)
 	if not bool(profile.get("ok", false)):
 		return {"ok": false, "errorCode": "movement_mode_allowance", "message": "该模式没有可用移动力"}
@@ -305,20 +319,45 @@ static func _mode_check(state: Dictionary, data: Dictionary, side: String, unit_
 static func _set_mode(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
 	var unit_id := str(action.get("unitId", ""))
 	var target := str(action.get("mode", ""))
-	var verdict := _mode_check(state, data, actor, unit_id, target)
+	var orientation := str(action.get("orientation", ""))
+	var verdict := _mode_check(state, data, actor, unit_id, target, orientation)
 	if not bool(verdict.get("ok", false)):
 		return Result.failure(str(verdict.get("errorCode", "movement_mode")), str(verdict.get("message", "模式切换失败")))
 	var next := state.duplicate(true)
-	next["opening"]["units"][unit_id]["mode"] = target
+	if target == str(verdict.current):
+		return Result.success(next)
+	_apply_mode(next.opening.units[unit_id], target, orientation)
+	if target == "strat":
+		var movement: Dictionary = next.get("groundMovement", {})
+		var entered: Array = movement.get("enteredStrategic", [])
+		if not entered.has(unit_id):
+			entered.append(unit_id)
+		movement["enteredStrategic"] = entered
+		next["groundMovement"] = movement
 	return Result.success(next)
 
 
-static func _mode_label(mode: String) -> String:
+static func _apply_mode(unit: Dictionary, mode: String, orientation: String) -> void:
+	if mode == "reserve":
+		unit["mode"] = orientation
+		unit["reserve"] = true
+		return
+	unit["mode"] = mode
+	unit.erase("reserve")
+
+
+static func _trace_mobility(unit: Dictionary) -> String:
+	return str(unit.get("traceDrawMobility", unit.get("mobility", "leg")))
+
+
+static func _mode_label(mode: String, orientation: String = "") -> String:
 	match mode:
 		"move":
 			return "切换移动面（5.4）"
 		"strat":
 			return "进入战略模式（5.8）"
+		"reserve":
+			return "进入预备（移动面）" if orientation == "move" else "进入预备（战斗面）"
 		_:
 			return "切换战斗面（5.4）"
 
@@ -342,12 +381,23 @@ static func _complete_breakout(state: Dictionary, actor: String) -> Dictionary:
 
 
 ## 6.0：结束移动段进入炮击准备。炮击本身与战斗仍未迁移。
-static func _complete_movement(state: Dictionary, actor: String) -> Dictionary:
+static func _complete_movement(state: Dictionary, actor: String, data: Dictionary) -> Dictionary:
 	var cursor: Dictionary = state.get("cursor", {})
 	if str(cursor.get("phase", "")) != "movement" or str(cursor.get("phasing", "")) != actor:
 		return Result.failure("movement_wrong_side", "只有当前行动方可以结束移动段")
 	if str(state.get("movementSegment", "")) != "movement":
 		return Result.failure("movement_segment_closed", "当前不是普通移动段")
+	var units: Dictionary = state.get("opening", {}).get("units", {})
+	var progress: Dictionary = state.get("groundMovement", {})
+	var network: RefCounted
+	for id: String in progress.get("enteredStrategic", []):
+		var unit: Dictionary = units.get(id, {})
+		if unit.get("mode") != "strat" or id in progress.get("moved", []):
+			continue
+		if network == null:
+			network = DnieperSupply.network_for(state, data, actor)
+		if not network.has_trace(str(unit.get("hex", "")), _trace_mobility(unit)):
+			return Result.failure("movement_strategic_trace", "新切换战略模式的单位必须在有追溯补给的格结束移动")
 	var next: Dictionary = state.duplicate(true)
 	next.movementSegment = "barrage"
 	return Result.success(next)

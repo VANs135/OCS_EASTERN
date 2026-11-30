@@ -5,6 +5,7 @@ extends RefCounted
 ## 双方各自完成后进入回合前天气判定。
 
 const Result := preload("res://scripts/core/result.gd")
+const Reserve := preload("res://works/third-winter/rules/dnieper_reserve.gd")
 
 const TYPE_MARK := "mark-campaign-reserve"
 const TYPE_UNMARK := "unmark-campaign-reserve"
@@ -29,20 +30,11 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 
 
 static func marker_limit(data: Dictionary, side: String) -> int:
-	var scenario_value: Variant = data.get("view", {}).get("scenario")
-	var scenario: Dictionary = scenario_value if scenario_value is Dictionary else {}
-	var limits_value: Variant = scenario.get("reserveMarkers")
-	var limits: Dictionary = limits_value if limits_value is Dictionary else {}
-	return int(limits.get(side, 8))
+	return Reserve.marker_limit(data, side)
 
 
 static func reserve_hexes(units: Dictionary, side: String) -> Dictionary:
-	var hexes := {}
-	for id: String in units:
-		var unit: Dictionary = units[id]
-		if str(unit.get("side", "")) == side and unit.has("reserve"):
-			hexes[str(unit.get("hex", ""))] = true
-	return hexes
+	return Reserve.hexes(units, side)
 
 
 ## 初设预备的合格性：本方地面战斗算子、未 DG、不与敌方攻击能力单位相邻（OCS 3.x 初设）。
@@ -88,7 +80,7 @@ static func _mark(state: Dictionary, actor: String, action: Dictionary, data: Di
 	var units: Dictionary = state.get("opening", {}).get("units", {})
 	if units[unit_id].has("reserve"):
 		return Result.success(state.duplicate(true))
-	if reserve_hexes(units, side).size() >= marker_limit(data, side):
+	if not Reserve.can_add(units, data, side, str(units[unit_id].hex)):
 		return Result.failure("campaign_setup_reserve_limit",
 			"本方预备标记已用完（%d）" % marker_limit(data, side))
 	var next: Dictionary = state.duplicate(true)

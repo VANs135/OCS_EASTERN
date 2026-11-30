@@ -5,6 +5,7 @@ extends RefCounted
 const ScorpionData := preload("res://scripts/data/scorpion_opening_data.gd")
 const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaign.gd")
 const DnieperSetup := preload("res://works/third-winter/rules/dnieper_setup.gd")
+const Reserve := preload("res://works/third-winter/rules/dnieper_reserve.gd")
 const DnieperReaction := preload("res://works/third-winter/rules/dnieper_reaction.gd")
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
 const DnieperView := preload("res://scripts/view/dnieper_view.gd")
@@ -25,6 +26,7 @@ static func run(ctx: Dictionary) -> void:
 		"剧本 1 预备标记上限 轴心 8 / 苏军 10")
 	_check_setup(ctx, data)
 	_check_reaction(ctx, data)
+	_check_split_pool(ctx, data)
 
 
 static func _check_setup(ctx: Dictionary, data: Dictionary) -> void:
@@ -152,6 +154,61 @@ static func _eligible(data: Dictionary, side: String) -> Array:
 			ids.append(id)
 	ids.sort()
 	return ids
+
+
+static func _check_split_pool(ctx: Dictionary, data: Dictionary) -> void:
+	var expect: Callable = ctx.expect
+	var record: Dictionary = DnieperCampaign.create_record(data.opening, 7.0).value
+	record.state.cursor = {"phase": "reaction", "phasing": "axis", "first": "axis"}
+	record.state.lateTurnSegment = "movement"
+	var candidate := _find_move(record.state, data, "soviet")
+	expect.call(not candidate.is_empty(), "找到预备最小移动的相邻格")
+	if candidate.is_empty():
+		return
+	var template: Dictionary = record.state.opening.units[candidate.unitId]
+	var units := {}
+	for index in range(5):
+		units["reserve-test:%d" % index] = template.duplicate(true)
+	record.state.opening.units = units
+	record.state.cursor = {"phase": "movement", "phasing": "soviet", "first": "soviet"}
+	record.state.movementSegment = "movement"
+	var capped := data.duplicate()
+	capped["view"] = data.view.duplicate()
+	capped.view["scenario"] = data.view.scenario.duplicate()
+	capped.view.scenario["reserveMarkers"] = {"soviet": 1}
+	for index in range(3):
+		var marked := _submit(record, capped, {"type": "set-campaign-mode",
+			"unitId": "reserve-test:%d" % index, "mode": "reserve", "orientation": "combat"})
+		expect.call(marked.ok, marked.get("errorMessage", "同格追加预备不占用新额度"))
+		if not marked.ok:
+			return
+		record = marked.value.record
+	expect.call(Reserve.hexes(record.state.opening.units, "soviet").size() == 1,
+		"同格五枚中只有三枚预备，三枚共用一标记")
+	var move := {"type": "move-campaign-ground", "unitId": "reserve-test:0", "path": [candidate.hex]}
+	var blocked := _submit(record, capped, move)
+	expect.call(not blocked.ok and blocked.errorCode == "movement_reserve_limit"
+		and str(record.state.opening.units["reserve-test:0"].hex) == str(template.hex),
+		"额满时拆堆拒绝，盘面原地")
+	capped.view.scenario.reserveMarkers.soviet = 2
+	var moved := _submit(record, capped, move)
+	expect.call(moved.ok, moved.get("errorMessage", "有额度时可以按最小移动拆开"))
+	if not moved.ok:
+		return
+	record = moved.value.record
+	expect.call(Reserve.hexes(record.state.opening.units, "soviet").size() == 2,
+		"拆开为两个预备格，占两枚")
+	record.state.cursor = {"phase": "reaction", "phasing": "axis", "first": "axis"}
+	record.state.lateTurnSegment = "movement"
+	for entry: Array in [[1, 2], [2, 1], [0, 0]]:
+		var released := _submit(record, capped, {"type": "release-campaign-reserve",
+			"unitId": "reserve-test:%d" % entry[0]})
+		expect.call(released.ok, released.get("errorMessage", "反应逐枚释放预备"))
+		if not released.ok:
+			return
+		record = released.value.record
+		expect.call(Reserve.hexes(record.state.opening.units, "soviet").size() == entry[1],
+			"局部释放保留该格标记，仅在最后一枚释放后归还")
 
 
 static func _find_move(state: Dictionary, data: Dictionary, side: String) -> Dictionary:

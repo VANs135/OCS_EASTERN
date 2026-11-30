@@ -15,6 +15,7 @@ const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movemen
 const DnieperSupplyStage := preload("res://works/third-winter/rules/dnieper_supply_stage.gd")
 const DnieperRebuild := preload("res://works/third-winter/rules/dnieper_rebuild.gd")
 const RebuildView := preload("res://scripts/view/dnieper_rebuild_view.gd")
+const Reserve := preload("res://works/third-winter/rules/dnieper_reserve.gd")
 
 
 static func project(record: Dictionary, selection: Dictionary, data: Dictionary, viewer: String) -> Dictionary:
@@ -57,6 +58,7 @@ static func project(record: Dictionary, selection: Dictionary, data: Dictionary,
 		"actions": _actions(record, data, selection, viewer, rebuild), "menu": [],
 		"ended": cursor.get("phase") == "ended", "victory": state.get("victory"),
 		"rebuild": rebuild,
+		"reserveMarkers": Reserve.balance(state.get("opening", {}).get("units", {}), data),
 		"transportStock": [], "breakdownStock": [], "frame": frame,
 	}
 
@@ -91,10 +93,12 @@ static func _roster(state: Dictionary, data: Dictionary, viewer: String) -> Arra
 			continue
 		var definition: Dictionary = definitions.get(str(unit.get("definition", "")), {})
 		var profile := DnieperMovement.movement_profile(unit, data)
+		var strategic: bool = unit.get("mode") == "strat"
 		rows.append({
 			"id": id, "unitId": id, "label": str(definition.get("name", id)),
 			"hex": str(unit.get("hex", "")), "kind": str(unit.get("kind", "")),
-			"side": str(unit.get("side", viewer)), "strength": unit.get("strength"), "actionRating": unit.get("actionRating"),
+			"side": str(unit.get("side", viewer)), "strength": 0 if strategic else unit.get("strength"),
+			"actionRating": 0 if strategic else unit.get("actionRating"),
 			"mobility": str(profile.get("mobility", "leg")), "allowance": profile.get("allowance"),
 			"mode": str(profile.get("mode", "combat")),
 			"fueled": unit.get("fueled") == true, "moved": moved.has(id),
@@ -387,9 +391,11 @@ static func _mode_actions(state: Dictionary, data: Dictionary, side: String, sel
 	var rows := []
 	for option: Dictionary in DnieperMovement.mode_options(state, data, side, unit_id):
 		var mode := str(option.get("mode", ""))
-		rows.append({"key": "action:%d:mode:%s:%s" % [revision, unit_id, mode],
+		var orientation := str(option.get("orientation", ""))
+		var suffix := mode if orientation == "" else "%s-%s" % [mode, orientation]
+		rows.append({"key": "action:%d:mode:%s:%s" % [revision, unit_id, suffix],
 			"label": str(option.get("label", mode)),
-			"actions": [{"type": "set-campaign-mode", "unitId": unit_id, "mode": mode}]})
+			"actions": [{"type": "set-campaign-mode", "unitId": unit_id, "mode": mode, "orientation": orientation}]})
 	return rows
 
 

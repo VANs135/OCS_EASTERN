@@ -90,14 +90,17 @@ static func combat_rating(unit: Dictionary) -> int:
 ## scorpion-mode-face.ts scorpionGroundMode：把盘上算子标记折成 GroundModeState。
 static func _ground_state(unit: Dictionary) -> Dictionary:
 	var marker: Variant = null
+	var native_mode := str(unit.get("mode", "combat"))
 	if unit.get("disorganized", false) == true:
 		marker = "dg"
+	elif native_mode == "strat":
+		marker = "strat"
 	elif unit.get("reserve", false) == true:
 		marker = "reserve"
 	elif unit.get("exploit", false) == true:
 		marker = "exploit"
 	return {
-		"face": "move" if unit.get("moveMode", false) == true else "combat",
+		"face": "move" if unit.get("moveMode", false) == true or native_mode in ["move", "strat"] else "combat",
 		"marker": marker,
 		"released": unit.get("released", false) == true,
 	}

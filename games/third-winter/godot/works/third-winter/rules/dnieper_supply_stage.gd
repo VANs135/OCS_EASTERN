@@ -348,6 +348,7 @@ static func _check_attrition(state: Dictionary, window: Dictionary, pos: Diction
 		for id: String in ids:
 			var unit: Dictionary = pos.units[id]
 			steps += int(unit.steps)
+			# OCS v4.3 §12.8c、§5.8：损耗忽略 DG 的 AR 修正，战略模式 AR 仍为 0。
 			var unit_rating := 0 if str(unit.mode) == "strat" else int(unit.rating)
 			rating = maxi(rating, unit_rating)
 		var losses := attrition_loss(steps, rating, int(faces[0]), int(faces[1]))

@@ -17,7 +17,7 @@ const KHERSON_EAST := "D15.3"
 static func projects_zoc(unit: Dictionary) -> bool:
 	if unit.get("attackCapable") != true or unit.get("outOfSupply") == true:
 		return false
-	if unit.get("moveMode") == true:
+	if unit.get("moveMode") == true or str(unit.get("mode", "combat")) != "combat":
 		return false
 	return unit.get("disorganized") != true and unit.get("reserve") != true
 
@@ -106,6 +106,7 @@ static func facts(data: Dictionary, side: String, units_override: Variant = null
 		"sources": sources,
 		"controlled": controlled,
 		"enemyCombat": _keys(enemy_combat),
+		"enemyZoc": _keys(enemy_zoc),
 		"unnegatedEnemyZoc": _keys(unnegated),
 		"headquarters": headquarters,
 		"extenders": [],

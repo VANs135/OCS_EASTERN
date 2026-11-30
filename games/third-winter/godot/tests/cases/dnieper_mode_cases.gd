@@ -9,6 +9,8 @@ const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaig
 const DnieperFuel := preload("res://works/third-winter/rules/dnieper_fuel.gd")
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
 const DnieperView := preload("res://scripts/view/dnieper_view.gd")
+const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
+const CombatTerrain := preload("res://works/third-winter/rules/combat_terrain.gd")
 
 const SCENARIO := "01-dnepr-battles"
 const BUNDLE_REL := "../../../dist/godot/01-opening-data.json"
@@ -55,6 +57,9 @@ static func run(ctx: Dictionary) -> void:
 		record = strat.value.record
 		var strat_profile := DnieperMovement.movement_profile(record.state.opening.units[UNIT], data)
 		expect.call(is_equal_approx(float(strat_profile.allowance), 28.0), "战略模式 MA 为移动面 2 倍")
+		var strategic_unit: Dictionary = record.state.opening.units[UNIT]
+		expect.call(CombatTerrain.combat_rating(strategic_unit) == 0 and not DnieperSupply.projects_zoc(strategic_unit),
+			"战略行动值为零且不投射 ZOC")
 
 	# 付油后：移动面 14 足以走到 D55.15；切回战斗面 6 不够。
 	var move_record := _fueled(data, UNIT)
@@ -87,15 +92,16 @@ static func run(ctx: Dictionary) -> void:
 	expect.call(not off_trace.ok and off_trace.errorCode == "movement_strategic_trace",
 		"战略模式不能在无 trace 格结束")
 
-	# 战略模式不能进入敌方 ZOC：单位 84 在 D48.24，邻格 D47.25 是敌方 ZOC 且无敌军战斗算子。
+	# 01 实图中 D48.24 与 D47.25 都受原始敌方 ZOC。前者有友军抵消。
 	var zoc_record := _fueled(data, ZOC_UNIT)
 	var to_zoc_strat := _switch(zoc_record, data, ZOC_UNIT, "strat")
-	expect.call(to_zoc_strat.ok, "ZOC 外可进入战略模式")
-	if to_zoc_strat.ok:
-		zoc_record = to_zoc_strat.value.record
-		var into_zoc := DnieperMovement.check(zoc_record.state, "soviet", ZOC_UNIT, [ZOC_HEX], data)
-		expect.call(not into_zoc.ok and into_zoc.errorCode == "movement_strategic_zoc",
-			"战略模式进入敌方 ZOC 被拒")
+	expect.call(not to_zoc_strat.ok and to_zoc_strat.errorCode == "movement_mode_zoc",
+		"友军抵消的原始敌方 ZOC 仍不能切入战略模式")
+	# OCS v4.3 §5.8a：敌人后来走到相邻格时，已有战略模式仍在，但不能再进入敌方 ZOC 格。
+	zoc_record.state.opening.units[ZOC_UNIT]["mode"] = "strat"
+	var into_zoc := DnieperMovement.check(zoc_record.state, "soviet", ZOC_UNIT, [ZOC_HEX], data)
+	expect.call(not into_zoc.ok and into_zoc.errorCode == "movement_strategic_zoc",
+		"已在战略模式时也不能走入另一个敌方 ZOC 格")
 	var in_zoc := _record(data)
 	in_zoc.state.opening.units[ZOC_UNIT].hex = ZOC_HEX
 	var bad_switch := _switch(in_zoc, data, ZOC_UNIT, "strat")
@@ -126,7 +132,7 @@ static func run(ctx: Dictionary) -> void:
 		if not (row.get("actions", []) as Array).is_empty() \
 				and str(row.actions[0].get("type", "")) == "set-campaign-mode":
 			mode_rows += 1
-	expect.call(mode_rows == 2, "选中战斗面单位时侧栏列出移动/战略两种切换")
+	expect.call(mode_rows == 4, "选中战斗面单位时列出移动、战略及两面预备")
 	expect.call(_roster_allowance(view, UNIT) == 6.0, "侧栏投战斗面 MA=6")
 
 	var started := LocalSession.open(data, 9.0)
