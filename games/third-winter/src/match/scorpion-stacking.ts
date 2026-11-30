@@ -1,5 +1,6 @@
 import type { Side } from '@ocs-eastern/series/state-types'
 import { actingSide } from '@ocs-eastern/series/turn'
+import { COMBAT_RE_LIMIT, overstacked } from '@ocs-eastern/series/stacking'
 import { scorpionHexId } from '../import/hex-id.ts'
 import { applyScorpionCombatLosses } from './scorpion-combat-losses.ts'
 import type { ScorpionInPlay } from './scorpion-session.ts'
@@ -7,7 +8,7 @@ import type { ReinforcementBoard } from './scorpion-reinforcement-state.ts'
 import type { ScorpionSetupAssets } from './scorpion-setup.ts'
 import type { SupplyRailBoard } from './scorpion-supply-position.ts'
 
-const limit = 10
+const limit = COMBAT_RE_LIMIT
 const stackingRe = (unit: ScorpionInPlay['units'][string]) => unit.combat ? unit.printedRe - unit.stepsLost : 0
 
 export type SettleScorpionStacking = { type: 'settle-stacking'; hex: string; unitIds: readonly string[] }
@@ -31,7 +32,7 @@ export function scorpionOverstackedHexes(state: Readonly<ScorpionInPlay>, side: 
     if (re > 0) stack.candidates.push({ unitId, re })
     hexes.set(unit.hex, stack)
   }
-  return [...hexes.values()].filter((stack) => stack.re > limit)
+  return [...hexes.values()].filter((stack) => overstacked(stack.re))
 }
 
 export function scorpionStackingChoices(state: Readonly<ScorpionInPlay>, side: Side, exempt?: ReadonlySet<string>) {
@@ -48,7 +49,7 @@ export function assertScorpionPhaseStacking(state: Readonly<ScorpionInPlay>, sid
 
 export function assertScorpionStacking(state: Readonly<ScorpionInPlay>, hex: string) {
   const re = Object.values(state.units).reduce((sum, unit) => sum + (unit.hex === hex ? stackingRe(unit) : 0), 0)
-  if (re > limit) throw new Error('Position exceeds stacking limit')
+  if (overstacked(re)) throw new Error('Position exceeds stacking limit')
 }
 
 export function settleScorpionStacking(state: Readonly<ScorpionInPlay>, side: Side, action: SettleScorpionStacking,
