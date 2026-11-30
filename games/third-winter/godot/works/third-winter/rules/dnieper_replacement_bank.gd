@@ -45,6 +45,7 @@ static func spend(state: Dictionary, side: String, payment: Dictionary) -> void:
 		"eq":
 			key = "eq%d" % int(payment.eqAr)
 	pool[key] = int(pool[key]) - int(payment.amount)
+	pool.pax -= int(payment.get("paxAmount", 0))
 	_publish(state, pools)
 
 

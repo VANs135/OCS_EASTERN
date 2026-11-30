@@ -48,6 +48,8 @@ static func actions(options: Dictionary, state: Dictionary, data: Dictionary,
 			if point == "eq":
 				action["eqAr"] = payment.eqAr
 				cost += " AR%d" % payment.eqAr
+				if int(payment.get("paxAmount", 0)) > 0:
+					cost += " + %d Pax" % payment.paxAmount
 			var label := "重建 %d 步 · %s" % [payment.stepsToRestore, cost]
 			_append_sites(rows, revision, label, action, choice, hex)
 		break

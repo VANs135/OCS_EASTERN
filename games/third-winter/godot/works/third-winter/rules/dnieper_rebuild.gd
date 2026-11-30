@@ -306,6 +306,9 @@ static func _payment(point: String, costs: Dictionary, profile: Dictionary, step
 		balance: Dictionary, in_dead_pile: bool) -> Dictionary:
 	var per_step := bool(costs.get("perStep", false))
 	var multiplier := steps if per_step else 1
+	var mixed := int(costs.get("pax", 0)) > 0 and int(costs.get("eq", 0)) > 0
+	if mixed and point != "eq":
+		return _fail("campaign_rebuild_mixed_payment", "该重建表条目要求同时支付 Eq 与 Pax")
 	match point:
 		"pax":
 			var need := int(costs.get("pax", 0)) * multiplier
@@ -343,7 +346,10 @@ static func _payment(point: String, costs: Dictionary, profile: Dictionary, step
 				return _fail("campaign_rebuild_eq_ar", "Eq 的 AR 低于该单位印刷 AR")
 			if balance.eq.count(eq_ar) < eq_need:
 				return _fail("campaign_rebuild_insufficient_points", "Eq 点数不足")
-			return _ok({"point": "eq", "amount": eq_need, "eqAr": eq_ar})
+			var pax_need := int(costs.get("pax", 0)) * multiplier
+			if int(balance.pax) < pax_need:
+				return _fail("campaign_rebuild_insufficient_points", "组合重建所需的 Pax 不足")
+			return _ok({"point": "eq", "amount": eq_need, "eqAr": eq_ar, "paxAmount": pax_need})
 		_:
 			return _fail("campaign_rebuild_unknown_point", "未知的重建点数类型")
 
@@ -529,7 +535,7 @@ static func _points(profile: Dictionary) -> Array:
 	if not (cost is Dictionary):
 		return ["pax", "eq", "air", "ally"]
 	var points: Array = []
-	if int((cost as Dictionary).get("pax", 0)) > 0:
+	if int(cost.get("pax", 0)) > 0 and int(cost.get("eq", 0)) <= 0:
 		points.append("pax")
 		if bool(profile.get("allyEligible", false)):
 			points.append("ally")

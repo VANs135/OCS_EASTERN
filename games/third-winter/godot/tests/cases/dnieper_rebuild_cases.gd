@@ -64,6 +64,7 @@ static func run(ctx: Dictionary) -> void:
 	_check_consolidation(expect, data)
 	_check_wired_window(expect, data)
 	_check_hq_recovery(expect, data)
+	_check_mixed_payment(expect, data)
 
 
 static func _check_wired_window(expect: Callable, data: Dictionary) -> void:
@@ -144,6 +145,44 @@ static func _check_hq_recovery(expect: Callable, data: Dictionary) -> void:
 		expect.call(after.opening.units[id].hex == destination and after.opening.units[id].currentRe == 1
 			and after.hqRecoveries.is_empty() and after.reinforcement.window == state.reinforcement.window,
 			"HQ 满步回图，消费恢复记录且不占补员点")
+
+
+static func _check_mixed_payment(expect: Callable, data: Dictionary) -> void:
+	var record := _record(data, "soviet")
+	var state: Dictionary = record.state
+	var id := _find_unit(data, state, "soviet", "Mech Bde")
+	expect.call(id != "", "找到苏军机械化步兵旅组合成本行")
+	if id == "":
+		return
+	_kill(state, id)
+	var award: Dictionary = state.reinforcement.window.replacementAward
+	award.eq = [5]
+	award.pax = 0
+	var action := {"type": "rebuild-campaign-unit", "counterId": id, "point": "eq", "eqAr": 5,
+		"destination": {"kind": "rvgk", "key": "RVGK-1"}}
+	var command := {"id": "rebuild-mixed", "expectedRevision": 0, "action": action}
+	var incomplete := DnieperCampaign.submit(record, "soviet", command, data)
+	expect.call(not incomplete.ok and incomplete.errorCode == "campaign_rebuild_insufficient_points"
+		and ReplacementBank.available(state, "soviet").eq == [5], "缺 Pax 时拒绝，Eq 保留")
+	award.pax = 1
+	var view := DnieperView.project(record, {"unitId": id}, data, "soviet")
+	var costs_shown := false
+	for row: Dictionary in view.actions:
+		if str(row.label).contains("Eq AR5 + 1 Pax"):
+			costs_shown = true
+	expect.call(costs_shown, "组合重建在视图同时显示 Eq 与 Pax")
+	action.point = "pax"
+	var pax_only := DnieperCampaign.submit(record, "soviet", command, data)
+	expect.call(not pax_only.ok and pax_only.errorCode == "campaign_rebuild_mixed_payment",
+		"拒绝只支付 Pax")
+	action.point = "eq"
+	var restored := DnieperCampaign.submit(record, "soviet", command, data)
+	expect.call(restored.ok, restored.get("errorMessage", "组合成本允许重建"))
+	if restored.ok:
+		var after: Dictionary = restored.value.record.state
+		var balance := ReplacementBank.available(after, "soviet")
+		expect.call(balance.pax == 0 and balance.eq.is_empty() and after.opening.units[id].rvgkBox == "RVGK-1",
+			"同一命令扣除两种点数并完成落位")
 
 
 ## TTW 1.7a / OCS 13.5：Pax 按步、Eq 按 AR、死堆落位、图上缩编原地恢复。

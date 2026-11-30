@@ -78,7 +78,7 @@ function classify(summary, raw, nation) {
     if (/Katy|Werfer/i.test(name)) return { cost: { sr: 1 }, special: 'artillery' }
     if (/Mort Bde/i.test(name)) return { cost: { sr: 1 }, special: 'artillery' }
     if (/Mort Rgt/i.test(name)) {
-      return raw?.formation ? { cost: { eq: 1, pax: 1 }, special: null }
+      return raw?.formation ? { cost: { eq: 1 }, special: 'artillery' }
         : { cost: { sr: 1 }, special: 'artillery' }
     }
     if (/Arty Div/i.test(name)) return { cost: { sr: 1 }, special: 'artillery' }
@@ -95,6 +95,11 @@ function classify(summary, raw, nation) {
     if (nation !== 'Sov' && /MC|Motorcycle|Krd/i.test(name)) return { cost: { pax: 2 }, special: null }
     return { cost: { eq: 1 }, special: null }
   }
+  // TTW SR §1.7a requires both costs listed in the Axis and Soviet Player Booklets, p.3.
+  if ((nation === 'Ge' && /\bPG Rgt\b/i.test(name)) ||
+      (nation === 'Sov' && /\bMech (?:Inf )?Bde\b/i.test(name))) {
+    return { cost: { eq: 1, pax: 1 }, special: null }
+  }
   if (category === 'armor') return { cost: { eq: 1 }, special: null }
   if (category === 'cav') return { cost: { pax: 2 }, special: null }
   if (category === 'mtn') {
@@ -102,7 +107,6 @@ function classify(summary, raw, nation) {
       : { cost: { eq: 1 }, special: null }
   }
   if (category === 'mech') {
-    if (/PG Rgt/i.test(name)) return { cost: { eq: 1, pax: 1 }, special: null }
     if (/Mech Bde/i.test(name)) return { cost: { eq: 1 }, special: null }
     // Axis row is "2x Pax per step"; Soviet row is a flat "2x Pax" Motorized Infantry Bde.
     if (/Mot Inf Rgt/i.test(name)) return { cost: { pax: 2, perStep: true }, special: null }
