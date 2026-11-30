@@ -39,6 +39,46 @@ export const SERIES_CAPABILITIES = {
     window: '补给阶段断补损耗',
     module: 'attrition',
   },
+  'naval.ships': {
+    source: 'OCS v4.3 §18.1',
+    window: '海军移动与堆叠',
+    module: 'naval/ships',
+  },
+  'naval.carriers': {
+    source: 'OCS v4.3 §18.2',
+    window: '航母整备与炮击限制',
+    module: 'naval/carriers',
+  },
+  'naval.combat': {
+    source: 'OCS v4.3 §18.3',
+    window: '海军轰炸、反舰与舰船 AA',
+    module: 'naval/combat',
+  },
+  'naval.landing-craft': {
+    source: 'OCS v4.3 §18.4',
+    window: '登陆艇装载、DUKW 与 LST 港口',
+    module: 'naval/landing-craft',
+  },
+  'naval.amphibious': {
+    source: 'OCS v4.3 §18.5',
+    window: '两栖登陆与 ALT',
+    module: 'naval/amphibious',
+  },
+  'naval.beach-assault': {
+    source: 'OCS v4.3 §18.6',
+    window: '滩头突击结算',
+    module: 'naval/beach-assault',
+  },
+  'naval.ports': {
+    source: 'OCS v4.3 §19.0a–e',
+    window: '港口容量、伤害、修理与补给源',
+    module: 'naval/ports',
+  },
+  'naval.sealift': {
+    source: 'OCS v4.3 §19.0f',
+    window: '海运容量与两港限制',
+    module: 'naval/sealift',
+  },
 } as const satisfies Record<string, SeriesCapability>
 
 export type SeriesCapabilityId = keyof typeof SERIES_CAPABILITIES

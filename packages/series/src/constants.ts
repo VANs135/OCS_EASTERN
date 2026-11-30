@@ -37,6 +37,29 @@ export const SERIES_CONSTANTS = {
   'airbase.buildCostTokens': { value: AIRBASE_BUILD_COST_TOKENS, rule: 'OCS v4.3 §15.2–15.4' },
   'airbase.buildOnStripCostTokens': { value: AIRBASE_BUILD_ON_STRIP_COST_TOKENS, rule: 'OCS v4.3 §15.2–15.4' },
   'airbase.stripBuildCostTokens': { value: AIRSTRIP_BUILD_COST_TOKENS, rule: 'OCS v4.3 §15.2–15.4' },
+  // §18.1f：普通舰 20 格／阶段，慢速 10 格；受损单舰转 10，多舰保持原速。
+  'naval.speed.fast': { value: 20, rule: 'OCS v4.3 §18.1f' },
+  'naval.speed.slow': { value: 10, rule: 'OCS v4.3 §18.1f' },
+  'naval.speed.damagedSingle': { value: 10, rule: 'OCS v4.3 §18.1f' },
+  // §18.4b：登陆艇慢速 10 格，DUKW 8 格。
+  'naval.speed.dukw': { value: 8, rule: 'OCS v4.3 §18.4b' },
+  // §18.1e：每格 1MP。
+  'naval.stepMp': { value: 1, rule: 'OCS v4.3 §18.1e' },
+  // §18.2b：受损航母只整备 2 架。
+  'naval.carrier.damagedRefit': { value: 2, rule: 'OCS v4.3 §18.2b' },
+  // §18.4f：LST 港口印刷容量 1SP。
+  'naval.lstPort.capacitySp': { value: 1, rule: 'OCS v4.3 §18.4f' },
+  // §18.4e：登陆艇 → 运输点时剩余 MA ×3。
+  'naval.dukw.formMultiplier': { value: 3, rule: 'OCS v4.3 §18.4e' },
+  // §18.6a：滩头突击攻击单位总 RE 上限 3；虚拟格边地形 ×1/2。
+  'naval.beachAssault.reLimit': { value: 3, rule: 'OCS v4.3 §18.6a' },
+  'naval.beachAssault.virtualFactor': { value: 0.5, rule: 'OCS v4.3 §18.6a' },
+  // §18.5h：ALT 登陆后移动 1/2 MA。
+  'naval.postLanding.movementFactor': { value: 0.5, rule: 'OCS v4.3 §18.5h' },
+  // §19.0b：港口命中上限 4。
+  'port.maxHits': { value: 4, rule: 'OCS v4.3 §19.0b' },
+  // §19.0e：补给源港口至少 1SP（4T）。
+  'port.supplyMinT': { value: 4, rule: 'OCS v4.3 §19.0e' },
 } satisfies Record<string, SeriesConstant>
 
 export type SeriesConstantKey = keyof typeof SERIES_CONSTANTS
@@ -52,6 +75,8 @@ export const SERIES_TABLES = {
   crt: { rule: 'OCS v4.3 §9.9' },
   barrage: { rule: 'OCS v4.3 §9.4' },
   facility: { rule: 'OCS v4.3 §13.8d' },
+  alt: { rule: 'OCS v4.3 §18.5f' },
+  portDamage: { rule: 'OCS v4.3 §19.0b' },
 } satisfies Record<string, SeriesTable>
 
 export type SeriesTableId = keyof typeof SERIES_TABLES
