@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { test } from 'node:test'
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { after, before, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { edgeKey } from '@ocs-eastern/series/ground-map'
 import { indexTtwCampaignMap } from '../src/import/campaign-map-index.ts'
 import { prepareCampaignSetup } from '../src/import/campaign-setup.ts'
@@ -11,10 +14,29 @@ import { campaignMapInPlayArea, ttwCampaignPlayArea } from '../src/ttw/campaign/
 import { prepareDnieperBoard } from '../src/match/dnieper-opening.ts'
 import { dnieperControlSites } from '../src/match/dnieper-initial-control.ts'
 import { dnieperInitialRailGauge, dnieperRailNetwork } from '../src/match/dnieper-initial-gauge.ts'
+import { sourceCitySites } from './support-map-source.mjs'
 
 const ROOT = 'D:/war game/OCS各作数据库/OCS第三个冬天'
 const SCENARIO = '01-dnepr-battles'
 const read = async (...parts) => JSON.parse((await readFile(join(ROOT, ...parts), 'utf8')).replace(/^\uFEFF/, ''))
+const GAME = dirname(dirname(fileURLToPath(import.meta.url)))
+const GENERATOR = join(GAME, 'scripts', 'godot-dnieper-opening-data.mjs')
+
+let scratch = ''
+let bundle = null
+
+before(async () => {
+  scratch = await mkdtemp(join(tmpdir(), 'ttw-01-gauge-'))
+  const output = join(scratch, '01-opening-data.json')
+  execFileSync(process.execPath, ['--experimental-strip-types', GENERATOR, ROOT, output], {
+    cwd: GAME, stdio: 'pipe', timeout: 240000,
+  })
+  bundle = JSON.parse(await readFile(output, 'utf8'))
+})
+
+after(async () => {
+  if (scratch) await rm(scratch, { recursive: true, force: true })
+})
 
 async function load() {
   const [hexes, edges, catalog, setupRaw] = await Promise.all([
@@ -25,16 +47,21 @@ async function load() {
   const playable = campaignMapInPlayArea(map, ttwCampaignPlayArea(SCENARIO))
   const terrain = campaignTerrain(playable)
   const setup = prepareCampaignSetup(setupRaw, catalog.aliases, map, playable)
-  return { catalog, setup, setupRaw, map, playable, terrain }
+  return { catalog, setup, setupRaw, map, playable, terrain, hexes }
 }
 
 test('scenario 01 initial gauge traces Soviet east/north rail edge entries, including the B43.20 branch', async () => {
   const loaded = await load()
   const gauges = dnieperInitialRailGauge({ map: loaded.playable, railAt: loaded.terrain.railAt })
-  const counts = { broad: 0, standard: 0 }
-  for (const gauge of Object.values(gauges)) counts[gauge]++
-
-  assert.deepEqual(counts, { broad: 286, standard: 1545 })
+  const packGauges = bundle.view.mapGraph.railGauge
+  // 源库会持续人工修正，不锁 286/1545；锁的是数据包 railGauge 与源库轨距追踪两侧一致。
+  assert.deepEqual(Object.keys(gauges).sort(), Object.keys(packGauges).sort(),
+    '铁路边集合：数据包与源库一致')
+  for (const [edge, gauge] of Object.entries(gauges)) {
+    assert.equal(packGauges[edge], gauge, `${edge} 轨距：数据包不得偏离源库追踪`)
+  }
+  const broadEdges = (gaugeMap) => Object.values(gaugeMap).filter((gauge) => gauge === 'broad').length
+  assert.equal(broadEdges(packGauges), broadEdges(gauges), '宽轨边数：数据包与源库独立计算一致')
   assert.equal(gauges[edgeKey('B43.20', 'B44.19')], 'broad',
     'RVGK-2 start lies on the northern-edge Soviet rail line, not a standard-gauge spur')
   assert.equal(gauges[edgeKey('B32.18', 'B32.19')], 'broad')
@@ -70,7 +97,9 @@ test('scenario 01 opening control covers settlements/VP sites, not railhead-only
   const loaded = await load()
   const opening = prepareDnieperBoard(loaded)
   const sites = dnieperControlSites({ citySites: loaded.map.cities })
-  assert.equal(sites.size, 210)
+  const sourceSites = sourceCitySites(loaded.hexes)
+  // 同上：控制点数量由源库聚落格独立算出，不锁 210。
+  assert.equal(sites.size, sourceSites.size, '开局控制点数：索引与源库聚落格一致')
   assert.deepEqual(new Set(Object.keys(opening.hexControl ?? {})), sites)
   assert.equal(opening.hexControl?.['D55.5'], 'soviet',
     'D55.5 is a Village settlement; its control comes from the settlement, not the railhead marker')

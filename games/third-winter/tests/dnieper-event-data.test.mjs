@@ -5,10 +5,12 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { after, before, test } from 'node:test'
+import { sourceCitySites } from './support-map-source.mjs'
 
 const GAME = dirname(dirname(fileURLToPath(import.meta.url)))
 const GENERATOR = join(GAME, 'scripts', 'godot-dnieper-opening-data.mjs')
 const ROOT = 'D:/war game/OCS各作数据库/OCS第三个冬天'
+const read = async (...parts) => JSON.parse((await readFile(join(ROOT, ...parts), 'utf8')).replace(/^\uFEFF/, ''))
 
 let scratch = ''
 let bundle = null
@@ -26,15 +28,23 @@ after(async () => {
   if (scratch) await rm(scratch, { recursive: true, force: true })
 })
 
-test('01 map graph carries printed city names instead of empty strings', () => {
+test('01 map graph carries printed city names instead of empty strings', async () => {
   const cities = bundle.view.mapGraph.cities
-  assert.equal(Object.keys(cities).length, 210)
+  const sourceCities = sourceCitySites(await read('地图数据库', 'map_hexes.json'))
+  // 源库会持续人工修正，不锁 210/211；锁的是生成器与源库两侧独立算出的聚落格一致。
+  assert.equal(Object.keys(cities).length, sourceCities.size,
+    '城市点数：数据包与源库独立计算一致')
+  assert.deepEqual(new Set(Object.keys(cities)), new Set(sourceCities.keys()),
+    '城市格集合：数据包与源库一致')
   assert.equal(cities['A1.30'].name, 'Lvov')
   assert.equal(cities['B4.24'].name, 'Kiev')
   assert.equal(cities['C55.4'].name, 'Odessa')
   for (const [hex, city] of Object.entries(cities)) {
+    const source = sourceCities.get(hex)
+    assert.ok(source, `${hex} 在源库中应为聚落格`)
     assert.equal(typeof city.name, 'string', `${hex} city name is a string`)
     assert.notEqual(city.name, '', `${hex} city name is printed`)
+    assert.ok(source.names.has(city.name), `${hex} 城市名取自源库印刷名`)
     assert.ok(typeof city.level === 'string' && city.level !== '', `${hex} city level`)
   }
 })
