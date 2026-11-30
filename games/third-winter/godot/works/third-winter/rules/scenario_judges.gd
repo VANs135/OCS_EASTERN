@@ -43,6 +43,16 @@ static func scorpion_breakout_refusal(facts: Dictionary = {}) -> Variant:
 	return null
 
 
+## TTW S08 p.54 — 单位不得进入敌方图缘补给源格（可轰炸）。只挡进入，不挡轰炸。
+static func scorpion_supply_source_entry_refusal(hex: String, enemy_source_hexes: Array) -> Variant:
+	var target := hex.to_lower()
+	for source: Variant in enemy_source_hexes:
+		if str(source).to_lower() == target:
+			return {"code": "s08:enemy-supply-source-entry",
+				"message": "单位不得进入敌方图缘补给源格（可轰炸）（TTW S08 p.54）"}
+	return null
+
+
 ## TTW S09 p.62 — 剧本覆盖层。比例、下限与城市格等契约常量由剧本提供，通用折算在 series。
 static func overlay(scenario_id: String) -> Dictionary:
 	match scenario_id:
@@ -60,6 +70,11 @@ static func overlay(scenario_id: String) -> Dictionary:
 					"breakout": {
 						"rule": "TTW S08 p.54",
 						"veto": func(facts): return scorpion_breakout_refusal(facts),
+					},
+					"supplySourceEntry": {
+						"rule": "TTW S08 p.54",
+						"veto": func(facts): return scorpion_supply_source_entry_refusal(
+							facts.hex, facts.enemySourceHexes),
 					},
 				},
 			}
