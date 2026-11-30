@@ -19,6 +19,10 @@
 
 ## 已通过核验
 
+- [x] 2026-12-01，`audit:campaign` 剩余 exit 1 归因，先修可解项：
+  - 已修渠道契约：03 `any army or army group hq (on map C or D)` 按 C/D 图幅解析；04 `at specified hex A62.20` 按 `fixed-hex` 解析。实测 `pendingOrders` 03 **4→3**、04 **78→31**；`unresolvedReferences` 不变。第三冬 npm **734/734**，仓根 `check` 通过。
+  - 待裁定／数据缺口（未放宽审计、未造数）：① `river=pending` 是外部地图库 `map_edges.meta.river_state=pending`（3454 条 `river_class_status=auto_pending_visual`），需用户逐边目检封版；② 04/05/06 `victory.sourceRows=0` 与剧本「不使用 VP 累计」一致，审计要求 ≥1 条 `vpSources` 属过严，需补机器可读契约字段（如 `usesVp=false`）后再豁免；③ 02/03/05 `ambiguous-loss-source`（如 `one is -1 step` 未指明哪个单位减员）需原文或用户裁定；④ 01/02/03/05/07 的 `Supply Point`/`Truck Points`/`Wagon Points`/`8th Air Army HQ Marker` 等 marker 不在单位库别名，属数据缺口；⑤ 04 城市渠道 `Uman`/`Lvov`/`Vinnitsa`、07 `A1.22 or A1.24` 与「东缘 / xx.25 行」渠道、01/02 `variable`、02 `special arrival` 空组需规则或原文裁定；⑥ 06 的 13 个初设单位位于 C 幅 row34/35 接缝行，canonical 归到 A/B 后落在 `panels C` 之外，需裁定 C 幅是否包含接缝行，并让 map index 暴露面板归属。
+
 - [x] 2026-12-01，将九个剧本的 Godot 开局包纳入版本库：`dist/godot/01–09-opening-data.json` 共 16,728,300 字节，以 `git add -f` 跟踪，其余 `dist` 产物仍忽略。包内 `view.model.imageDirectory` 保留生成机素材路径，地图与辅助卡图片仍需外部素材根。
 
 - [x] 2026-12-01，收口 Godot 剧本可玩性登记：新增 `godot/works/third-winter/scenarios/registry.json`、`scenario_registry.gd`、`tests/cases/scenario_registry_cases.gd`。九行登记 `playable/dataStatus/playArea/victory/events`；01–09 均已接通作品层入口，02–07 接初设盘面，09 接原生初设与首回合天气，均标 `playable=true`、`dataStatus=wired`。用例修正静态调用并交叉核对 09 声明。Godot 六参数 **7211/7211**；第三冬 npm **730/730**；仓根 `check` 通过。`audit:campaign` 对 02–07 的 `playArea` 已于 2026-12-01 改为读 `scenarios/<id>/scenario.json` 后全部 `configured`，见[九剧本数据盘点](docs/2026-11-30-九剧本数据盘点.md) §15.2。
