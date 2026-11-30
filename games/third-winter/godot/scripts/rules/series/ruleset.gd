@@ -104,6 +104,7 @@ const CLAUSES := {
 	"supply.special": {"source": "OCS v4.3 §12.9a–c", "window": "非战斗单位、指挥部与空军基地整备的补给需求"},
 	"sequence.simulcast": {"source": "OCS v4.3 §2.4", "window": "双方宣布的同步操作回合"},
 	"visibility.fog": {"source": "OCS v4.3 §4.9a–e、§4.8b", "window": "敌方堆叠检查、堆叠顺序与信息纪律"},
+	"modes.reserve": {"source": "OCS v4.3 §5.4a、§5.7", "window": "预备标记按格额度与 25% 移动力"},
 }
 
 

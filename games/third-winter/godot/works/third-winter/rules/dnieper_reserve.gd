@@ -2,6 +2,8 @@ extends RefCounted
 
 ## OCS v4.3 §4.8b、§5.4a、§5.7。同方同格的预备单位共享一枚标记。
 
+const ReserveMarkers := preload("res://scripts/rules/series/reserve_markers.gd")
+
 
 static func marker_limit(data: Dictionary, side: String) -> int:
 	return int(data.get("view", {}).get("scenario", {}).get("reserveMarkers", {}).get(side, 8))
@@ -21,7 +23,8 @@ static func hexes(units: Dictionary, side: String, movers: Array = [], target :=
 
 static func can_add(units: Dictionary, data: Dictionary, side: String, hex: String) -> bool:
 	var occupied := hexes(units, side)
-	return occupied.has(hex) or occupied.size() < marker_limit(data, side)
+	return ReserveMarkers.allow_reserve_entry_at_hex({"side": side, "cap": marker_limit(data, side),
+		"hex": hex, "occupiedHexes": occupied.keys()}).ok
 
 
 static func balance(units: Dictionary, data: Dictionary) -> Dictionary:
