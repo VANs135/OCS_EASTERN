@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "06-rumanian-finish",
+  "workId": "third-winter",
+  "name": "罗马尼亚终局",
+  "status": "playable",
+  "seriesVersion": "4.3",
+  "implementationVersion": 1,
+  "requiredSeriesRules": [
+    "ground.terrain-cost",
+    "ground.modes",
+    "ground.stacking",
+    "supply.trace",
+    "supply.attrition"
+  ],
+  "provides": ["weather", "opening", "reinforcements", "victory", "map", "oob"],
+  "playArea": { "kind": "panels", "panels": ["C"] },
+  "data": { "version": "2026-12-01", "fingerprint": "sha256:e61ac21d2d7bd210" }
+}
