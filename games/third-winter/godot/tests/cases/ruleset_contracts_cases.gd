@@ -7,6 +7,7 @@ const Rules := preload("res://scripts/rules/series/contracts/compiled_ruleset.gd
 const Constants := preload("res://scripts/rules/series/constants.gd")
 const Manifests := preload("res://scripts/rules/series/contracts/manifest.gd")
 const Fuel := preload("res://works/third-winter/rules/fuel.gd")
+const TableLoader := preload("res://scripts/rules/series/table_loader.gd")
 
 
 static func run(ctx: Dictionary) -> void:
@@ -15,6 +16,7 @@ static func run(ctx: Dictionary) -> void:
 	_check_compile(expect)
 	_check_overrides(expect)
 	_check_refusals(expect)
+	_check_tables(expect)
 	_check_manifests(expect)
 
 
@@ -141,6 +143,27 @@ static func _check_refusals(expect: Callable) -> void:
 	var bad_refusal := Rules.veto(bad_prefix.value, "airMission", {})
 	expect.call(not bad_refusal.ok and bad_refusal.get("errorCode") == "series:ruleset-code-prefix",
 		"缺前缀的拒绝码被拒")
+
+
+static func _check_tables(expect: Callable) -> void:
+	var loaded := TableLoader.load_table("crt",
+		["res://../../../dist", "res://../../../games/third-winter/data/scorpion-real-library/tables"],
+		"OCS v4.3 §9.9")
+	expect.call(loaded.ok, "通规表可从数据层装载")
+	if not loaded.ok:
+		return
+	expect.call(loaded.value.layer == "series" and loaded.value.rule == "OCS v4.3 §9.9",
+		"装载结果带通规层与条款")
+	var compiled := Rules.compile("4.3", [], {"crt": loaded.value.value})
+	expect.call(compiled.ok, "装载后的表可交给规则集编译")
+	if not compiled.ok:
+		return
+	var table := Rules.table(compiled.value, "crt")
+	expect.call(table.ok and table.value.layer == "series" and table.value.value == loaded.value.value,
+		"编译后的表值与数据层同源")
+	var missing := TableLoader.load_table("unknown", ["res://../../../dist"])
+	expect.call(not missing.ok and missing.get("errorCode") == "series:table-missing",
+		"缺表返回稳定错误码")
 
 
 static func _check_manifests(expect: Callable) -> void:
