@@ -121,3 +121,20 @@ test('02 按 2.1a/3.1a 生成开局源与两处换手', async () => {
   assert.deepEqual([...new Set(supply.sides.soviet.sources.map((source) => source.panel).filter(Boolean))].sort(), ['B', 'D'])
   assert.ok(supply.gaps.some((gap) => gap.includes('及其以东')))
 })
+
+test('三条未补项写入剧本 gaps 与 manifest gaps', async () => {
+  const manifest = await readJson('manifest.json')
+  const entries = new Map(manifest.scenarios.map((entry) => [entry.number, entry]))
+  for (const number of [3, 4]) {
+    const supply = await readJson(entries.get(number).files.supplySources)
+    assert.ok(supply.gaps.some((gap) => gap.startsWith(`${number} 轴心：`) && gap.includes('supply_sources')),
+      `${number} 轴心缺口未入包`)
+    assert.ok(entries.get(number).gaps.some((gap) => gap.includes(`${number} 轴心：`)), `${number} manifest 缺轴心缺口`)
+  }
+  const two = await readJson(entries.get(2).files.supplySources)
+  assert.ok(two.gaps.some((gap) => gap.startsWith('2 轴心：') && gap.includes('A25.35 及其以东道路格')))
+  assert.ok(entries.get(2).gaps.some((gap) => gap.includes('A25.35 及其以东道路格')))
+  const seven = await readJson(entries.get(7).files.supplySources)
+  assert.ok(seven.gaps.some((gap) => gap.startsWith('7 苏军：') && gap.includes('前线以东')))
+  assert.ok(entries.get(7).gaps.some((gap) => gap.includes('前线以东')))
+})

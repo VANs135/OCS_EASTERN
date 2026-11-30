@@ -446,7 +446,7 @@ function buildSupplySide(side, raw, scenario, mapTables) {
   const gaps = []
   const sources = []
   if (typeof raw !== 'string' || !raw.trim()) {
-    gaps.push(`${side} 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补`)
+    gaps.push('原始库无 supply_sources 字段；按 2.1a 的基线图缘待补')
     return { side, raw: null, status: 'missing', rule: scenario.rule, sources, hexes: [], gaps }
   }
   const text = raw.trim()
@@ -475,13 +475,13 @@ function buildSupplySide(side, raw, scenario, mapTables) {
           hexes: [...new Set(edgeNames.flatMap((edge) => edgeHexes(mapTables.edgeTable, mapTables.hexTable, mapTables.bounds, scenario.panels, panel, edge)))].sort(compareHex),
         })
       }
-      if (!panels.length) gaps.push(`${side} 原文未点名图幅，按剧本 ${scenario.panels.join(',')} 图派生`)
+      if (!panels.length) gaps.push(`原文未点名图幅，按剧本 ${scenario.panels.join(',')} 图派生`)
     }
   }
   if (scenario.number === 7 && side === 'soviet') {
-    gaps.push('苏军“前线以东”条件未数据化；东/北缘源未按前线裁剪')
+    gaps.push('“前线以东”条件未数据化；东/北缘源未按前线裁剪')
   }
-  for (const source of sources) if (!source.hexes.length) gaps.push(`${side} ${source.kind} 来源派生 0 格`)
+  for (const source of sources) if (!source.hexes.length) gaps.push(`${source.kind} 来源派生 0 格`)
   const allHexes = [...new Set(sources.flatMap((source) => source.hexes))].sort(compareHex)
   return {
     side,
@@ -594,7 +594,10 @@ async function buildSupplySources(sourceRoot, scenariosList, mapTables) {
       supplyInitial = initial
       supplyTransfers = transfers
     }
-    const gaps = [...sides.axis.gaps.map((gap) => `轴心：${gap}`), ...sides.soviet.gaps.map((gap) => `苏军：${gap}`)]
+    const gaps = [
+      ...sides.axis.gaps.map((gap) => `${scenario.number} 轴心：${gap}`),
+      ...sides.soviet.gaps.map((gap) => `${scenario.number} 苏军：${gap}`),
+    ]
     out.set(scenario.number, {
       schema: 'ttw-scenario-supply-sources-v1',
       scenarioId: scenario.scenarioId,

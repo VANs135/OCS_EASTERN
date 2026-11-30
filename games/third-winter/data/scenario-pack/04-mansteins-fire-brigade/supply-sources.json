@@ -17,7 +17,7 @@
       "sources": [],
       "hexes": [],
       "gaps": [
-        "axis 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补"
+        "原始库无 supply_sources 字段；按 2.1a 的基线图缘待补"
       ]
     },
     "soviet": {
@@ -43,6 +43,6 @@
     }
   },
   "gaps": [
-    "轴心：axis 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补"
+    "4 轴心：原始库无 supply_sources 字段；按 2.1a 的基线图缘待补"
   ]
 }
