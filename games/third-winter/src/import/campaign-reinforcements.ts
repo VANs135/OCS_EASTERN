@@ -18,6 +18,7 @@ const channels = new Map<string, CampaignReinforcementOperation>([
   ['any army or army group hq', { kind: 'arrival', channel: { kind: 'army-or-army-group-hq' } }],
   ['any army or army group hq（map a/b）', { kind: 'arrival', channel: { kind: 'army-or-army-group-hq', panels: 'AB' } }],
   ['any army or army group hq（map c/d）', { kind: 'arrival', channel: { kind: 'army-or-army-group-hq', panels: 'CD' } }],
+  ['any army or army group hq (on map c or d)', { kind: 'arrival', channel: { kind: 'army-or-army-group-hq', panels: 'CD' } }],
   ...['any army or army group hq (hungarian units on maps a/b)', 'any army or army group hq（map a/b 上的匈牙利单位）',
     'any army or army group hq（map a/b 匈牙利单位）']
     .map((label): [string, CampaignReinforcementOperation] =>
@@ -99,8 +100,10 @@ function classifyEntry(
   if (identity.counterKind === 'marker') return { ...identity, status: 'pending', issue: 'marker' }
 
   const channel = label.trim().toLowerCase()
-  if (channel === 'kherson d14.03' || channel === 'reinforce hex') {
-    const printedHex = channel === 'kherson d14.03' ? 'D14.03' : typeof entryHex === 'string' ? entryHex : ''
+  // 04 等剧本把落位写进渠道名：`at specified hex A62.20`。格号即印刷坐标，语义同 fixed-hex。
+  const specifiedHex = /^at specified hex ([a-d]\d+\.\d+)$/.exec(channel)?.[1]?.toUpperCase()
+  if (channel === 'kherson d14.03' || channel === 'reinforce hex' || specifiedHex) {
+    const printedHex = specifiedHex ?? (channel === 'kherson d14.03' ? 'D14.03' : typeof entryHex === 'string' ? entryHex : '')
     const key = tryCampaignHexKey(printedHex)
     const hex = key && map.canonicalByHex.get(key)
     if (!hex || !map.onMapHexes.has(hex)) return { ...identity, status: 'pending', issue: 'missing-entry-hex' }
