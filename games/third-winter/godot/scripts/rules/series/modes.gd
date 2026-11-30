@@ -178,6 +178,33 @@ static func can_engineer(state: Dictionary) -> bool:
 	return marker == null and str(state.get("face", "")) == "combat"
 
 
+## 通规 5.5b/5.10e（13.3g）：能否转换轨距，与工程能力同一判据。
+static func can_convert_gauge(state: Dictionary) -> bool:
+	return can_engineer(state)
+
+
+## 通规 5.10e（13.5a）：DG 下的 HQ 重建须朝向战斗面；非 DG 时本条款不额外限制。
+static func can_rebuild(state: Dictionary) -> bool:
+	if active_marker(state) == "dg":
+		return str(state.get("face", "")) == "combat"
+	return true
+
+
+## 通规 5.10e：DG 下各特殊功能是否可执行。
+## 工程/轨距走 `can_engineer`；HQ 重建走 `can_rebuild`；非工程兵在 DG 下不能修建环形工事。
+static func can_special_ability(state: Dictionary, ability: String, engineer_capable: bool = false) -> bool:
+	match ability:
+		"railConversion":
+			return can_convert_gauge(state)
+		"engineering":
+			return can_engineer(state)
+		"hqRebuild":
+			return can_rebuild(state)
+		"hedgehogConstruction":
+			return not (active_marker(state) == "dg" and not engineer_capable)
+	return true
+
+
 ## 通规 5.7g/16.0f：预备模式不可与环形工事堆叠。
 static func can_stack_with_hedgehog(state: Dictionary) -> bool:
 	return active_marker(state) != "reserve"
