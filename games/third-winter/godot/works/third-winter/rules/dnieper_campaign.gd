@@ -26,9 +26,13 @@ const FrontBarrage := preload("res://works/third-winter/rules/dnieper_front_barr
 const DNEPER := "01-dnepr-battles"
 const SEAT := "soviet"
 const DATE := "1943-09-26"
+const SKIP_SUPPLY := "skip-campaign-supply-tables"
+const SKIP_REPLACEMENTS := "skip-campaign-replacement-tables"
 
 
 static func create_record(facts: Dictionary, seed: float, campaign_data: Dictionary = {}) -> Dictionary:
+	var scenario_id := str(facts.get("scenarioId", DNEPER))
+	var date := str(facts.get("date", DATE))
 	var opening := {
 		"seat": SEAT,
 		"rng": {},
@@ -50,7 +54,7 @@ static func create_record(facts: Dictionary, seed: float, campaign_data: Diction
 	var state := {
 		"kind": "campaign",
 		"turn": 1,
-		"when": {"date": DATE, "scenarioId": DNEPER},
+		"when": {"date": date, "scenarioId": scenario_id},
 		"opening": opening,
 		"cursor": {"phase": "setup"},
 		"setup": {"done": {"axis": false, "soviet": false}},
@@ -107,6 +111,8 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 			return FrontBarrage.place(state, actor, action, data)
 		FrontBarrage.CLOSE:
 			return FrontBarrage.close(state, actor, data)
+	if kind in [SKIP_SUPPLY, SKIP_REPLACEMENTS]:
+		return _skip_first_turn_tables(state, actor, kind, data)
 	# OCS 8.0 突袭与 TTW 2.4e KG 反应跨阶段（移动/反应/进击），在阶段路由之前接管。
 	if kind == DnieperOverrun.TYPE_OVERRUN:
 		return DnieperOverrun.apply(state, actor, action, data,
@@ -283,3 +289,42 @@ static func _roll_check(rng: Dictionary, rolls: Array, turn: int, check: String)
 			"dice": {"faces": [face], "count": 1, "total": face},
 		})
 	return Result.success({"rng": next_rng, "value": face})
+
+
+## TTW S02 p.11：26 Jan 双方不掷普通补给表与补员表；盘面 SP 已就位。
+## 数据缺口不补，只把“本回合跳过”做成可执行动作；其他剧本无 firstTurnSkips 即不出现。
+static func first_turn_skip(data: Dictionary, state: Dictionary, which: String) -> bool:
+	if int(state.get("turn", 1)) != 1:
+		return false
+	var scenario: Variant = data.get("view", {}).get("scenario", {})
+	if not scenario is Dictionary:
+		return false
+	var skips: Variant = (scenario as Dictionary).get("firstTurnSkips", {})
+	return skips is Dictionary and bool((skips as Dictionary).get(which, false))
+
+
+static func _skip_first_turn_tables(state: Dictionary, actor: String, kind: String, data: Dictionary) -> Dictionary:
+	var which := "supply" if kind == SKIP_SUPPLY else "replacements"
+	if not first_turn_skip(data, state, which):
+		return Result.failure("campaign_skip_not_due", "本回合不适用剧本跳表")
+	var cursor: Dictionary = state.get("cursor", {})
+	if str(cursor.get("phase", "")) != "reinforcement" or str(cursor.get("phasing", "")) != actor:
+		return Result.failure("campaign_skip_not_due", "只有当前行动方在增援阶段可以跳表")
+	var window: Dictionary = state.get("reinforcement", {}).get("window", {})
+	var segment := str(window.get("segment", ""))
+	if kind == SKIP_SUPPLY:
+		if segment != "supply" or window.get("supplyAward") != null:
+			return Result.failure("campaign_skip_not_due", "当前不是尚未掷骰的补给段")
+	else:
+		if segment != "variable-replacements" or window.get("replacementAward") != null:
+			return Result.failure("campaign_skip_not_due", "当前不是尚未掷骰的补员段")
+	var next: Dictionary = state.duplicate(true)
+	if kind == SKIP_SUPPLY:
+		next.reinforcement.window.supplyAward = {"status": "skipped", "pools": [],
+			"grossTokens": 0, "tokensToPlace": 0, "skippedBy": "TTW S02 p.11"}
+		next.reinforcement.window.segment = "variable-replacements"
+	else:
+		next.reinforcement.window.replacementAward = {"skipped": true, "skippedBy": "TTW S02 p.11"}
+		next.reinforcement.window.specialReplacements = []
+		next.reinforcement.window.segment = "rebuild-consolidate"
+	return Result.success(next)
