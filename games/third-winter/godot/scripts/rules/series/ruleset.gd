@@ -42,6 +42,17 @@ const OPTIONS := {
 	"supplyCaches": {"source": "OCS v4.3 §21.10", "default": false},
 }
 
+## 只在 Godot 侧落地的机制条款登记。RULES 只收两侧都有实现的能力点（由
+## packages/series/src/contracts/surface.ts 镜像校验）；尚未进入 TS 通规对外面的模块
+## 在这里登记条款，供作品层与用例追溯，不参与 resolve 的必需能力检查。
+const CLAUSES := {
+	"ground.zoc": {"source": "OCS v4.3 §4.5a", "window": "地面移动、补给追溯、撤退与反应"},
+}
+
+
+static func clause(point: String) -> Dictionary:
+	return CLAUSES.get(point, {})
+
 
 static func resolve(version: Variant, requested: Variant = {}, required: Variant = []) -> Dictionary:
 	if not version is String or version != VERSION:

@@ -4,31 +4,18 @@ extends RefCounted
 ## trace consumes: sources, controlled hexes, enemy combat hexes, unnegated enemy ZOC, detrainable
 ## facilities, headquarters, extenders and the printed rail gauge.
 ## The trace itself (packages/series/supply-network) is not ported yet.
+## ZOC 判定属于通规（scripts/rules/series/zoc.gd），本文件只把盘面事实接过去。
 
-const NEGATION_EXEMPT := ["railTransport", "railConversion", "shipping", "reserveMode"]
-const NON_COMBAT_ACTIONS := ["truckMovement", "truckSupply", "railSupply", "portSupply", "aircraftRefit"]
+const SeriesZoc := preload("res://scripts/rules/series/zoc.gd")
 
 
-## OCS v4.3 §4.5a — a combat-mode, supplied, attack-capable unit projects ZOC into adjacent hexes.
-## Reference/disorganized units do not, matching projectsZoc + keepsCombatZoc.
+## OCS v4.3 §4.5a — 委托通规 ZOC 投射判定。
 static func projects_zoc(unit: Dictionary) -> bool:
-	if unit.get("attackCapable") != true or unit.get("outOfSupply") == true:
-		return false
-	if unit.get("moveMode") == true:
-		return false
-	return unit.get("disorganized") != true and unit.get("reserve") != true
+	return SeriesZoc.projects_zoc(unit)
 
 
 static func enemy_zoc(units: Dictionary, side: String, data: Dictionary) -> Array:
-	var reached := {}
-	var neighbors: Dictionary = data.view.mapGraph.neighbors
-	for unit_id: String in units:
-		var unit: Dictionary = units[unit_id]
-		if unit.get("side") == side or unit.get("combat") != true or not projects_zoc(unit):
-			continue
-		for near: String in neighbors.get(unit.hex, []):
-			reached[near] = true
-	return _sorted(reached)
+	return SeriesZoc.enemy_zoc(units, side, data.view.mapGraph.neighbors)
 
 
 ## Mirrors scorpionSupplyPosition; returns sets as sorted arrays so the oracle diff is order-free.
@@ -48,10 +35,7 @@ static func position(units: Dictionary, rail_control: Dictionary, side: String, 
 		anchors[row.unit.hex] = true
 	var raw_zoc := enemy_zoc(units, side, data)
 	# §4.5a-B/D — truck and rail trace are negated by a friendly combat unit's own hex.
-	var unnegated := {}
-	for hex: String in raw_zoc:
-		if not anchors.has(hex):
-			unnegated[hex] = true
+	var unnegated := SeriesZoc.unnegated(raw_zoc, anchors)
 	var headquarters := []
 	for row: Dictionary in friendly:
 		var hq: Variant = row.unit.get("headquarters")
@@ -108,7 +92,7 @@ static func position(units: Dictionary, rail_control: Dictionary, side: String, 
 			source_order.append(hex)
 	# Sources keep the printed order: the trace lists options by source insertion order.
 	return {"sources": source_order, "controlled": _sorted(controlled),
-		"enemyCombat": _sorted(enemy_combat), "unnegatedEnemyZoc": _sorted(unnegated),
+		"enemyCombat": _sorted(enemy_combat), "unnegatedEnemyZoc": unnegated,
 		"detrainableFacilities": _sorted(detrainable), "headquarters": headquarters,
 		"extenders": extenders, "weather": str(data.view.firstTurn.ground)}
 
@@ -136,12 +120,6 @@ static func _sorted(dictionary: Dictionary) -> Array:
 	return keys
 
 
-## OCS v4.3 §4.5a — which trace modes a ZOC hex blocks. Only truck-side modes are negatable.
+## OCS v4.3 §4.5a — 委托通规 ZOC 阻断策略。
 static func zoc_affects(action: String, raw: bool, negated: bool) -> bool:
-	if not raw:
-		return false
-	if NEGATION_EXEMPT.has(action):
-		return true
-	if NON_COMBAT_ACTIONS.has(action):
-		return not negated
-	return not negated
+	return SeriesZoc.zoc_affects(action, raw, negated)

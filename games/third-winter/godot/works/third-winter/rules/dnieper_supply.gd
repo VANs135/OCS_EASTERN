@@ -8,18 +8,16 @@ extends RefCounted
 
 const SupplyTrace := preload("res://works/third-winter/rules/supply_trace.gd")
 const TerrainCost := preload("res://works/third-winter/rules/terrain_cost.gd")
+const SeriesZoc := preload("res://scripts/rules/series/zoc.gd")
 
 const KHERSON_WEST := "D14.3"
 const KHERSON_EAST := "D15.3"
 
 
 ## OCS 4.5a：战斗面、有补给、可攻击的地面单位投射 ZOC；DG/预备/战略/移动面不投射。
+## 判定属于通规，本层只保留调用点。
 static func projects_zoc(unit: Dictionary) -> bool:
-	if unit.get("attackCapable") != true or unit.get("outOfSupply") == true:
-		return false
-	if unit.get("moveMode") == true or str(unit.get("mode", "combat")) != "combat":
-		return false
-	return unit.get("disorganized") != true and unit.get("reserve") != true
+	return SeriesZoc.projects_zoc(unit)
 
 
 ## OCS 4.6 / 9.11 团级当量折算：多军力单位每损失 1 点军力，RE 规模减 1；
@@ -42,7 +40,6 @@ static func facts(data: Dictionary, side: String, units_override: Variant = null
 	var neighbors: Dictionary = graph.get("neighbors", {})
 	var friendly_combat := {}
 	var enemy_combat := {}
-	var enemy_zoc := {}
 	for id: String in units:
 		var unit: Dictionary = units[id]
 		if unit.get("combat") != true:
@@ -54,14 +51,8 @@ static func facts(data: Dictionary, side: String, units_override: Variant = null
 			friendly_combat[hex] = true
 			continue
 		enemy_combat[hex] = true
-		if not projects_zoc(unit):
-			continue
-		for near: String in neighbors.get(hex, []):
-			enemy_zoc[near] = true
-	var unnegated := {}
-	for hex: String in enemy_zoc:
-		if not friendly_combat.has(hex):
-			unnegated[hex] = true
+	var enemy_zoc: Array = SeriesZoc.enemy_zoc(units, side, neighbors)
+	var unnegated: Array = SeriesZoc.unnegated(enemy_zoc, friendly_combat)
 
 	var definitions: Dictionary = data.get("view", {}).get("catalog", {}).get("definitions", {})
 	var headquarters := []
@@ -106,8 +97,8 @@ static func facts(data: Dictionary, side: String, units_override: Variant = null
 		"sources": sources,
 		"controlled": controlled,
 		"enemyCombat": _keys(enemy_combat),
-		"enemyZoc": _keys(enemy_zoc),
-		"unnegatedEnemyZoc": _keys(unnegated),
+		"enemyZoc": enemy_zoc,
+		"unnegatedEnemyZoc": unnegated,
 		"headquarters": headquarters,
 		"extenders": [],
 	}
