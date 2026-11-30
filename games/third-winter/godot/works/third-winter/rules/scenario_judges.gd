@@ -4,9 +4,14 @@ extends RefCounted
 ## 这里只放剧本差异；能通用的算术与资格调用 scripts/rules/series，作品层薄委托。
 
 const SeriesArtillery := preload("res://scripts/rules/series/artillery.gd")
+const SeriesBreakout := preload("res://scripts/rules/series/breakout.gd")
 
+const S08 := "08-korsun-pocket"
 const S09 := "09-kirovograd-armor-defense"
 const KIROVOGRAD_HEX := "D16.28"
+
+## TTW S08 p.54 — 本剧本不允许 Breakout。
+const SCORPION_BREAKOUT_ALLOWED := false
 
 
 ## TTW S09 p.62 — 轴心国炮兵开火费用减半（向下取整），但至少 1T。
@@ -27,9 +32,37 @@ static func kirovograd_fortress_deployment_refusal(definition: Dictionary, hex: 
 	return null
 
 
+## TTW S08 p.54 — 本剧本不允许 Breakout；剧本允许时才走通规 12.8e 资格。
+static func scorpion_breakout_refusal(facts: Dictionary = {}) -> Variant:
+	if not SCORPION_BREAKOUT_ALLOWED:
+		return {"code": "s08:breakout-forbidden",
+			"message": "本剧本不允许 Breakout（TTW S08 p.54、OCS 12.8e）"}
+	if not SeriesBreakout.can_attempt(facts):
+		return {"code": "s08:breakout-ineligible",
+			"message": "不满足 OCS 12.8e 突围前提"}
+	return null
+
+
 ## TTW S09 p.62 — 剧本覆盖层。比例、下限与城市格等契约常量由剧本提供，通用折算在 series。
 static func overlay(scenario_id: String) -> Dictionary:
 	match scenario_id:
+		S08:
+			return {
+				"layer": "scenario",
+				"id": S08,
+				"rulePrefix": "TTW S08",
+				"codePrefix": "s08:",
+				"constants": {
+					"ttw.s08.breakoutAllowed": {"add": SCORPION_BREAKOUT_ALLOWED,
+						"rule": "TTW S08 p.54"},
+				},
+				"judges": {
+					"breakout": {
+						"rule": "TTW S08 p.54",
+						"veto": func(facts): return scorpion_breakout_refusal(facts),
+					},
+				},
+			}
 		S09:
 			return {
 				"layer": "scenario",

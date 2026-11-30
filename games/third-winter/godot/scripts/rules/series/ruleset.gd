@@ -92,6 +92,7 @@ const CLAUSES := {
 	"hq": {"source": "OCS v4.3 §13.1a–d", "window": "司令部补给投送、投送范围与工程资格"},
 	"artillery": {"source": "OCS v4.3 §13.4a–b", "window": "炮兵炮击资格与括号防御值"},
 	"barrage.supply": {"source": "OCS v4.3 §10.1b", "window": "火炮轰炸的补给消耗"},
+	"breakout": {"source": "OCS v4.3 §12.8e", "window": "补给阶段突围环节"},
 	"engineering": {"source": "OCS v4.3 §13.8b", "window": "普通河流架桥资格"},
 	"ground.consolidation": {"source": "OCS v4.3 §13.9", "window": "增援阶段重建/合并窗口"},
 	"formation.splitSources": {"source": "OCS v4.3 §13.7a", "window": "补给阶段编队追溯"},
