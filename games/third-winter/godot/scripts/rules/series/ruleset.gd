@@ -49,6 +49,7 @@ const CLAUSES := {
 	"ground.zoc": {"source": "OCS v4.3 §4.5a", "window": "地面移动、补给追溯、撤退与反应"},
 	"overrun": {"source": "OCS v4.3 §8.0–§8.1", "window": "地面移动段与反应移动段"},
 	"weather": {"source": "OCS v4.3 §17.0a–d", "window": "回合前天气、补给追溯与飞机整备"},
+	"hq": {"source": "OCS v4.3 §13.1a–d", "window": "司令部补给投送、投送范围与工程资格"},
 	"ground.consolidation": {"source": "OCS v4.3 §13.9", "window": "增援阶段重建/合并窗口"},
 	"formation.splitSources": {"source": "OCS v4.3 §13.7a", "window": "补给阶段编队追溯"},
 	"airbase.work": {"source": "OCS v4.3 §15.2–§15.4、§13.8d", "window": "机场修建、升级、降级与简易跑道"},

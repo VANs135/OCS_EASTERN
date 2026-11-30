@@ -9,6 +9,7 @@ extends RefCounted
 const SupplyTrace := preload("res://works/third-winter/rules/supply_trace.gd")
 const TerrainCost := preload("res://works/third-winter/rules/terrain_cost.gd")
 const SeriesZoc := preload("res://scripts/rules/series/zoc.gd")
+const SeriesHq := preload("res://scripts/rules/series/hq.gd")
 
 const KHERSON_WEST := "D14.3"
 const KHERSON_EAST := "D15.3"
@@ -67,19 +68,15 @@ static func facts(data: Dictionary, side: String, units_override: Variant = null
 		# 2.3a Kessel HQ 只作轴心的 selfContained 源；苏军不并入普通投送。
 		if head.get("kessel") == true and side != "axis":
 			continue
-		var mode := str(unit.get("mode", "combat"))
-		# 12.3b-C：战略模式的 HQ 不投送补给（TS campaignThrowHeadquarters 直接跳过）。
-		if mode == "strat":
+		# 12.3b-C：战略模式的 HQ 不投送补给（判定在通规 hq.gd）。
+		if not SeriesHq.can_throw(unit):
 			continue
 		var copy := head.duplicate()
 		copy["id"] = id
 		copy["hex"] = str(unit.get("hex", ""))
-		# 投送范围是印刷值且随面变化（combatStats/moveStats.dropRange），
-		# 初设缓存的 throwRange 只是 combat 面值，换面后必须重算。
-		var definition: Dictionary = definitions.get(str(unit.get("definition", "")), {})
-		var stats: Dictionary = definition.get("moveStats" if mode == "move" else "combatStats", {})
-		var printed: Variant = stats.get("dropRange")
-		if printed is float or printed is int:
+		# 投送范围是印刷值且随面变化，初设缓存只是当前面值，换面后必须重算。
+		var printed: Variant = SeriesHq.delivery_range(unit, definitions)
+		if printed != null:
 			copy["throwRange"] = float(printed)
 		if head.get("kessel") == true:
 			copy["selfContained"] = true

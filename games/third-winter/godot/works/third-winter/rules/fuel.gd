@@ -8,6 +8,7 @@ extends RefCounted
 
 const Result := preload("res://scripts/core/result.gd")
 const SeriesFuel := preload("res://scripts/rules/series/fuel.gd")
+const SeriesHq := preload("res://scripts/rules/series/hq.gd")
 const SpPayment := preload("res://works/third-winter/rules/sp_payment.gd")
 
 ## 与通规常量 fuel.singleUnitT 同值（12.5c(C)）。
@@ -52,7 +53,7 @@ static func is_independent(unit: Dictionary) -> bool:
 
 
 static func _is_headquarter(unit: Dictionary) -> bool:
-	return SeriesFuel.is_headquarter(unit)
+	return SeriesHq.is_headquarters(unit)
 
 
 ## OCS 12.5c(C) — 已加油司令部把油投给范围内的独立单位（`fuelScorpionMovement` 的 HQ 分支）。

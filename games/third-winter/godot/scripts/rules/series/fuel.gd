@@ -5,6 +5,7 @@ extends RefCounted
 ## 付款、来源范围、标记写入与命令入口留在作品层。
 
 const Constants := preload("res://scripts/rules/series/constants.gd")
+const Hq := preload("res://scripts/rules/series/hq.gd")
 
 
 ## 12.5a：战斗面 + 非腿机动 + 本阶段未加油，才需要为移动付油。
@@ -23,8 +24,7 @@ static func is_independent(unit: Dictionary) -> bool:
 
 
 static func is_headquarter(unit: Dictionary) -> bool:
-	var flag: Variant = unit.get("headquarters")
-	return flag is Dictionary or (flag is bool and flag == true)
+	return Hq.is_headquarters(unit)
 
 
 ## 12.5c(C)：同一阶段同一司令部已从另一格投过油，则本阶段不能再投。
