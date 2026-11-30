@@ -53,6 +53,7 @@ const CLAUSES := {
 	"formation.splitSources": {"source": "OCS v4.3 §13.7a", "window": "补给阶段编队追溯"},
 	"airbase.work": {"source": "OCS v4.3 §15.2–§15.4、§13.8d", "window": "机场修建、升级、降级与简易跑道"},
 	"combat.terrain": {"source": "OCS v4.3 §9.3–§9.4", "window": "地面战斗与突袭的攻防强度"},
+	"supply.transport": {"source": "OCS v4.3 §12.2", "window": "补给装卸、空运与铁路运输"},
 }
 
 

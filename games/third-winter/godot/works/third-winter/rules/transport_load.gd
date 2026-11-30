@@ -7,6 +7,7 @@ const Activity := preload("res://works/third-winter/rules/ground_activity.gd")
 const TransportPoints := preload("res://works/third-winter/rules/transport_points.gd")
 const SpPayment := preload("res://works/third-winter/rules/sp_payment.gd")
 const Dumps := preload("res://works/third-winter/rules/supply_dumps.gd")
+const SeriesTransport := preload("res://scripts/rules/series/supply_transport.gd")
 
 
 ## Pure preview and formal execution share this validation. Nothing is written on a rejection.
@@ -43,7 +44,9 @@ static func check(state: Dictionary, actor: String, action: Dictionary, data: Di
 	if action.get("type") == "load-transport":
 		if dump.get("side") != actor or dump.get("location") != "on-map" or int(dump.get("tokens", 0)) <= 0:
 			return Result.failure("transport_supply", "请选择同格有补给的本方补给堆")
-		if tokens > int(dump.tokens) - Dumps.unloaded_tokens(state, key, dump) or carried + tokens > points * 4:
+		var restricted := Dumps.unloaded_tokens(state, key, dump)
+		if SeriesTransport.stock_refusal(tokens, int(dump.tokens), restricted) \
+				or SeriesTransport.capacity_refusal(tokens, carried, points * 4):
 			return Result.failure("transport_capacity", "可装补给或运输容量不足")
 	elif action.get("type") == "unload-transport":
 		if unit.get("organicTruck") != null:

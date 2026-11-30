@@ -9,6 +9,7 @@ const Result := preload("res://scripts/core/result.gd")
 const AirBases := preload("res://works/third-winter/rules/air_bases.gd")
 const Airbase := preload("res://scripts/rules/series/airbase.gd")
 const SupplyDumps := preload("res://works/third-winter/rules/supply_dumps.gd")
+const SeriesTransport := preload("res://scripts/rules/series/supply_transport.gd")
 const GroundAirlift := preload("res://works/third-winter/rules/ground_airlift.gd")
 
 const MODES := {
@@ -78,7 +79,7 @@ static func load(state: Dictionary, side: String, target: Dictionary, action: Di
 				or (str(source.get("kind", "")) == "off-map-air" and str(supply.get("location", "")) != "off-map"):
 			return Result.failure("air_cargo_supply", "补给来源没有足够库存")
 		var restricted := SupplyDumps.unloaded_tokens(state, key, supply)
-		if tokens > int(supply.get("tokens", 0)) - restricted:
+		if SeriesTransport.stock_refusal(tokens, int(supply.get("tokens", 0)), restricted):
 			return Result.failure("air_cargo_supply", "补给来源本阶段可再装货量不足")
 
 	var modes := modes_from_action(action)

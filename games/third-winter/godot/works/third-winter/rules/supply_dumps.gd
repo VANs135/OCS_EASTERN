@@ -2,15 +2,17 @@ extends RefCounted
 
 ## OCS v4.3 §12.2a–b. TS oracle: src/match/scorpion-dumps.ts.
 ## A phase stamp restricts reloading, while all of the dump remains available for expenditure.
+const SeriesTransport := preload("res://scripts/rules/series/supply_transport.gd")
+
+
 static func same_phase(cursor: Dictionary, stamp: Dictionary) -> bool:
-	return cursor.get("turn") == stamp.get("turn") and cursor.get("phasing") == stamp.get("phasing") \
-		and cursor.get("phase") == stamp.get("phase")
+	return SeriesTransport.same_phase(cursor, stamp)
 
 
 static func unloaded_tokens(state: Dictionary, id: String, dump: Dictionary) -> int:
 	var stamp: Variant = dump.get("unloaded")
 	if stamp is Dictionary:
-		return mini(int(dump.get("tokens", 0)), int(stamp.get("tokens", 0))) if same_phase(state.cursor, stamp) else 0
+		return SeriesTransport.restricted_tokens(int(dump.get("tokens", 0)), stamp, state.cursor)
 	if dump.get("location") != "on-map":
 		return 0
 	# TS legacy saves can carry deliveries only in the air mission history.
@@ -44,5 +46,5 @@ static func spend(state: Dictionary, id: String, dump: Dictionary, tokens: int) 
 	var restricted := unloaded_tokens(state, id, dump)
 	if restricted > 0:
 		next.unloaded = {"turn": state.cursor.turn, "phasing": state.cursor.phasing,
-			"phase": state.cursor.phase, "tokens": maxi(0, restricted - tokens)}
+			"phase": state.cursor.phase, "tokens": SeriesTransport.spend_restricted(restricted, tokens)}
 	return next
