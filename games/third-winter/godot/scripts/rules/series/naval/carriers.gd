@@ -37,3 +37,36 @@ static func surface_ship_may_bombard_carrier(input: Dictionary) -> Dictionary:
 	if input.get("nonCarrierSurfaceShipsInRange") == true:
 		return Verdict.reject("18.2d", "射程内有非航母水面舰船，水面舰不能炮击航母")
 	return Verdict.accept("18.2d")
+
+
+## OCS 18.2c：舰载机从航母所在格开始任务，巡逻区也从该格投射。
+static func mission_origin(carrier_hex: String) -> String:
+	return carrier_hex
+
+
+static func patrol_origin(carrier_hex: String) -> String:
+	return carrier_hex
+
+
+## OCS 18.2c：同一环节内，航母可以在其飞机执行任务之前或之后移动。
+static func may_move_before_or_after_aircraft() -> bool:
+	return true
+
+
+## OCS 18.2c：航母移动时飞机随之移动，且这不视为任务。
+static func aircraft_follow_carrier() -> bool:
+	return true
+
+
+static func follow_move_is_mission() -> bool:
+	return false
+
+
+## OCS 18.2c：航母沉没时舰载机随之进入死亡堆。
+static func sunk_carrier_aircraft_disposition() -> String:
+	return "dead-pile"
+
+
+## OCS 18.2c：除此以外舰载机功能与普通飞机相同。
+static func carrier_aircraft_use_normal_rules() -> bool:
+	return true

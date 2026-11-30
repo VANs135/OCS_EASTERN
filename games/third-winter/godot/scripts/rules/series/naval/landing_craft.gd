@@ -99,3 +99,36 @@ static func landing_craft_after_hit(craft: Dictionary) -> Dictionary:
 		next["kind"] = "landingCraft"
 	return {"craft": next, "destroyed": points <= 0, "convertedFromLst": converted_from_lst,
 		"dgAllLandingCraftInHex": true}
+
+
+## OCS 18.4d：登陆艇像 SP 与运输点数一样按点数处理，可以拆分与合并。
+static func can_split_points() -> bool:
+	return true
+
+
+static func can_merge_points() -> bool:
+	return true
+
+
+static func split_points(points: int, take: int) -> Dictionary:
+	var total := maxi(0, points)
+	var moved := clampi(take, 0, total)
+	return {"kept": total - moved, "taken": moved}
+
+
+static func merge_points(parts: Array) -> int:
+	var total := 0
+	for part: Variant in parts:
+		total += maxi(0, int(part))
+	return total
+
+
+## OCS 18.4d：ALT 或轰炸造成的每次损失以减点登陆艇替换当前的算子；
+## LST 例外按 18.3d 转为减点登陆艇。点数归零即摧毁。
+static func after_loss(craft: Dictionary, hits := 1) -> Dictionary:
+	var settled := {"craft": craft, "destroyed": false, "convertedFromLst": false}
+	for _index in range(maxi(1, hits)):
+		settled = landing_craft_after_hit(settled.craft)
+		if settled.destroyed:
+			break
+	return settled
