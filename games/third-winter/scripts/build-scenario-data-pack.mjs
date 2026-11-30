@@ -12,12 +12,12 @@ const outputRoot = resolve(workRoot, 'data', 'scenario-pack')
 const defaultSourceRoot = 'D:/war game/OCS各作数据库/OCS第三个冬天'
 
 const scenarios = [
-  { scenarioId: '02-gotterdammerung', number: 2, turns: 27, panels: ['A', 'B', 'C', 'D'], rule: 'TTW S02 pp.12–22' },
-  { scenarioId: '03-red-thunder', number: 3, turns: 6, panels: ['A', 'C'], rule: 'TTW S03 pp.23–33' },
-  { scenarioId: '04-mansteins-fire-brigade', number: 4, turns: 9, panels: ['A'], rule: 'TTW S04 pp.34–37' },
-  { scenarioId: '05-ii-ss-pz-corps-strike', number: 5, turns: 6, panels: ['A'], rule: 'TTW S05 pp.38–43' },
-  { scenarioId: '06-rumanian-finish', number: 6, turns: 6, panels: ['C'], rule: 'TTW S06 pp.44–49' },
-  { scenarioId: '07-hubes-pocket', number: 7, turns: 8, panels: ['A'], rule: 'TTW S07 pp.50–53' },
+  { scenarioId: '02-gotterdammerung', number: 2, turns: 27, panels: ['A', 'B', 'C', 'D'], rule: 'TTW S02 pp.12–22', start: '1944-01-26' },
+  { scenarioId: '03-red-thunder', number: 3, turns: 6, panels: ['A', 'C'], rule: 'TTW S03 pp.23–33', start: '1944-04-08' },
+  { scenarioId: '04-mansteins-fire-brigade', number: 4, turns: 9, panels: ['A'], rule: 'TTW S04 pp.34–37', start: '1943-12-26' },
+  { scenarioId: '05-ii-ss-pz-corps-strike', number: 5, turns: 6, panels: ['A'], rule: 'TTW S05 pp.38–43', start: '1944-04-08' },
+  { scenarioId: '06-rumanian-finish', number: 6, turns: 6, panels: ['C'], rule: 'TTW S06 pp.44–49', start: '1944-04-08' },
+  { scenarioId: '07-hubes-pocket', number: 7, turns: 8, panels: ['A'], rule: 'TTW S07 pp.50–53', start: '1944-03-22' },
 ]
 
 const unitTables = [
@@ -492,11 +492,29 @@ function buildSupplySide(side, raw, scenario, mapTables) {
   }
 }
 
+function unionHexes(...lists) {
+  return [...new Set(lists.flat())].sort(compareHex)
+}
+
+function applyTransfers(baseline, transfers, throughDate) {
+  const sides = { axis: new Set(baseline.axis), soviet: new Set(baseline.soviet) }
+  for (const transfer of [...transfers].sort((a, b) => a.date.localeCompare(b.date))) {
+    if (transfer.date > throughDate) continue
+    for (const hex of transfer.hexes) {
+      sides[transfer.from].delete(hex)
+      sides[transfer.to].add(hex)
+    }
+  }
+  return { axis: [...sides.axis].sort(compareHex), soviet: [...sides.soviet].sort(compareHex) }
+}
+
 async function buildSupplySources(sourceRoot, scenariosList, mapTables) {
   const db = await readJson(sourceRoot, 'TTBDATA NEW/ttw_scenarios_db.json')
   const out = new Map()
   for (const scenario of scenariosList) {
     const record = db[`scenario_${scenario.number}`] ?? {}
+    let supplyInitial
+    let supplyTransfers
     const sides = {
       axis: buildSupplySide('axis', record.axis_setup?.supply_sources, scenario, mapTables),
       soviet: buildSupplySide('soviet', record.soviet_setup?.supply_sources, scenario, mapTables),
@@ -522,6 +540,58 @@ async function buildSupplySources(sourceRoot, scenariosList, mapTables) {
         gaps: ['逐格清单由 map_edges 派生；剧本原文只给东缘规则'],
       }
     }
+    if (scenario.number === 2) {
+      // TTW SR §2.1a / §3.1a：02 使用 A–D 全图；按图缘生成基线，再按规则日期换手。
+      const mapEdge = (rule, panel, edges) => ({
+        kind: 'map-edge',
+        rule,
+        panel,
+        edges,
+        derivedFrom: '地图数据库/map_edges.json 边界/接缝路铁边',
+        hexes: unionHexes(...edges.map((edge) => edgeHexes(mapTables.edgeTable, mapTables.hexTable, mapTables.bounds, scenario.panels, panel, edge))),
+      })
+      const axisSources = [
+        mapEdge('TTW SR §2.1a', 'A', ['north', 'west']),
+        mapEdge('TTW SR §2.1a', 'C', ['west', 'south']),
+        mapEdge('TTW SR §2.1a', 'D', ['south']),
+        { kind: 'explicit', rule: 'TTW SR §2.1a', hexes: ['A50.34'] },
+      ]
+      const sovietSources = [
+        mapEdge('TTW SR §3.1a', 'B', ['east', 'north']),
+        mapEdge('TTW SR §3.1a', 'D', ['east']),
+      ]
+      const axisBaseline = unionHexes(...axisSources.map((source) => source.hexes))
+      const sovietBaseline = unionHexes(...sovietSources.map((source) => source.hexes))
+      const dSouth = axisSources[2].hexes
+      const transfers = [
+        { date: '1943-10-08', from: 'axis', to: 'soviet', rule: 'TTW SR §3.1a', hexes: ['B2.35'] },
+        { date: '1944-01-01', from: 'axis', to: 'soviet', rule: 'TTW SR §2.1a/§3.1a', hexes: ['A50.34', 'A50.35'] },
+        { date: '1944-01-08', from: 'axis', to: 'soviet', rule: 'TTW SR §2.1a/§3.1a', hexes: dSouth },
+        { date: '1944-02-05', from: 'axis', to: 'soviet', rule: 'TTW SR §2.1a/§3.1a', hexes: ['A25.35', 'A38.35', 'A42.35'] },
+      ]
+      const initial = applyTransfers({ axis: axisBaseline, soviet: sovietBaseline }, transfers, scenario.start)
+      sides.axis = {
+        side: 'axis',
+        raw: null,
+        status: 'parsed',
+        rule: 'TTW SR §2.1a',
+        sources: axisSources,
+        hexes: axisBaseline,
+        gaps: ['原始库无结构化字段；按 2.1a 图缘生成'],
+      }
+      sides.soviet = {
+        side: 'soviet',
+        raw: null,
+        status: 'parsed',
+        rule: 'TTW SR §3.1a',
+        sources: sovietSources,
+        hexes: sovietBaseline,
+        gaps: ['原始库无结构化字段；按 3.1a 图缘生成'],
+      }
+      sides.axis.gaps.push('2.1a “A25.35 及其以东道路格” 只落 3.1a 点名的 A25.35/A38.35/A42.35；其余东侧道路格未逐格列明')
+      supplyInitial = initial
+      supplyTransfers = transfers
+    }
     const gaps = [...sides.axis.gaps.map((gap) => `轴心：${gap}`), ...sides.soviet.gaps.map((gap) => `苏军：${gap}`)]
     out.set(scenario.number, {
       schema: 'ttw-scenario-supply-sources-v1',
@@ -530,6 +600,8 @@ async function buildSupplySources(sourceRoot, scenariosList, mapTables) {
       source: 'TTBDATA NEW/ttw_scenarios_db.json scenario_N.axis_setup/soviet_setup.supply_sources',
       rule: scenario.rule,
       sides,
+      ...(supplyInitial ? { initial: supplyInitial } : {}),
+      ...(supplyTransfers ? { transfers: supplyTransfers } : {}),
       gaps,
     })
   }

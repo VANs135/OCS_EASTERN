@@ -59,11 +59,12 @@
         "oob": "02-gotterdammerung/oob.json",
         "supplySources": "02-gotterdammerung/supply-sources.json"
       },
-      "fingerprint": "sha256:7a5b135031c9863a",
+      "fingerprint": "sha256:33edcbaeca694caa",
       "gaps": [
         "10 个 ref 未在算子库找到定义：17th Air Army HQ Marker、2nd Air Army HQ Marker、5th Air Army HQ Marker、8th Air Army HQ Marker、Pontoon Track Bridge、RVGK-1 Marker、RVGK-2 Marker、Supply Point、Truck Points、Wagon Points",
-        "补给源：轴心：axis 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补",
-        "补给源：苏军：soviet 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补",
+        "补给源：轴心：原始库无结构化字段；按 2.1a 图缘生成",
+        "补给源：轴心：2.1a “A25.35 及其以东道路格” 只落 3.1a 点名的 A25.35/A38.35/A42.35；其余东侧道路格未逐格列明",
+        "补给源：苏军：原始库无结构化字段；按 3.1a 图缘生成",
         "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
         "地形：map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
         "地形：map_edges.river_class_status=auto_pending_visual 共 3453 条，河流走向未目检"
@@ -354,5 +355,5 @@
       "fingerprint": "sha256:b7862c04c7b88f9a"
     }
   ],
-  "packFingerprint": "sha256:0c862fef2fba63f3"
+  "packFingerprint": "sha256:76f8b0eb3daeda14"
 }
