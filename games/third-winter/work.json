@@ -29,6 +29,7 @@
     { "scenarioId": "02-gotterdammerung", "path": "scenarios/02-gotterdammerung/scenario.json", "status": "playable" },
     { "scenarioId": "03-red-thunder", "path": "scenarios/03-red-thunder/scenario.json", "status": "playable" },
     { "scenarioId": "04-mansteins-fire-brigade", "path": "scenarios/04-mansteins-fire-brigade/scenario.json", "status": "playable" },
+    { "scenarioId": "05-ii-ss-pz-corps-strike", "path": "scenarios/05-ii-ss-pz-corps-strike/scenario.json", "status": "playable" },
     { "scenarioId": "08-korsun-pocket", "path": "scenarios/08-korsun-pocket/scenario.json", "status": "playable" },
     { "scenarioId": "09-kirovograd-armor-defense", "path": "scenarios/09-kirovograd-armor-defense/scenario.json", "status": "playable" }
   ]

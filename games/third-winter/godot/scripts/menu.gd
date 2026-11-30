@@ -6,7 +6,8 @@ extends Control
 const NativeStore := preload("res://scripts/session/native_store.gd")
 const SAVE_SCENARIOS := {"scorpion-08.json": "08-korsun-pocket", "dnieper-01.json": "01-dnepr-battles",
 	"kirovograd-09.json": "09-kirovograd-armor-defense", "gotterdammerung-02.json": "02-gotterdammerung",
-	"red-thunder-03.json": "03-red-thunder", "manstein-04.json": "04-mansteins-fire-brigade"}
+	"red-thunder-03.json": "03-red-thunder", "manstein-04.json": "04-mansteins-fire-brigade",
+	"ii-ss-05.json": "05-ii-ss-pz-corps-strike"}
 
 const ACCENT := Color(0.84, 0.65, 0.28)
 const ACCENT_SOFT := Color(0.84, 0.65, 0.28, 0.16)
@@ -86,7 +87,7 @@ const SCENARIOS := [
 	{
 		"id": "05-ii-ss-pz-corps-strike", "no": "05", "zh": "第 II SS 装甲军反击", "en": "II SS Pz Corps Strikes Back",
 		"date": "1944-04-08", "turns": "6", "maps": "A 图", "kind": "战役",
-		"bridge": "data", "note": "剧本资料已载入；入口桥接待接。",
+		"bridge": "interactive", "note": "05 与 01–04 共用战役引擎；初设、首回合泥泞、双方面军进攻姿态与无随机事件已接原生 GDScript。",
 	},
 	{
 		"id": "06-rumanian-finish", "no": "06", "zh": "罗马尼亚终局", "en": "Rumanian Finish",
@@ -550,7 +551,8 @@ func _enter_scenario() -> void:
 	var scenario_id := str(scenario.id)
 	var native := _native_enabled() and (scenario_id == "08-korsun-pocket" or scenario_id == "01-dnepr-battles" \
 		or scenario_id == "09-kirovograd-armor-defense" or scenario_id == "02-gotterdammerung" \
-		or scenario_id == "03-red-thunder" or scenario_id == "04-mansteins-fire-brigade")
+		or scenario_id == "03-red-thunder" or scenario_id == "04-mansteins-fire-brigade" \
+		or scenario_id == "05-ii-ss-pz-corps-strike")
 	if native:
 		if scenario_id == "01-dnepr-battles":
 			OS.set_environment("OCS_NATIVE_DATA", "../../../dist/godot/01-opening-data.json")
@@ -564,6 +566,9 @@ func _enter_scenario() -> void:
 		elif scenario_id == "04-mansteins-fire-brigade":
 			OS.set_environment("OCS_NATIVE_DATA", "../../../dist/godot/04-opening-data.json")
 			OS.set_environment("OCS_NATIVE_SAVE", "user://manstein-04.json")
+		elif scenario_id == "05-ii-ss-pz-corps-strike":
+			OS.set_environment("OCS_NATIVE_DATA", "../../../dist/godot/05-opening-data.json")
+			OS.set_environment("OCS_NATIVE_SAVE", "user://ii-ss-05.json")
 		elif scenario_id == "09-kirovograd-armor-defense":
 			OS.set_environment("OCS_NATIVE_DATA", "../../../dist/godot/09-opening-data.json")
 			OS.set_environment("OCS_NATIVE_SAVE", "user://kirovograd-09.json")
