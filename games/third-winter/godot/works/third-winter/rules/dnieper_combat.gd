@@ -347,6 +347,9 @@ static func _declare_air_barrage(state: Dictionary, actor: String, action: Dicti
 		if piece.is_empty() or str(piece.get("kind", "")) != "aircraft" \
 				or str(piece.get("side", "")) != actor or piece.get("active") != true:
 			return Result.failure("barrage_aircraft", "只有本方现役飞机可以炮击：%s" % piece_id)
+		# 10.0e-B：一架飞机每阶段只能轰炸一次。
+		if _used_aircraft(state, piece_id):
+			return Result.failure("barrage_aircraft", "该飞机本阶段已经炮击过：%s" % piece_id)
 		var location: Variant = piece.get("location")
 		if not location is Dictionary or str((location as Dictionary).get("kind", "")) != "hex":
 			return Result.failure("barrage_aircraft", "该飞机不在机场：%s" % piece_id)
@@ -1357,6 +1360,20 @@ static func _phase_barraged(state: Dictionary, target: String) -> bool:
 				and str(record.get("phase", "")) == str(cursor.get("phase", "")) \
 				and str(record.get("target", "")) == target:
 			return true
+	return false
+
+
+## 10.0e-B：飞机每阶段只能轰炸一次。
+static func _used_aircraft(state: Dictionary, piece_id: String) -> bool:
+	var cursor: Dictionary = state.get("cursor", {})
+	for record: Dictionary in state.get("barrageHistory", []):
+		if int(record.get("turn", 0)) != int(state.get("turn", 1)) \
+				or str(record.get("phasing", "")) != str(cursor.get("phasing", "")) \
+				or str(record.get("phase", "")) != str(cursor.get("phase", "")):
+			continue
+		for raw: Variant in record.get("aircraft", []):
+			if str(raw) == piece_id:
+				return true
 	return false
 
 

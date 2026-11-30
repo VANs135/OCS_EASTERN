@@ -72,6 +72,15 @@ static func run(ctx: Dictionary) -> void:
 		var again := DnieperCombat.apply(after, "soviet", {"type": "declare-campaign-barrage",
 			"target": "t1", "aircraft": ["p1"]}, data)
 		expect.call(not again.ok, "14.7：同一格本阶段不能再次炮击")
+		var reused: Dictionary = after.duplicate(true)
+		for raw: Variant in reused.opening.pieces:
+			var piece: Dictionary = raw
+			if str(piece.id) == "p1":
+				piece["active"] = true
+		var spent := DnieperCombat.apply(reused, "soviet", {"type": "declare-campaign-barrage",
+			"target": "t2", "aircraft": ["p1"]}, data)
+		expect.call(not spent.ok and spent.errorCode == "barrage_aircraft",
+			"10.0e-B：一架飞机每阶段只能轰炸一次")
 	_check_real(ctx, data)
 
 
@@ -128,7 +137,9 @@ static func _enemy_hex(state: Dictionary) -> String:
 static func _state() -> Dictionary:
 	return {"opening": {"units": {
 		"d1": {"side": "axis", "combat": true, "hex": "t1", "printedRe": 2, "currentRe": 2,
-			"stepsLost": 0, "printedSteps": 2, "actionRating": 2, "kind": "land"}},
+			"stepsLost": 0, "printedSteps": 2, "actionRating": 2, "kind": "land"},
+		"d2": {"side": "axis", "combat": true, "hex": "t2", "printedRe": 1, "currentRe": 1,
+			"stepsLost": 0, "printedSteps": 1, "actionRating": 2, "kind": "land"}},
 		"pieces": [
 			{"id": "p1", "kind": "aircraft", "side": "soviet", "definition": "air1",
 				"location": {"kind": "hex", "hex": "b0"}, "reduced": false, "active": true},
@@ -150,8 +161,10 @@ static func _state() -> Dictionary:
 
 static func _data() -> Dictionary:
 	return {"view": {"mapGraph": {
-		"neighbors": {"b0": ["t1"], "b1": ["t1"], "t1": ["b0", "b1"]},
-		"terrains": {"t1": ["Open"]}, "edges": {"b0|t1": {}, "b1|t1": {}}},
+		"neighbors": {"b0": ["t1", "t2"], "b1": ["t1", "t2"], "t1": ["b0", "b1"],
+			"t2": ["b0", "b1"]},
+		"terrains": {"t1": ["Open"], "t2": ["Open"]},
+		"edges": {"b0|t1": {}, "b1|t1": {}, "b0|t2": {}, "b1|t2": {}}},
 		"catalog": {"definitions": {"air1": {"kind": "aircraft", "side": "soviet",
 			"combatStats": {"bombing": 3, "range": 81},
 			"moveStats": {"bombing": 2, "range": 81}}}}}}
