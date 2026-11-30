@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { openCampaignMatch } from '../src/match/campaign-match.ts'
 import { dnieperBattlesScenario } from '../src/scenarios/01-dnepr-battles/scenario.ts'
 import { korsunPocketScenario } from '../src/scenarios/08-korsun-pocket/scenario.ts'
+import { kirovogradArmorDefenseScenario } from '../src/scenarios/09-kirovograd-armor-defense/scenario.ts'
 
 const referenceKeys = ['initialSetup', 'reinforcement', 'victory', 'terrain', 'oob']
 
@@ -32,6 +33,15 @@ test('08 科尔松口袋声明携带初设、增援、胜利、地形与编成�
     { weather: { ground: 'freeze', flight: 'limited' }, first: 'soviet' })
   assert.equal(korsunPocketScenario.turnCount, 8)
   assertReferencesExist(korsunPocketScenario)
+})
+
+test('09 基洛沃格勒装甲防御声明携带初设、增援、胜利、地形与编成引用', () => {
+  assert.equal(kirovogradArmorDefenseScenario.id, '09-kirovograd-armor-defense')
+  assert.equal(kirovogradArmorDefenseScenario.status, 'declared')
+  assert.deepEqual(kirovogradArmorDefenseScenario.opening,
+    { weather: { ground: 'freeze', flight: 'limited' }, first: 'soviet' })
+  assert.equal(kirovogradArmorDefenseScenario.turnCount, 5)
+  assertReferencesExist(kirovogradArmorDefenseScenario)
 })
 
 test('编排层使用注入的剧本对象，而不是按 scenarioId 分支', () => {
