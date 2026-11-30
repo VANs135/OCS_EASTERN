@@ -1,6 +1,8 @@
 import type { RollDie } from '@ocs-eastern/series/dice'
 import type { Side } from '@ocs-eastern/series/state-types'
 import { capturedAmount } from '@ocs-eastern/series/tables/capture'
+import { transportCaptureClass, transportDisplacementMaxHexes } from '@ocs-eastern/series/transport-capture'
+import type { TransportCaptureClass } from '@ocs-eastern/series/transport-capture'
 import { deployScorpionGroundCounter } from '../import/scorpion-deployment.ts'
 import { scorpionHexDistance, scorpionHexId } from '../import/hex-id.ts'
 import type { ScorpionMap } from '../import/scorpion-map.ts'
@@ -9,7 +11,7 @@ import type { ScorpionSetupAssets } from './scorpion-setup.ts'
 import { carriedScorpionTokens } from './scorpion-sp-payment.ts'
 import { transportPoints } from './scorpion-transport-points.ts'
 
-type TransportClass = 'trucks' | 'wagons'
+type TransportClass = TransportCaptureClass
 type TransportMember = { id: string; points: number; tokens: number }
 export interface CapturedTransportGroup {
   kind: TransportClass
@@ -22,7 +24,7 @@ export interface CapturedTransportGroup {
 export type TransportCaptureChoice = { id: string; takenPoints: number; takenTokens: number; displacedTo?: string }
 
 export function canDisplaceScorpionTransport(map: ScorpionMap, kind: TransportClass, from: string, at: string) {
-  return at !== from && map.hexes.has(at) && scorpionHexDistance(from, at) <= (kind === 'trucks' ? 10 : 5)
+  return at !== from && map.hexes.has(at) && scorpionHexDistance(from, at) <= transportDisplacementMaxHexes(kind)
 }
 
 export function rollScorpionTransportCapture(state: Readonly<ScorpionInPlay>, ids: readonly string[],
@@ -34,7 +36,7 @@ export function rollScorpionTransportCapture(state: Readonly<ScorpionInPlay>, id
     if (!capacity) {
       throw new Error(`Missing printed transport capacity for ${unit.definition}`)
     }
-    members[unit.allowance > 10 ? 'trucks' : 'wagons'].push({
+    members[transportCaptureClass(unit.allowance)].push({
       id, points: capacity, tokens: carriedScorpionTokens(unit),
     })
   }

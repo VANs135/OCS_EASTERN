@@ -1,6 +1,7 @@
 import { rollDie } from '@ocs-eastern/series/rng'
 import type { Side } from '@ocs-eastern/series/state-types'
 import { airBaseCaptureLoss, capturedAmount } from '@ocs-eastern/series/tables/capture'
+import { transportDisplacementCandidates } from '@ocs-eastern/series/transport-capture'
 import { scorpionHexDistance, scorpionHexId } from '../import/hex-id.ts'
 import { printedAirRange } from './scorpion-air-bases.ts'
 import type { ScorpionAirBase } from './scorpion-air-bases.ts'
@@ -12,7 +13,7 @@ import type { ExtenderDisplacement } from './scorpion-extender.ts'
 import type { SupplyRailBoard } from './scorpion-supply-position.ts'
 import { recordScorpionGroundControl } from './scorpion-hex-control.ts'
 import type { ScorpionHedgehog } from './scorpion-hedgehogs.ts'
-import { canDisplaceScorpionTransport, rollScorpionTransportCapture, settleScorpionTransports } from './scorpion-transport-capture.ts'
+import { rollScorpionTransportCapture, settleScorpionTransports } from './scorpion-transport-capture.ts'
 import type { CapturedTransportGroup, TransportCaptureChoice } from './scorpion-transport-capture.ts'
 
 type AirDisplacement = { id: string; destinations: readonly ScorpionAirBase[] }
@@ -169,7 +170,8 @@ export function automaticScorpionCaptureOrder(capture: ScorpionCaptureWindow, st
     return { id, destination }
   })
   const transports = capture.transports.flatMap((group) => {
-    const destination = nearest([...map.hexes.keys()].filter((at) => canDisplaceScorpionTransport(map, group.kind, capture.hex, at)))
+    const destination = nearest(transportDisplacementCandidates(capture.hex, [...map.hexes.keys()],
+      scorpionHexDistance, group.kind))
     let points = group.points
     let tokens = group.tokens
     return [...group.members].sort((a, b) => compareId(a.id, b.id)).map((member) => {
