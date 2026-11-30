@@ -112,6 +112,8 @@ static func _phase_label(cursor: Dictionary, state: Dictionary) -> String:
 	if phase == "pre-turn":
 		if str(cursor.get("segment", "")) == "weather":
 			return "预回合 · 天气"
+		if str(cursor.get("segment", "")) == "initiative":
+			return "预回合 · 先手"
 		if cursor.has("event"):
 			return "预回合 · 事件待结算"
 		return "预回合 · 随机事件"
@@ -191,6 +193,24 @@ static func _actions(record: Dictionary, data: Dictionary, selection: Dictionary
 	if phase == "pre-turn" and str(cursor.get("segment", "")) == "random-event" and not cursor.has("event"):
 		return [{"key": "action:%d:event" % revision, "label": "掷随机事件（1.9）",
 			"actions": [{"type": "roll-campaign-event"}]}]
+	if phase == "pre-turn" and str(cursor.get("segment", "")) == "random-event" and cursor.has("event"):
+		var event: Dictionary = cursor.event
+		var table_name := "普通" if str(event.get("table", "")) == "common" else "稀有"
+		return [{"key": "action:%d:event-resolve" % revision,
+			"label": "结算随机事件（%s %d）" % [table_name, int(event.get("code", 0))],
+			"actions": [{"type": "resolve-campaign-event"}]}]
+	if phase == "pre-turn" and str(cursor.get("segment", "")) == "initiative":
+		var pending: Variant = state.get("initiativePending")
+		if pending is Dictionary:
+			if viewer != str((pending as Dictionary).get("winner", "")):
+				return []
+			return [
+				{"key": "action:%d:initiative-first" % revision, "label": "选为先手",
+					"actions": [{"type": "elect-campaign-initiative", "choice": "first"}]},
+				{"key": "action:%d:initiative-second" % revision, "label": "选为后手",
+					"actions": [{"type": "elect-campaign-initiative", "choice": "second"}]}]
+		return [{"key": "action:%d:initiative" % revision, "label": "掷先手（2d6）",
+			"actions": [{"type": "roll-campaign-initiative"}]}]
 	if phase == "aircraft-refit":
 		return [{"key": "action:%d:refit" % revision, "label": "完成飞机整备（2.2）",
 			"actions": [{"type": "complete-campaign-refit"}]}]

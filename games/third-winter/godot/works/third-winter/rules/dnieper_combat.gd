@@ -16,6 +16,7 @@ const CombatTerrain := preload("res://works/third-winter/rules/combat_terrain.gd
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
 const Losses := preload("res://works/third-winter/rules/dnieper_combat_losses.gd")
+const DnieperVictory := preload("res://works/third-winter/rules/dnieper_victory.gd")
 
 const TYPE_SEGMENT := "complete-campaign-late-segment"
 const TYPE_END := "complete-campaign-combat"
@@ -181,7 +182,16 @@ static func _complete_cleanup(state: Dictionary, actor: String) -> Dictionary:
 		next.cursor = {"first": first, "phasing": _opponent(first), "phase": "aircraft-refit"}
 	else:
 		# 第二玩家清理后进回合末，下一回合重新从天气判定开始。
+		var sudden := DnieperVictory.sudden_death(int(next.get("vp", 0)))
+		if sudden != "":
+			return Result.success(DnieperVictory.finish(next, sudden, "sudden-death"))
+		# TTW 5.0：第 63 回合（1944-04-26）打完即按 VP 判定胜负。
+		if int(next.get("turn", 1)) >= int(next.get("totalTurns", 63)):
+			var winner := DnieperVictory.result_for(int(next.get("vp", 0)))
+			return Result.success(DnieperVictory.finish(next, winner, "turn-63"))
 		next["turn"] = int(next.get("turn", 1)) + 1
+		# 事件给的 KG 修正只作用于本回合。
+		next.erase("kgReactionModifier")
 		var when_value: Variant = next.get("when")
 		if when_value is Dictionary:
 			var date := str((when_value as Dictionary).get("date", ""))

@@ -304,4 +304,6 @@ static func _check_event(expect: Callable, data: Dictionary) -> void:
 	view = session.view()
 	expect.call(str(view.get("phaseId", "")) == "pre-turn/random-event",
 		"抽到事件后停在预回合")
-	expect.call((view.get("actions", []) as Array).is_empty(), "事件效果未迁移，不给后续操作")
+	expect.call((view.get("actions", []) as Array).size() == 1 \
+		and str(view.actions[0].actions[0].type) == "resolve-campaign-event",
+		"抽到事件后给出结算入口")

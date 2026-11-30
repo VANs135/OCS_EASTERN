@@ -17,6 +17,8 @@ const DnieperCombat := preload("res://works/third-winter/rules/dnieper_combat.gd
 const DnieperSetup := preload("res://works/third-winter/rules/dnieper_setup.gd")
 const DnieperOverrun := preload("res://works/third-winter/rules/dnieper_overrun.gd")
 const DnieperKampfgruppe := preload("res://works/third-winter/rules/dnieper_kampfgruppe.gd")
+const DnieperInitiative := preload("res://works/third-winter/rules/dnieper_initiative.gd")
+const DnieperVictory := preload("res://works/third-winter/rules/dnieper_victory.gd")
 
 const DNEPER := "01-dnepr-battles"
 const SEAT := "soviet"
@@ -56,6 +58,8 @@ static func create_record(facts: Dictionary, seed: float) -> Dictionary:
 		"ferries": [],
 		"supplyDumps": _opening_dumps(facts.get("dumps", {})),
 		"replacementHoldings": {"axis": {"pax": 0, "ally": 0}, "soviet": {"pax": 0, "ally": 0}},
+		"vp": int(facts.get("vp", 0)),
+		"totalTurns": int(facts.get("turns", 63)),
 	}
 	return Result.success(CommandLog.create_record(state))
 
@@ -117,8 +121,19 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 			return _weather(state)
 		"roll-campaign-event":
 			return _event(state)
+		DnieperInitiative.TYPE_ROLL, DnieperInitiative.TYPE_ELECT:
+			return DnieperInitiative.apply(state, actor, action, data)
 		_:
 			return Result.failure("campaign_action_unavailable", "这项战役操作尚未迁移")
+
+
+## 第 1 回合剧本固定先手，直接整备；第 2 回合起先进入先手判定（OCS 2.3）。
+static func _after_event_cursor(state: Dictionary) -> Dictionary:
+	var first := str(state.get("cursor", {}).get("first",
+		state.get("opening", {}).get("first", SEAT)))
+	if int(state.get("turn", 1)) <= 1:
+		return {"first": first, "phasing": first, "phase": "aircraft-refit"}
+	return {"first": first, "phasing": first, "phase": "pre-turn", "segment": "initiative"}
 
 
 static func _complete_refit(state: Dictionary, actor: String, kind: String) -> Dictionary:
@@ -177,8 +192,16 @@ static func _weather(state: Dictionary) -> Dictionary:
 	next.weatherHistory = resolved.state
 	if resolved.removeFerries:
 		next.ferries = []
-	next.cursor = {"phase": "ended", "reason": "april-mud"} if resolved.endGame \
-		else {"phase": "pre-turn", "segment": "random-event"}
+	# C-21 的“下回合自动先手”在回合初生效。
+	if next.has("initiativeAutoNext"):
+		next["initiativeAuto"] = str(next.initiativeAutoNext)
+		next.erase("initiativeAutoNext")
+	if resolved.endGame:
+		# 1.8 只写立即结束；剧本 01 指定按 5.0 的 campaign VP 判定胜负。
+		var winner := DnieperVictory.result_for(int(next.get("vp", 0)))
+		next = DnieperVictory.finish(next, winner, "april-mud")
+	else:
+		next.cursor = {"phase": "pre-turn", "segment": "random-event"}
 	return Result.success(next)
 
 
@@ -197,8 +220,7 @@ static func _event(state: Dictionary) -> Dictionary:
 	if int(category.value.value) == 6:
 		next.rng = rng
 		next.preTurnRolls = rolls
-		var first := str(next.opening.get("first", SEAT))
-		next.cursor = {"first": first, "phasing": first, "phase": "aircraft-refit"}
+		next.cursor = _after_event_cursor(next)
 		return Result.success(next)
 
 	var first_code := _roll_check(rng, rolls, int(next.turn), "event-code")
