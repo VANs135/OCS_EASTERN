@@ -110,6 +110,9 @@ const CLAUSES := {
 	"barrage.limits": {"source": "OCS v4.3 §10.0e", "window": "每格/每单位每阶段一次、印刷值与阶段门槛"},
 	"phase.reaction": {"source": "OCS v4.3 §7.0", "window": "反应阶段的移动与轰炸"},
 	"phase.exploitation": {"source": "OCS v4.3 §11.0", "window": "进击阶段的移动、轰炸与战斗"},
+	"air.glider": {"source": "OCS v4.3 §14.10", "window": "滑翔机运输、容量与损失"},
+	"naval.carrier": {"source": "OCS v4.3 §18.2c", "window": "航母舰载机任务、移动顺序与随舰转移"},
+	"naval.landing": {"source": "OCS v4.3 §18.4d", "window": "登陆艇点数拆分、合并与损失"},
 }
 
 
