@@ -48,6 +48,7 @@ const OPTIONS := {
 const CLAUSES := {
 	"ground.zoc": {"source": "OCS v4.3 §4.5a", "window": "地面移动、补给追溯、撤退与反应"},
 	"overrun": {"source": "OCS v4.3 §8.0–§8.1", "window": "地面移动段与反应移动段"},
+	"weather": {"source": "OCS v4.3 §17.0a–d", "window": "回合前天气、补给追溯与飞机整备"},
 }
 
 
