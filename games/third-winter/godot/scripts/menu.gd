@@ -6,7 +6,7 @@ extends Control
 const NativeStore := preload("res://scripts/session/native_store.gd")
 const SAVE_SCENARIOS := {"scorpion-08.json": "08-korsun-pocket", "dnieper-01.json": "01-dnepr-battles",
 	"kirovograd-09.json": "09-kirovograd-armor-defense", "gotterdammerung-02.json": "02-gotterdammerung",
-	"red-thunder-03.json": "03-red-thunder"}
+	"red-thunder-03.json": "03-red-thunder", "manstein-04.json": "04-mansteins-fire-brigade"}
 
 const ACCENT := Color(0.84, 0.65, 0.28)
 const ACCENT_SOFT := Color(0.84, 0.65, 0.28, 0.16)
@@ -81,7 +81,7 @@ const SCENARIOS := [
 	{
 		"id": "04-mansteins-fire-brigade", "no": "04", "zh": "曼施坦因的救火队", "en": "Manstein's Fire Brigades",
 		"date": "1943-12-26", "turns": "9", "maps": "A 图", "kind": "战役",
-		"bridge": "data", "note": "剧本资料已载入；入口桥接待接。",
+		"bridge": "interactive", "note": "04 与 01/02/03 共用战役引擎；初设、首回合冻结、无 Front HQ 与无随机事件已接原生 GDScript。",
 	},
 	{
 		"id": "05-ii-ss-pz-corps-strike", "no": "05", "zh": "第 II SS 装甲军反击", "en": "II SS Pz Corps Strikes Back",
@@ -550,7 +550,7 @@ func _enter_scenario() -> void:
 	var scenario_id := str(scenario.id)
 	var native := _native_enabled() and (scenario_id == "08-korsun-pocket" or scenario_id == "01-dnepr-battles" \
 		or scenario_id == "09-kirovograd-armor-defense" or scenario_id == "02-gotterdammerung" \
-		or scenario_id == "03-red-thunder")
+		or scenario_id == "03-red-thunder" or scenario_id == "04-mansteins-fire-brigade")
 	if native:
 		if scenario_id == "01-dnepr-battles":
 			OS.set_environment("OCS_NATIVE_DATA", "../../../dist/godot/01-opening-data.json")
@@ -561,6 +561,9 @@ func _enter_scenario() -> void:
 		elif scenario_id == "03-red-thunder":
 			OS.set_environment("OCS_NATIVE_DATA", "../../../dist/godot/03-opening-data.json")
 			OS.set_environment("OCS_NATIVE_SAVE", "user://red-thunder-03.json")
+		elif scenario_id == "04-mansteins-fire-brigade":
+			OS.set_environment("OCS_NATIVE_DATA", "../../../dist/godot/04-opening-data.json")
+			OS.set_environment("OCS_NATIVE_SAVE", "user://manstein-04.json")
 		elif scenario_id == "09-kirovograd-armor-defense":
 			OS.set_environment("OCS_NATIVE_DATA", "../../../dist/godot/09-opening-data.json")
 			OS.set_environment("OCS_NATIVE_SAVE", "user://kirovograd-09.json")

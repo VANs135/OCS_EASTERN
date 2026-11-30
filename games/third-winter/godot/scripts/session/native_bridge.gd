@@ -17,6 +17,7 @@ const DNEPER_SAVE := "user://dnieper-01.json"
 const KIROVOGRAD_SAVE := "user://kirovograd-09.json"
 const GOTTERDAMMERUNG_SAVE := "user://gotterdammerung-02.json"
 const RED_THUNDER_SAVE := "user://red-thunder-03.json"
+const FIRE_BRIGADE_SAVE := "user://manstein-04.json"
 
 var config: Dictionary = {}
 var session: RefCounted
@@ -143,6 +144,8 @@ func _save_setting(scenario_id: String) -> String:
 		return GOTTERDAMMERUNG_SAVE
 	if scenario_id == "03-red-thunder":
 		return RED_THUNDER_SAVE
+	if scenario_id == "04-mansteins-fire-brigade":
+		return FIRE_BRIGADE_SAVE
 	if config.has("native_save"):
 		return str(config.native_save)
 	return DEFAULT_SAVE
