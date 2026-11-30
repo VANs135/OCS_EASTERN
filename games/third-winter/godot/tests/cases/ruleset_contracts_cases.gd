@@ -10,6 +10,7 @@ const Fuel := preload("res://works/third-winter/rules/fuel.gd")
 const TableLoader := preload("res://scripts/rules/series/table_loader.gd")
 const CombatSteps := preload("res://scripts/rules/series/combat_steps.gd")
 const LossOrder := preload("res://scripts/rules/series/combat_loss_order.gd")
+const SeriesFuel := preload("res://scripts/rules/series/fuel.gd")
 
 
 static func run(ctx: Dictionary) -> void:
@@ -21,6 +22,7 @@ static func run(ctx: Dictionary) -> void:
 	_check_tables(expect)
 	_check_steps(expect)
 	_check_loss_order(expect)
+	_check_fuel(expect)
 	_check_manifests(expect)
 
 
@@ -201,6 +203,21 @@ static func _check_loss_order(expect: Callable) -> void:
 	var short := LossOrder.validate(remaining, "a", ["a"], 2)
 	expect.call(not short.ok and short.get("errorCode") == "loss_order_leader",
 		"漏分损失被拒")
+
+
+static func _check_fuel(expect: Callable) -> void:
+	var open := SeriesFuel.bulk_window_open("playing", "player-turn", "axis", "movement", "axis",
+		false, false, "dry", 0)
+	expect.call(open, "批量油窗口：本方移动段可购买")
+	var combat := SeriesFuel.bulk_window_open("playing", "player-turn", "axis", "movement", "axis",
+		true, false, "dry", 0)
+	expect.call(not combat, "批量油窗口：有在结算战斗时关闭")
+	var thaw := SeriesFuel.bulk_window_open("playing", "player-turn", "axis", "movement", "axis",
+		false, false, "thaw", 0)
+	expect.call(not thaw, "批量油窗口：解冻地面时关闭")
+	expect.call(SeriesFuel.total_tokens([{"tokens": 1}, {"tokens": 3}]) == 4, "付款合计 4T")
+	expect.call(SeriesFuel.distinct_sources([{"dumpId": "d1"}, {"dumpId": "d1"},
+		{"dumpId": "d2"}]) == 2, "不同油源计数")
 
 
 static func _check_manifests(expect: Callable) -> void:

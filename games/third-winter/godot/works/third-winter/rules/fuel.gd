@@ -120,31 +120,15 @@ static func fuel_from_transport(state: Dictionary, side: String, unit_id: String
 	return fuel_with_dump(state, side, unit_id, transport_id, data)
 
 
-## OCS 12.5c(A–B) — 批量油只能在现行动作序列的移动段买：本方玩家回合、移动/反应/进击段、
-## 地面非解冻、没有在结算的战斗或正规炮击（TS `buyScorpionFuel` 的窗口条件）。
+## 12.5c(A–B) — 批量油窗口判定在通规 fuel.gd，本层只从状态取事实。
 static func bulk_window(state: Dictionary, side: String) -> bool:
-	if str(state.get("kind", "")) != "playing":
-		return false
 	var cursor: Dictionary = state.get("cursor", {})
-	if str(state.get("turn", {}).get("step", {}).get("kind", "")) != "player-turn":
-		return false
-	var acting := str(cursor.get("phasing", ""))
-	if str(cursor.get("phase", "")) == "reaction":
-		acting = "soviet" if acting == "axis" else "axis"
-	if acting != side:
-		return false
-	if state.get("combat") != null:
-		return false
-	var phase := str(cursor.get("phase", ""))
-	if not ["movement", "reaction", "exploitation"].has(phase):
-		return false
-	if str(state.get("turn", {}).get("weather", {}).get("ground", "")) == "thaw":
-		return false
-	if state.get("barrage") != null:
-		return false
-	if phase == "exploitation" and (state.get("combatTargets", []) as Array).size() > 0:
-		return false
-	return true
+	return SeriesFuel.bulk_window_open(str(state.get("kind", "")),
+		str(state.get("turn", {}).get("step", {}).get("kind", "")),
+		str(cursor.get("phasing", "")), str(cursor.get("phase", "")), side,
+		state.get("combat") != null, state.get("barrage") != null,
+		str(state.get("turn", {}).get("weather", {}).get("ground", "")),
+		(state.get("combatTargets", []) as Array).size())
 
 
 ## `fuel-formation`：付 1 SP（4T），给整编队盖批量油标记，覆盖仍在场的编队成员。
@@ -224,17 +208,11 @@ static func buy_headquarters_fuel(state: Dictionary, side: String, headquarters_
 
 
 static func _total_tokens(payments: Array) -> int:
-	var total := 0
-	for payment: Dictionary in payments:
-		total += int(payment.get("tokens", 0))
-	return total
+	return SeriesFuel.total_tokens(payments)
 
 
 static func _distinct_sources(payments: Array) -> int:
-	var seen := {}
-	for payment: Dictionary in payments:
-		seen[str(payment.get("dumpId", ""))] = true
-	return seen.size()
+	return SeriesFuel.distinct_sources(payments)
 
 
 ## 与 TS `hasScorpionBulkFuel` 对应：批量油标记覆盖的算子不必再逐枚付油。

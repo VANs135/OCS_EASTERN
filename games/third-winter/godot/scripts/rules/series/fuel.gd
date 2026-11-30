@@ -41,3 +41,37 @@ static func delivery_used_elsewhere(used: Variant, cursor: Dictionary, headquart
 ## 12.5c(C)：单枚加油 1T（通规常量 fuel.singleUnitT）。
 static func single_unit_tokens() -> int:
 	return int(Constants.value_of("fuel.singleUnitT"))
+
+
+## 12.5c(A–B)：批量油只能在现行动作序列的移动段买（非解冻、无在结算战斗/炮击）。
+static func bulk_window_open(kind: String, step_kind: String, phasing: String, phase: String,
+		side: String, has_combat: bool, has_barrage: bool, ground: String, combat_targets: int) -> bool:
+	if kind != "playing" or step_kind != "player-turn":
+		return false
+	var acting := phasing
+	if phase == "reaction":
+		acting = "soviet" if phasing == "axis" else "axis"
+	if acting != side or has_combat:
+		return false
+	if not ["movement", "reaction", "exploitation"].has(phase):
+		return false
+	if ground == "thaw" or has_barrage:
+		return false
+	if phase == "exploitation" and combat_targets > 0:
+		return false
+	return true
+
+
+## 12.5c(A–B)：付款合计与不同油源数。
+static func total_tokens(payments: Array) -> int:
+	var total := 0
+	for payment: Dictionary in payments:
+		total += int(payment.get("tokens", 0))
+	return total
+
+
+static func distinct_sources(payments: Array) -> int:
+	var seen := {}
+	for payment: Dictionary in payments:
+		seen[str(payment.get("dumpId", ""))] = true
+	return seen.size()
