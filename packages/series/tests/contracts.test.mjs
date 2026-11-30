@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { SERIES_CONSTANTS, SERIES_TABLES } from '../src/constants.ts'
@@ -165,8 +166,13 @@ test('third-winter manifests validate and pin capability and data identity', { s
   assert.equal(work.workId, 'third-winter')
   assert.equal(work.series.version, '4.3')
   assert.ok(work.capabilities.includes('supply.trace'))
-  assert.deepEqual(work.scenarios.map((entry) => entry.scenarioId),
-    ['01-dnepr-battles', '08-korsun-pocket', '09-kirovograd-armor-defense'])
+  const declared = work.scenarios.map((entry) => entry.scenarioId)
+  assert.equal(new Set(declared).size, declared.length, 'work.json 存在重复剧本登记')
+  const scenarioRoot = fileURLToPath(new URL('../../../games/third-winter/scenarios', import.meta.url))
+  const onDisk = readdirSync(scenarioRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(scenarioRoot, entry.name, 'scenario.json')))
+    .map((entry) => entry.name)
+  assert.deepEqual([...declared].sort(), onDisk.sort(), 'work.json 登记与 scenarios/ 下的剧本声明不一致')
   for (const entry of work.scenarios) {
     const path = fileURLToPath(new URL(`../../../games/third-winter/${entry.path}`, import.meta.url))
     const scenario = validateScenarioManifest(JSON.parse(readFileSync(path, 'utf8')), work.workId, work.capabilities)
