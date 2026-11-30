@@ -7,29 +7,18 @@ extends RefCounted
 ## 由 is_repair_unit 单独判定，回合计数/MA 由调用方提供。
 
 const DnieperRail := preload("res://works/third-winter/rules/dnieper_rail.gd")
+const SeriesRailConversion := preload("res://scripts/rules/series/rail_conversion.gd")
 const TerrainCost := preload("res://works/third-winter/rules/terrain_cost.gd")
 
 
-## OCS 13.3f-B / 5.10e：顺序与 TS railConversionRefusal 一致。
+## OCS 13.3f-B / 5.10e：判定在通规 rail_conversion.gd；本文件只把剧本事实接上。
 static func refusal(mode: Dictionary, current_ma: float, converted: int, raw_enemy_zoc: bool,
 		used_newly_converted: bool) -> String:
-	if raw_enemy_zoc:
-		return "rail-conversion-enemy-zoc"
-	var face := str(mode.get("face", ""))
-	var marker_value: Variant = mode.get("marker")
-	var marker := "" if marker_value == null else str(marker_value)
-	if face != "combat" or (marker != "" and marker != "dg"):
-		return "rail-conversion-combat-face-required"
-	if not is_finite(current_ma) or converted + 1 > min(4.0, current_ma):
-		return "rail-conversion-limit"
-	if used_newly_converted:
-		return "rail-conversion-no-leapfrog"
-	return ""
+	return SeriesRailConversion.refusal(mode, current_ma, converted, raw_enemy_zoc, used_newly_converted)
 
 
 static func is_repair_unit(unit: Dictionary) -> bool:
-	var abilities: Array = unit.get("abilities", [])
-	return abilities.has("rail_repair")
+	return SeriesRailConversion.is_repair_unit(unit)
 
 
 ## 成功返回 {ok:true, ledger, changed, gauge}；失败返回 {ok:false, reason, hex}。

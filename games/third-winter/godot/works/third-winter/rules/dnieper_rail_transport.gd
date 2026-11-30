@@ -4,7 +4,7 @@ extends RefCounted
 ## 真正的登车/卸货/货载结算仍属 campaign-rail-transport，尚未迁移。
 
 const DnieperRail := preload("res://works/third-winter/rules/dnieper_rail.gd")
-const RailTransport := preload("res://works/third-winter/rules/rail_transport.gd")
+const RailTransport := preload("res://scripts/rules/series/rail_transport.gd")
 
 const AXIS_CAPACITY := 10.0
 const TURN_MIN := 1

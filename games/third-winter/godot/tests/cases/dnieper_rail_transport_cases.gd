@@ -5,7 +5,7 @@ extends RefCounted
 
 const ScorpionData := preload("res://scripts/data/scorpion_opening_data.gd")
 const DnieperRailTransport := preload("res://works/third-winter/rules/dnieper_rail_transport.gd")
-const RailTransport := preload("res://works/third-winter/rules/rail_transport.gd")
+const RailTransport := preload("res://scripts/rules/series/rail_transport.gd")
 
 const SCENARIO := "01-dnepr-battles"
 const BUNDLE_REL := "../../../dist/godot/01-opening-data.json"
