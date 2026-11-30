@@ -140,6 +140,10 @@ test('地形切片覆盖剧本地图与全部落位格', async () => {
       assert.equal(slice.counts.edges, slice.counts.featureEdges + slice.counts.openEdges)
       assert.equal(slice.counts.featureEdges, slice.edges.length)
       assert.equal(slice.counts.featureEdges, sliceRef.featureEdges)
+      assert.ok(slice.edges.every((edge) => edge.dir_a !== undefined), `${sliceRef.panel} 缺 dir_a`)
+      assert.ok(slice.hexes.some((hex) => Array.isArray(hex.cut_edges) && hex.cut_edges.length > 0), `${sliceRef.panel} 缺 cut_edges`)
+      assert.ok(terrain.gaps.every((gap) => !gap.includes('deferred_fields')), '缺口文案仍引用不存在的 deferred_fields')
+      assert.ok(terrain.gaps.some((gap) => gap.includes('items.supply_source') && gap.includes('null')), '补给源缺口未写实际状态')
       assert.equal(fingerprint(raw), sliceRef.fingerprint)
       hexSets.set(sliceRef.panel, new Set(slice.hexes.map((hex) => hex.hex_id)))
       hexes += slice.hexes.length

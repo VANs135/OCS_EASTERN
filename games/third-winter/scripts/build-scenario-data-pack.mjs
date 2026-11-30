@@ -309,6 +309,7 @@ function compactHex(hex) {
     movement_terrain: hex.movement_terrain,
     terrains_present: hex.terrains_present,
     state: hex.state === 'full' ? undefined : hex.state,
+    cut_edges: hex.cut_edges,
     city_hex: hex.city_hex,
     city_level: hex.city_level,
     city_name: hex.city_name,
@@ -326,6 +327,7 @@ function compactEdge(edge) {
     edge_key: edge.edge_key,
     hex_a: edge.hex_a,
     hex_b: edge.hex_b,
+    dir_a: edge.dir_a,
     road_present: edge.road_present,
     road_subclass: edge.road_subclass,
     rail_present: edge.rail_present,
@@ -658,6 +660,9 @@ async function renderPack(sourceRoot) {
   }
 
   const manifestScenarios = []
+  const totalHexes = hexTable.items.length
+  const countField = (key) => hexTable.items.filter((hex) => Object.prototype.hasOwnProperty.call(hex, key)).length
+  const countNull = (key) => hexTable.items.filter((hex) => hex[key] == null).length
   for (const scenario of scenarios) {
     const scenarioDir = `scenarios/${scenario.scenarioId}`
     const sourceSetup = await readJson(sourceRoot, `${scenarioDir}/setup.json`)
@@ -684,8 +689,8 @@ async function renderPack(sourceRoot) {
     const objectivesText = pan(sourceObjectives)
 
     const terrainGaps = [
-      'map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包',
-      'map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包',
+      `map_hexes.meta.fields 不含 supply_source；items.supply_source 字段 ${countField('supply_source')}/${totalHexes} 条存在、${countNull('supply_source')} 条为 null；未建 supply_sources.json`,
+      `map_hexes.meta.fields 不含 entry_letter；items.entry_letter 字段 ${countField('entry_letter')}/${totalHexes} 条存在、${countNull('entry_letter')} 条为 null；未建 entry_hexes.json`,
     ]
     const pendingRiver = scenario.panels.reduce((sum, panel) => sum + mapSlices.get(panel).pendingRiver, 0)
     if (pendingRiver) terrainGaps.push(`map_edges.river_class_status=auto_pending_visual 共 ${pendingRiver} 条，河流走向未目检`)

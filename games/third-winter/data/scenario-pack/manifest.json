@@ -59,14 +59,14 @@
         "oob": "02-gotterdammerung/oob.json",
         "supplySources": "02-gotterdammerung/supply-sources.json"
       },
-      "fingerprint": "sha256:33edcbaeca694caa",
+      "fingerprint": "sha256:0b8eae77cf6b8a5d",
       "gaps": [
         "10 个 ref 未在算子库找到定义：17th Air Army HQ Marker、2nd Air Army HQ Marker、5th Air Army HQ Marker、8th Air Army HQ Marker、Pontoon Track Bridge、RVGK-1 Marker、RVGK-2 Marker、Supply Point、Truck Points、Wagon Points",
         "补给源：轴心：原始库无结构化字段；按 2.1a 图缘生成",
         "补给源：轴心：2.1a “A25.35 及其以东道路格” 只落 3.1a 点名的 A25.35/A38.35/A42.35；其余东侧道路格未逐格列明",
         "补给源：苏军：原始库无结构化字段；按 3.1a 图缘生成",
-        "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
-        "地形：map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
+        "地形：map_hexes.meta.fields 不含 supply_source；items.supply_source 字段 8928/8928 条存在、8928 条为 null；未建 supply_sources.json",
+        "地形：map_hexes.meta.fields 不含 entry_letter；items.entry_letter 字段 8928/8928 条存在、8928 条为 null；未建 entry_hexes.json",
         "地形：map_edges.river_class_status=auto_pending_visual 共 3453 条，河流走向未目检"
       ]
     },
@@ -111,13 +111,13 @@
         "oob": "03-red-thunder/oob.json",
         "supplySources": "03-red-thunder/supply-sources.json"
       },
-      "fingerprint": "sha256:630c3bdec4f12cb3",
+      "fingerprint": "sha256:9665101880b1112e",
       "gaps": [
         "10 个 ref 未在算子库找到定义：17th Air Army HQ Marker、2nd Air Army HQ Marker、5th Air Army HQ Marker、Pontoon Track Bridge、RVGK-1 Marker、RVGK-2 Marker、Special Truck Extender、Supply Point、Truck Points、Wagon Points",
         "补给源：轴心：axis 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补",
         "补给源：苏军：逐格清单由 map_edges 派生；剧本原文只给东缘规则",
-        "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
-        "地形：map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
+        "地形：map_hexes.meta.fields 不含 supply_source；items.supply_source 字段 8928/8928 条存在、8928 条为 null；未建 supply_sources.json",
+        "地形：map_hexes.meta.fields 不含 entry_letter；items.entry_letter 字段 8928/8928 条存在、8928 条为 null；未建 entry_hexes.json",
         "地形：map_edges.river_class_status=auto_pending_visual 共 1853 条，河流走向未目检"
       ]
     },
@@ -161,12 +161,12 @@
         "oob": "04-mansteins-fire-brigade/oob.json",
         "supplySources": "04-mansteins-fire-brigade/supply-sources.json"
       },
-      "fingerprint": "sha256:0cb32db92dcc627d",
+      "fingerprint": "sha256:f62ef8a9cb857633",
       "gaps": [
         "4 个 ref 未在算子库找到定义：2nd Air Army HQ Marker、Supply Point、Truck Points、Wagon Points",
         "补给源：轴心：axis 在原始库无 supply_sources 字段；按 2.1a 的基线图缘待补",
-        "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
-        "地形：map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
+        "地形：map_hexes.meta.fields 不含 supply_source；items.supply_source 字段 8928/8928 条存在、8928 条为 null；未建 supply_sources.json",
+        "地形：map_hexes.meta.fields 不含 entry_letter；items.entry_letter 字段 8928/8928 条存在、8928 条为 null；未建 entry_hexes.json",
         "地形：map_edges.river_class_status=auto_pending_visual 共 1143 条，河流走向未目检"
       ]
     },
@@ -210,11 +210,11 @@
         "oob": "05-ii-ss-pz-corps-strike/oob.json",
         "supplySources": "05-ii-ss-pz-corps-strike/supply-sources.json"
       },
-      "fingerprint": "sha256:5e8d721890e0d596",
+      "fingerprint": "sha256:0ff27a51dc352949",
       "gaps": [
         "7 个 ref 未在算子库找到定义：2nd Air Army HQ Marker、5th Air Army HQ Marker、Pontoon Track Bridge、RVGK-2 Marker、Supply Point、Truck Points、Wagon Points",
-        "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
-        "地形：map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
+        "地形：map_hexes.meta.fields 不含 supply_source；items.supply_source 字段 8928/8928 条存在、8928 条为 null；未建 supply_sources.json",
+        "地形：map_hexes.meta.fields 不含 entry_letter；items.entry_letter 字段 8928/8928 条存在、8928 条为 null；未建 entry_hexes.json",
         "地形：map_edges.river_class_status=auto_pending_visual 共 1143 条，河流走向未目检"
       ]
     },
@@ -258,11 +258,11 @@
         "oob": "06-rumanian-finish/oob.json",
         "supplySources": "06-rumanian-finish/supply-sources.json"
       },
-      "fingerprint": "sha256:e92e2ba0e09cdd98",
+      "fingerprint": "sha256:d6508d4c7bf89b67",
       "gaps": [
         "8 个 ref 未在算子库找到定义：17th Air Army HQ Marker、5th Air Army HQ Marker、Pontoon Track Bridge、RVGK-1 Marker、Special Truck Extender、Supply Point、Truck Points、Wagon Points",
-        "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
-        "地形：map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
+        "地形：map_hexes.meta.fields 不含 supply_source；items.supply_source 字段 8928/8928 条存在、8928 条为 null；未建 supply_sources.json",
+        "地形：map_hexes.meta.fields 不含 entry_letter；items.entry_letter 字段 8928/8928 条存在、8928 条为 null；未建 entry_hexes.json",
         "地形：map_edges.river_class_status=auto_pending_visual 共 710 条，河流走向未目检"
       ]
     },
@@ -306,13 +306,13 @@
         "oob": "07-hubes-pocket/oob.json",
         "supplySources": "07-hubes-pocket/supply-sources.json"
       },
-      "fingerprint": "sha256:675c44834ac4e20c",
+      "fingerprint": "sha256:5482d4f48ec1fdce",
       "gaps": [
         "5 个 ref 未在算子库找到定义：2nd Air Army HQ Marker、5th Air Army HQ Marker、Supply Point、Truck Points、Wagon Points",
         "补给源：苏军：soviet 原文未点名图幅，按剧本 A 图派生",
         "补给源：苏军：苏军“前线以东”条件未数据化；东/北缘源未按前线裁剪",
-        "地形：map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
-        "地形：map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
+        "地形：map_hexes.meta.fields 不含 supply_source；items.supply_source 字段 8928/8928 条存在、8928 条为 null；未建 supply_sources.json",
+        "地形：map_hexes.meta.fields 不含 entry_letter；items.entry_letter 字段 8928/8928 条存在、8928 条为 null；未建 entry_hexes.json",
         "地形：map_edges.river_class_status=auto_pending_visual 共 1143 条，河流走向未目检"
       ]
     }
@@ -325,7 +325,7 @@
       "edges": 6891,
       "featureEdges": 2443,
       "openEdges": 4448,
-      "fingerprint": "sha256:6bccc880d407f6ab"
+      "fingerprint": "sha256:cfb0661485eff01f"
     },
     {
       "panel": "B",
@@ -334,7 +334,7 @@
       "edges": 6891,
       "featureEdges": 2086,
       "openEdges": 4805,
-      "fingerprint": "sha256:90616597865433da"
+      "fingerprint": "sha256:af61b538a58175ca"
     },
     {
       "panel": "C",
@@ -343,7 +343,7 @@
       "edges": 6891,
       "featureEdges": 2043,
       "openEdges": 4848,
-      "fingerprint": "sha256:b3035e2a260ba6f7"
+      "fingerprint": "sha256:8e77494862f36e10"
     },
     {
       "panel": "D",
@@ -352,8 +352,8 @@
       "edges": 6891,
       "featureEdges": 1665,
       "openEdges": 5226,
-      "fingerprint": "sha256:b7862c04c7b88f9a"
+      "fingerprint": "sha256:309d14a609d1bdb3"
     }
   ],
-  "packFingerprint": "sha256:76f8b0eb3daeda14"
+  "packFingerprint": "sha256:416a9bea9c648c25"
 }

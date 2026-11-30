@@ -16,7 +16,7 @@
       "hexes": 2232,
       "edges": 6891,
       "featureEdges": 2443,
-      "fingerprint": "sha256:6bccc880d407f6ab"
+      "fingerprint": "sha256:cfb0661485eff01f"
     },
     {
       "panel": "B",
@@ -24,7 +24,7 @@
       "hexes": 2232,
       "edges": 6891,
       "featureEdges": 2086,
-      "fingerprint": "sha256:90616597865433da"
+      "fingerprint": "sha256:af61b538a58175ca"
     },
     {
       "panel": "C",
@@ -32,7 +32,7 @@
       "hexes": 2232,
       "edges": 6891,
       "featureEdges": 2043,
-      "fingerprint": "sha256:b3035e2a260ba6f7"
+      "fingerprint": "sha256:8e77494862f36e10"
     },
     {
       "panel": "D",
@@ -40,7 +40,7 @@
       "hexes": 2232,
       "edges": 6891,
       "featureEdges": 1665,
-      "fingerprint": "sha256:b7862c04c7b88f9a"
+      "fingerprint": "sha256:309d14a609d1bdb3"
     }
   ],
   "counts": {
@@ -50,8 +50,8 @@
     "featureEdges": 8237
   },
   "gaps": [
-    "map_hexes.deferred_fields.supply_source：supply_sources.json 未建，补给源不在本包",
-    "map_hexes.deferred_fields.entry_letter：entry_hexes.json 未建，入场格字母不在本包",
+    "map_hexes.meta.fields 不含 supply_source；items.supply_source 字段 8928/8928 条存在、8928 条为 null；未建 supply_sources.json",
+    "map_hexes.meta.fields 不含 entry_letter；items.entry_letter 字段 8928/8928 条存在、8928 条为 null；未建 entry_hexes.json",
     "map_edges.river_class_status=auto_pending_visual 共 3453 条，河流走向未目检"
   ]
 }
