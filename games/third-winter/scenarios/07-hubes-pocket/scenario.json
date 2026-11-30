@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "07-hubes-pocket",
+  "workId": "third-winter",
+  "name": "胡贝口袋",
+  "status": "playable",
+  "seriesVersion": "4.3",
+  "implementationVersion": 1,
+  "requiredSeriesRules": [
+    "ground.terrain-cost",
+    "ground.modes",
+    "ground.stacking",
+    "supply.trace",
+    "supply.attrition"
+  ],
+  "provides": ["weather", "opening", "reinforcements", "victory", "map", "oob"],
+  "playArea": { "kind": "panels", "panels": ["A"] },
+  "data": { "version": "2026-12-01", "fingerprint": "sha256:7ce1bcbe94959aed" }
+}
