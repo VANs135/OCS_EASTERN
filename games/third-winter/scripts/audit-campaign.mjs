@@ -41,8 +41,12 @@ const unresolvedReferences = pendingOrders.filter(({ issue }) => ['ambiguous', '
 const firstTurn = Object.fromEntries(['axis', 'soviet'].map((phasing) =>
   [phasing, campaignReinforcementWindow(reinforcements.schedule, { phase: 'reinforcement', turn: 1, phasing })]))
 
+const vpUsage = objectives.vp?.net ?? null
+const vpExempt = vpUsage === 'none'
 const victory = {
   rule: objectives.campaign_vp?.rule ?? null,
+  vpUsage,
+  exemptFromSourceRows: vpExempt,
   sourceRows: (objectives.vp_sources ?? objectives.vpSources)?.length ?? 0,
   resultBands: (objectives.bands ?? objectives.terminal?.bands)?.length ?? 0,
 }
@@ -65,4 +69,4 @@ if (!playable || unresolvedSetup.length || pendingOrders.length || missingSetupH
   map.danglingEdges.length || map.selfEdges.length || map.mismatchedHexTwins.length || map.seamTransportDisagreements.length ||
   map.disputedConnections.length || map.seamGroupsWithDifferentEndpoints.length ||
   map.riverState === 'pending' || pendingMarkerRows.length ||
-  !victory.sourceRows || !victory.resultBands) process.exitCode = 1
+  (!victory.sourceRows && !vpExempt) || !victory.resultBands) process.exitCode = 1
