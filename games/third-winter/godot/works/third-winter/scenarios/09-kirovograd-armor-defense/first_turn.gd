@@ -22,6 +22,7 @@ static func start(state: Dictionary) -> Dictionary:
 		"pieces": opening.pieces,
 		"dumps": opening.dumps,
 		"availableAlerts": opening.get("alertPool", []),
+		"placedAlerts": [],
 		"cursor": {"phase": "pre-turn", "segment": "weather", "phasing": first, "first": first},
 		"rng": opening.rng,
 		"weather": null,
@@ -30,6 +31,16 @@ static func start(state: Dictionary) -> Dictionary:
 		"supplyDumps": _opening_dumps(opening.get("dumps", {})),
 		"totalTurns": dates.size() if not dates.is_empty() else 5,
 		"setupDraws": (state.get("setup", {}) as Dictionary).get("draws", []),
+		"kirovogradHex": str(opening.get("kirovogradHex", "")),
+		# OCS 2.2 的玩家回合账本：后续切片在这里继续接补给、战斗与终局。
+		"moved": [],
+		"combat": null,
+		"combatTargets": [],
+		"combatAttackers": [],
+		"supply": null,
+		"window": null,
+		"victory": null,
+		"railControl": (opening.get("hexControl", {}) as Dictionary).duplicate(true),
 	}
 	return Result.success(playing)
 

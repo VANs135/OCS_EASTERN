@@ -1,10 +1,12 @@
 extends RefCounted
 
 ## TTW S09 基洛沃格勒装甲防御 — 原生对局命令入口。
-## 初设走本剧本 deployment.gd；首回合只接规定天气（p.62），之后阶段明确拒绝而不是静默吞掉。
+## 初设走本剧本 deployment.gd；首回合只接规定天气（p.62），之后交给 kirovograd_turn.gd。
+## 补给之后、战斗与终局尚未迁入，仍由回合骨架明确拒绝。
 
 const CommandLog := preload("res://scripts/core/command_log.gd")
 const Deployment := preload("res://works/third-winter/scenarios/09-kirovograd-armor-defense/deployment.gd")
+const Turn := preload("res://works/third-winter/scenarios/09-kirovograd-armor-defense/kirovograd_turn.gd")
 const Result := preload("res://scripts/core/result.gd")
 
 
@@ -15,10 +17,9 @@ static func submit(record: Dictionary, seat: String, command: Dictionary, data: 
 static func _apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
 	if str(state.get("kind", "")) == "setup":
 		return Deployment.apply_action(state, actor, action, data)
-	match str(action.get("type", "")):
-		"determine-campaign-weather":
-			return _determine_weather(state, actor)
-	return Result.failure("unsupported_action", "该机制尚未接入原生 09 对局")
+	if str(action.get("type", "")) == "determine-campaign-weather":
+		return _determine_weather(state, actor)
+	return Turn.apply(state, actor, action, data)
 
 
 static func _determine_weather(state: Dictionary, actor: String) -> Dictionary:

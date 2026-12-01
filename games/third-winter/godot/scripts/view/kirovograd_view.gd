@@ -6,6 +6,7 @@ extends RefCounted
 
 const CampaignLayout := preload("res://scripts/view/campaign_layout.gd")
 const Deployment := preload("res://works/third-winter/scenarios/09-kirovograd-armor-defense/deployment.gd")
+const Turn := preload("res://works/third-winter/scenarios/09-kirovograd-armor-defense/kirovograd_turn.gd")
 const ScorpionView := preload("res://scripts/view/scorpion_view.gd")
 
 const SIDE_NAMES := {"axis": "轴心", "soviet": "苏军"}
@@ -115,6 +116,25 @@ static func _playing(record: Dictionary, selection: Dictionary, data: Dictionary
 			and viewer == str(cursor.get("first", "soviet")):
 		actions.append({"key": "action:%d:weather" % revision, "label": "确定天气（1.4b）",
 			"kind": "command", "actions": [{"type": "determine-campaign-weather"}]})
+	if viewer == str(cursor.get("phasing", "")):
+		match phase:
+			"aircraft-refit":
+				actions.append({"key": "action:%d:refit" % revision, "label": "完成飞机整备（2.2）",
+					"kind": "command", "actions": [{"type": "complete-refit"}]})
+			"reinforcement":
+				var pending := Turn.pending_arrivals(state, data, viewer)
+				for entry: Dictionary in pending:
+					actions.append({"key": "action:%d:%s" % [revision, str(entry.get("id", ""))],
+						"label": "落位 %s → %s" % [_name(data, str(entry.get("definition", ""))),
+							Turn.entry_hex(data)],
+						"kind": "command", "actions": [{"type": "place-arrival",
+							"arrivalId": str(entry.get("id", "")), "hex": Turn.entry_hex(data)}]})
+				if pending.is_empty():
+					actions.append({"key": "action:%d:reinforcement" % revision, "label": "完成增援开局（1.7）",
+						"kind": "command", "actions": [{"type": "complete-reinforcement"}]})
+			"movement":
+				actions.append({"key": "action:%d:movement" % revision, "label": "结束移动段（6.0）",
+					"kind": "command", "actions": [{"type": "complete-movement"}]})
 	var frame := {"trackers": [], "inventories": [], "aidCounters": [], "auxiliaryCards": [],
 		"mapStacks": stacks, "selectedUnits": [] if selected == "" else [selected], "targets": [], "route": []}
 	return {
