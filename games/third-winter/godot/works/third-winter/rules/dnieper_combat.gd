@@ -18,6 +18,7 @@ const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movemen
 const DnieperVolga := preload("res://works/third-winter/rules/dnieper_volga.gd")
 const DnieperFlak := preload("res://works/third-winter/rules/dnieper_flak.gd")
 const DnieperFortress := preload("res://works/third-winter/rules/dnieper_fortress.gd")
+const DnieperPosture := preload("res://works/third-winter/rules/dnieper_posture.gd")
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
 const Losses := preload("res://works/third-winter/rules/dnieper_combat_losses.gd")
 const DnieperVictory := preload("res://works/third-winter/rules/dnieper_victory.gd")
@@ -670,6 +671,9 @@ static func _declare_combat(state: Dictionary, actor: String, action: Dictionary
 				str(unit.get("mobility", "leg"))):
 			return Result.failure("combat_volga_crossing", "跨伏尔加级河攻击资格不符：%s" % unit_id)
 		attackers.append(unit_id)
+	# TTW 3.3d-B：战斗序列第 2 步后，对每个攻击堆免费打一次 12-16 栏守势炮击。
+	# 缺 frontBoundaries/assignedArmyHqs 时 plan 为空，盘面与既有流程不变（D0）。
+	var posture_barrages := DnieperPosture.plan_defensive_barrages(state, data, actor, attackers, defenders)
 	var terrains: Array = data.get("view", {}).get("mapGraph", {}).get("terrains", {}).get(target, [])
 	var terrain := str(action.get("terrain", ""))
 	if terrain == "" and not terrains.is_empty():
@@ -738,6 +742,9 @@ static func _declare_combat(state: Dictionary, actor: String, action: Dictionary
 		"attackerLeader": attacker_leader, "defenderLeader": defender_leader, "terrain": terrain,
 		"supply": supply_res.value, "heldAtStart": _held_at_start(units),
 		"attackerOrigins": _origins(attackers, units), "overrun": overrun}
+	if not posture_barrages.is_empty():
+		next["combat"]["sequenceStep"] = 2
+		next["combat"]["defensiveBarrages"] = posture_barrages
 	if overrun:
 		return Result.success(next)
 	var targets: Array = (next.get("combatTargets", []) as Array).duplicate()
