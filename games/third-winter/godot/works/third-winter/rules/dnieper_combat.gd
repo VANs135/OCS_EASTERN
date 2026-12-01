@@ -17,6 +17,7 @@ const CombatTerrain := preload("res://works/third-winter/rules/combat_terrain.gd
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
 const DnieperVolga := preload("res://works/third-winter/rules/dnieper_volga.gd")
 const DnieperFlak := preload("res://works/third-winter/rules/dnieper_flak.gd")
+const DnieperFortress := preload("res://works/third-winter/rules/dnieper_fortress.gd")
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
 const Losses := preload("res://works/third-winter/rules/dnieper_combat_losses.gd")
 const DnieperVictory := preload("res://works/third-winter/rules/dnieper_victory.gd")
@@ -963,6 +964,16 @@ static func _execute_retreat(state: Dictionary, side: String, involved: Array, d
 	for id: String in expected:
 		if not covered.has(id):
 			return Result.failure("combat_retreat", "撤退单位必须恰好覆盖幸存参战单位")
+	# TTW 2.4a：要塞城内的轴心单位不得撤出城市（后续入城者同样受限）。
+	if side == "axis":
+		for route: Dictionary in resolved:
+			for id: String in route.get("units", []):
+				var at := str(units[id].get("hex", ""))
+				for raw: Variant in route.get("path", []):
+					var to := str(raw)
+					if DnieperFortress.exit_refusal(state, id, at, to) != "":
+						return Result.failure("fortress_city_no_exit", "要塞城内的轴心单位不得撤出城市")
+					at = to
 	var raw_zoc := _enemy_zoc(state, side, data)
 	var settled := state
 	for route: Dictionary in resolved:
@@ -1001,6 +1012,7 @@ static func _retreat_path(state: Dictionary, side: String, origin: String, dista
 	for hex: String in held:
 		blocked[hex] = true
 	var units: Dictionary = state.get("opening", {}).get("units", {})
+	var fortress_city := DnieperFortress.city_hexes_at(state, origin) if side == "axis" else []
 	var frontier := [[origin]]
 	var guard := 0
 	while not frontier.is_empty() and guard < 64:
@@ -1011,6 +1023,8 @@ static func _retreat_path(state: Dictionary, side: String, origin: String, dista
 			for raw: Variant in neighbors.get(at, []):
 				var to := str(raw)
 				if path.has(to) or blocked.has(to) or not _retreat_hex_ok(units, to, side):
+					continue
+				if not fortress_city.is_empty() and not fortress_city.has(to):
 					continue
 				var candidate: Array = path.duplicate()
 				candidate.append(to)

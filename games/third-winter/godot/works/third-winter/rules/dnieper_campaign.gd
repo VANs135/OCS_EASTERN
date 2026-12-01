@@ -18,6 +18,7 @@ const DnieperCombat := preload("res://works/third-winter/rules/dnieper_combat.gd
 const DnieperSetup := preload("res://works/third-winter/rules/dnieper_setup.gd")
 const DnieperOverrun := preload("res://works/third-winter/rules/dnieper_overrun.gd")
 const DnieperKampfgruppe := preload("res://works/third-winter/rules/dnieper_kampfgruppe.gd")
+const DnieperFortress := preload("res://works/third-winter/rules/dnieper_fortress.gd")
 const DnieperEvents := preload("res://works/third-winter/rules/dnieper_events.gd")
 const DnieperInitiative := preload("res://works/third-winter/rules/dnieper_initiative.gd")
 const DnieperVictory := preload("res://works/third-winter/rules/dnieper_victory.gd")
@@ -114,6 +115,9 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 			return FrontBarrage.close(state, actor, data)
 	if kind in [SKIP_SUPPLY, SKIP_REPLACEMENTS]:
 		return _skip_first_turn_tables(state, actor, kind, data)
+	# TTW 2.4a 要塞宣布可在敌方移动段立即执行，故在阶段路由之前接管。
+	if kind == DnieperFortress.TYPE_DECLARE:
+		return DnieperFortress.apply(state, actor, action, data)
 	# OCS 8.0 突袭与 TTW 2.4e KG 反应跨阶段（移动/反应/进击），在阶段路由之前接管。
 	if kind == DnieperOverrun.TYPE_OVERRUN:
 		return DnieperOverrun.apply(state, actor, action, data,

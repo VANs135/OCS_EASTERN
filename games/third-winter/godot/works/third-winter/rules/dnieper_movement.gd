@@ -10,6 +10,7 @@ const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd
 const DnieperVolga := preload("res://works/third-winter/rules/dnieper_volga.gd")
 const Reserve := preload("res://works/third-winter/rules/dnieper_reserve.gd")
 const FrontBarrage := preload("res://works/third-winter/rules/dnieper_front_barrage.gd")
+const DnieperFortress := preload("res://works/third-winter/rules/dnieper_fortress.gd")
 const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
 
 const TYPE_MOVE := "move-campaign-ground"
@@ -230,6 +231,9 @@ static func check(state: Dictionary, actor: String, unit_id: String, path: Array
 	for index in path.size():
 		var to := str(path[index])
 		var last := index == path.size() - 1
+		# TTW 2.4a：要塞城内的轴心地面单位不得自愿移出城市。
+		if DnieperFortress.exit_refusal(state, unit_id, from, to) != "":
+			return _refuse("fortress_city_no_exit", "要塞城内的轴心单位不得移出城市")
 		if enemy_combat.has(to):
 			return _refuse("movement_blocked", "敌方战斗算子阻挡移动")
 		if must_stop and not last:
