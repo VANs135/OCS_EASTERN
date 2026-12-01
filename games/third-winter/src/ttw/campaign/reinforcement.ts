@@ -35,7 +35,7 @@ interface ReinforcementSource {
 }
 
 type ReinforcementIssue = CampaignReferenceIssue | 'empty-group' | 'marker' | 'narrative' | 'unclassified-channel' |
-  'missing-entry-hex' | 'outside-scenario'
+  'missing-entry-hex' | 'outside-scenario' | 'family-choice'
 
 export type CampaignReinforcementClassification =
   | { status: 'classified'; operation: CampaignReinforcementOperation; definition: string; counterKind: CatalogKind }

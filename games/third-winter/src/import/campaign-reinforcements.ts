@@ -7,6 +7,8 @@ import type {
 import type { TtwCampaignMapIndex } from './campaign-map-index.ts'
 import { resolveCampaignReference } from './campaign-reference.ts'
 import type { CampaignAliases } from './campaign-reference.ts'
+import type { Definition } from './unit-catalog.ts'
+import type { BackupUnit } from './unit-backup.ts'
 import { tryCampaignHexKey } from './hex-id.ts'
 
 const channels = new Map<string, CampaignReinforcementOperation>([
@@ -85,7 +87,8 @@ export function prepareCampaignReinforcements(
         }
       }
       const result: CampaignReinforcement = { ...position, id: `campaign-reinforcement:${row}:${entry}`, entry,
-        ref: source.ref, note: source.note ?? null, ...classifyEntry(source.ref, side, sourceChannel, source.entry, aliases, map, area) }
+        ref: source.ref, note: source.note ?? null,
+        ...classifyEntry(source.ref, side, sourceChannel, source.entry, source.qty, aliases, map, area) }
       entries.push(result)
       window[side].push(result)
     }
@@ -115,6 +118,7 @@ function classifyEntry(
   side: Side,
   label: string,
   entryHex: unknown,
+  quantity: unknown,
   aliases: CampaignAliases,
   map: TtwCampaignMapIndex,
   area?: ReturnType<typeof campaignMapInPlayArea>,
@@ -122,7 +126,15 @@ function classifyEntry(
   if (ref === null) return { status: 'pending', issue: 'narrative' }
   const reference = resolveCampaignReference(aliases, ref, side)
   if ('issue' in reference) return { status: 'pending', issue: reference.issue }
-  const identity = { definition: reference.definition.key, counterKind: reference.definition.kind }
+  let definition: Definition<BackupUnit>
+  if ('family' in reference) {
+    const picked = pickFamilyMember(reference.family, quantity)
+    if (!picked) {
+      return { status: 'pending', issue: 'family-choice', definition: reference.family.map(({ key }) => key).join(',') }
+    }
+    definition = picked
+  } else definition = reference.definition
+  const identity = { definition: definition.key, counterKind: definition.kind }
   if (identity.counterKind === 'marker') return { ...identity, status: 'pending', issue: 'marker' }
 
   const channel = label.trim().toLowerCase()
@@ -140,7 +152,26 @@ function classifyEntry(
   if (declared) return { ...identity, status: 'classified', operation: { kind: 'arrival', channel: declared } }
   const operation = channels.get(channel)
   if (!operation) return { ...identity, status: 'pending', issue: 'unclassified-channel' }
-  return { ...identity, status: 'classified', operation: scopedOperation(operation, reference.definition.source.nation) }
+  return { ...identity, status: 'classified', operation: scopedOperation(operation, definition.source.nation) }
+}
+
+/** 同族按面值（名称末尾数字）挑一个；未指明或对不上时返回 undefined，交给玩家选择。 */
+export function pickFamilyMember(
+  definitions: readonly Definition<BackupUnit>[], quantity: unknown,
+): Definition<BackupUnit> | undefined {
+  if (definitions.length === 1) return definitions[0]
+  const qty = typeof quantity === 'number' ? quantity
+    : typeof quantity === 'string' && /^\d+$/.test(quantity) ? Number(quantity) : null
+  if (qty === null) return undefined
+  const matches = definitions.filter(({ source }) => faceValue(source.name)?.includes(qty) ?? false)
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+/** 从名称末尾读面值：`Supply Point 4` → [4]；`Supply Point 15/10` → [15,10]。 */
+function faceValue(name: string): number[] | null {
+  const match = /(\d+)(?:\/(\d+))?\s*$/.exec(name)
+  if (!match) return null
+  return match[2] === undefined ? [Number(match[1])] : [Number(match[1]), Number(match[2])]
 }
 
 /** TTW 2.1b and 2.5c. The Hungarian entry restriction of a mixed group binds only its Hungarian units. */

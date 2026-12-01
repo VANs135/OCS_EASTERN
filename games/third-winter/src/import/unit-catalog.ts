@@ -12,6 +12,8 @@ export interface Definition<Unit extends SourceUnit = SourceUnit> {
   sourceFile: string
   sourceId: string | null
   source: Readonly<Unit>
+  /** 别名族名：多个同族条目共用，解析时交给落位规则/玩家选择，不随机。 */
+  family?: string
 }
 
 /** Keep original face data and provenance. Old names are import aliases scoped to TTW. */

@@ -70,6 +70,24 @@ function readLoss(entry: Record<string, unknown>): { stepsLost?: number; choiceS
 }
 
 /** Prepare known placements and retain pending setup actions. A prepared list alone cannot open a match. */
+/** 初设遇到别名族：按行内 count/qty 对名称末尾面值挑一个；对不上则交给玩家。 */
+function pickFamilyByCount(
+  definitions: readonly Definition<BackupUnit>[], entry: unknown,
+): Definition<BackupUnit> | undefined {
+  if (definitions.length === 1) return definitions[0]
+  const raw = isRecord(entry) ? entry.count ?? entry.qty : undefined
+  const qty = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : null
+  if (qty === null) return undefined
+  const matches = definitions.filter(({ source }) => faceValueOf(source.name)?.includes(qty) ?? false)
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+function faceValueOf(name: string): number[] | null {
+  const match = /(\d+)(?:\/(\d+))?\s*$/.exec(name)
+  if (!match) return null
+  return match[2] === undefined ? [Number(match[1])] : [Number(match[1]), Number(match[2])]
+}
+
 export function prepareCampaignSetup(raw: unknown, aliases: CampaignAliases, map: TtwCampaignMapIndex, area?: PlayableMap,
   lossChoices?: Readonly<Record<string, number>>) {
   if (!isRecord(raw) || !Array.isArray(raw.units) || (raw.random_draws !== undefined && !Array.isArray(raw.random_draws)) ||
@@ -82,7 +100,7 @@ export function prepareCampaignSetup(raw: unknown, aliases: CampaignAliases, map
   const unresolvedHedgehogs: { row: number; ref: string; printedHex: string | null; issue: HexIssue | 'invalid-hedgehog-level' | 'invalid-hedgehog-count' }[] = []
   const pendingMarkerRows: { row: number; side: Side; ref: string; printedHex: string | null; lossHint?: number }[] = []
   const formationHeadings: { row: number; side: Side; ref: string }[] = []
-  const unresolvedSetup: { row: number; side: Side; ref: string; issue: CampaignReferenceIssue }[] = []
+  const unresolvedSetup: { row: number; side: Side; ref: string; issue: CampaignReferenceIssue | 'family-choice' }[] = []
   const missingSetupHexes: { row: number; ref: string; hex: string | null }[] = []
   const outsideSetupArea: typeof missingSetupHexes = []
   const unresolvedLosses: { row: number; ref: string; issue: string }[] = []
@@ -115,7 +133,15 @@ export function prepareCampaignSetup(raw: unknown, aliases: CampaignAliases, map
       unresolvedSetup.push({ row, ref, side, issue: reference.issue })
       continue
     }
-    const { definition } = reference
+    let definition: Definition<BackupUnit>
+    if ('family' in reference) {
+      const picked = pickFamilyByCount(reference.family, entry)
+      if (!picked) {
+        unresolvedSetup.push({ row, ref, side, issue: 'family-choice' })
+        continue
+      }
+      definition = picked
+    } else definition = reference.definition
     if (definition.kind === 'formation' && typeof entry.note === 'string' && entry.note.includes('编队本级')) {
       formationHeadings.push({ row, side, ref })
       continue

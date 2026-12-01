@@ -26,9 +26,18 @@ export async function loadThirdWinterV2Units(readJson: (file: string) => Promise
     }
     return { file, kind, rows: rows.map((row: unknown) => readUnit(row, kind, file)) }
   }))
-  return unitCatalog(records)
+  const catalog = unitCatalog(records)
+  // 别名族来自 units_manifest.json：通用名指向多个同族条目，解析时交给落位规则/玩家选择。
+  let manifest: unknown = null
+  try { manifest = await readJson('units_manifest.json') } catch { manifest = null }
+  const familyTable = (manifest as { alias_families?: Record<string, unknown> } | null)?.alias_families ?? {}
+  for (const [alias, members] of Object.entries(familyTable)) {
+    if (!Array.isArray(members)) continue
+    const definitions = members.flatMap((name) => typeof name === 'string' ? catalog.aliases.get(name) ?? [] : [])
+    if (definitions.length) catalog.aliases.set(alias, definitions.map((item) => ({ ...item, family: alias })))
+  }
+  return catalog
 }
-
 function readUnit(value: unknown, kind: CatalogKind, file: string): BackupUnit {
   const row = record(value, file)
   if (typeof row.id !== 'string' || (!row.id.trim() && kind !== 'marker') ||

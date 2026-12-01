@@ -39,6 +39,7 @@ const pendingOrders = reinforcements.entries.filter(({ status }) => status === '
 const classified = reinforcements.entries.filter(({ status }) => status === 'classified')
 const classifiedByOperation = Map.groupBy(classified, ({ operation }) => operation.kind)
 const unresolvedReferences = pendingOrders.filter(({ issue }) => ['ambiguous', 'wrong-side', 'missing'].includes(issue))
+const familyChoices = pendingOrders.filter(({ issue }) => issue === 'family-choice')
 // 规则驱动通道：校验声明完整（有 sourceText）并能由地图/可玩区算出候选集，而不是要求唯一格。
 const RULE_CHANNELS = new Set(['city', 'either-of', 'edge-or-row', 'variable'])
 const ruleChannels = {}
@@ -73,7 +74,7 @@ const report = { scenario, map, playArea,
     resolvedNonMarkers: reinforcements.entries.filter(({ counterKind }) => counterKind && counterKind !== 'marker').length,
     channels: Object.fromEntries(reinforcements.groupCounts),
     classifiedByOperation: Object.fromEntries([...classifiedByOperation].map(([kind, rows]) => [kind, rows.length])),
-    pendingOrders, unresolvedReferences, formationHeadings: reinforcements.formationHeadings, firstTurn,
+    pendingOrders, unresolvedReferences, familyChoices, formationHeadings: reinforcements.formationHeadings, firstTurn,
     declarations: reinforcements.declarations, ruleChannels, ruleArrival },
   victory,
 }
