@@ -7,6 +7,7 @@ extends RefCounted
 const CampaignLayout := preload("res://scripts/view/campaign_layout.gd")
 const Deployment := preload("res://works/third-winter/scenarios/09-kirovograd-armor-defense/deployment.gd")
 const Turn := preload("res://works/third-winter/scenarios/09-kirovograd-armor-defense/kirovograd_turn.gd")
+const SupplyStage := preload("res://works/third-winter/rules/dnieper_supply_stage.gd")
 const ScorpionView := preload("res://scripts/view/scorpion_view.gd")
 
 const SIDE_NAMES := {"axis": "轴心", "soviet": "苏军"}
@@ -135,6 +136,46 @@ static func _playing(record: Dictionary, selection: Dictionary, data: Dictionary
 			"movement":
 				actions.append({"key": "action:%d:movement" % revision, "label": "结束移动段（6.0）",
 					"kind": "command", "actions": [{"type": "complete-movement"}]})
+			"supply":
+				var stage: Dictionary = SupplyStage.view(state, data, viewer)
+				match str(stage.get("segment", "")):
+					"stock-recovery":
+						actions.append({"key": "action:%d:supply-recovery" % revision,
+							"label": "完成内部补给恢复（12.6）", "kind": "command",
+							"actions": [{"type": "complete-campaign-stock-recovery"}]})
+					"trace-and-feeding":
+						var pending: Array = stage.get("pending", [])
+						for entry: Dictionary in pending:
+							actions.append({"key": "action:%d:trace-%s" % [revision, str(entry.get("formation", ""))],
+								"label": "选定 trace 锚点：%s → %s" % [str(entry.get("formation", "")),
+									str(entry.get("anchor", ""))],
+								"kind": "command", "actions": [{"type": "choose-campaign-formation-trace",
+									"formation": str(entry.get("formation", "")), "anchor": str(entry.get("anchor", ""))}]})
+						if pending.is_empty() and not bool(stage.get("checked", false)):
+							actions.append({"key": "action:%d:supply-attrition-check" % revision,
+								"label": "检查缺补给损耗（12.8）", "kind": "command",
+								"actions": [{"type": "check-campaign-attrition"}]})
+					"attrition":
+						var window_value: Variant = state.get("supplyPhase")
+						var attrition_stacks: Array = []
+						if window_value is Dictionary:
+							attrition_stacks = (window_value as Dictionary).get("attrition", [])
+						for item: Dictionary in attrition_stacks:
+							if item.get("assigned") == true:
+								continue
+							var due := int(item.get("losses", 0))
+							for raw: Variant in item.get("units", []):
+								var id := str(raw)
+								var unit: Dictionary = state.get("opening", {}).get("units", {}).get(id, {})
+								var remaining := maxi(1, int(unit.get("printedSteps", 1))) - int(unit.get("stepsLost", 0))
+								if remaining < due:
+									continue
+								actions.append({"key": "action:%d:attrition-%s" % [revision, id],
+									"label": "损耗：%s" % _name(data, str(unit.get("definition", id))),
+									"kind": "command", "actions": [{"type": "assign-campaign-attrition",
+										"hex": str(item.get("hex", "")),
+										"allocation": [{"unitId": id, "steps": due}]}]})
+							break
 	var frame := {"trackers": [], "inventories": [], "aidCounters": [], "auxiliaryCards": [],
 		"mapStacks": stacks, "selectedUnits": [] if selected == "" else [selected], "targets": [], "route": []}
 	return {

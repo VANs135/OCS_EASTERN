@@ -6,6 +6,7 @@ extends RefCounted
 const KirovogradMatch := preload("res://works/third-winter/scenarios/09-kirovograd-armor-defense/kirovograd_match.gd")
 const KirovogradOpening := preload("res://works/third-winter/scenarios/09-kirovograd-armor-defense/opening.gd")
 const KirovogradView := preload("res://scripts/view/kirovograd_view.gd")
+const SupplyStage := preload("res://works/third-winter/rules/dnieper_supply_stage.gd")
 const LocalSession := preload("res://scripts/session/local_session.gd")
 
 const S09 := "09-kirovograd-armor-defense"
@@ -20,6 +21,7 @@ static func run(ctx: Dictionary) -> void:
 	_test_session_branch(expect)
 	_test_declarations(expect)
 	_test_turn_flow(expect)
+	_test_supply(expect)
 	_test_arrival_placement(expect)
 
 
@@ -325,6 +327,98 @@ static func _test_turn_flow(expect: Callable) -> void:
 	var stopped: Dictionary = _submit(record, "soviet", {"type": "complete-movement"}, facts, "end")
 	expect.call(stopped.ok and str(stopped.value.record.state.cursor.phase) == "supply",
 		"09 结束移动进入补给入口")
+
+
+static func _test_supply(expect: Callable) -> void:
+	var facts: Dictionary = _movement_facts()
+	var record: Dictionary = KirovogradOpening.create_record(facts, 21.0).value
+	for step: Dictionary in facts.setup.steps:
+		var setup: Dictionary = _submit(record, str(step.side),
+			{"type": "setup-confirm", "stepId": str(step.id)}, facts, str(step.id))
+		if not setup.ok:
+			expect.call(false, "09 补给用例初设失败")
+			return
+		record = setup.value.record
+	for action: Dictionary in [{"type": "determine-campaign-weather"},
+			{"type": "complete-refit"}, {"type": "complete-reinforcement"},
+			{"type": "complete-movement"}]:
+		var outcome: Dictionary = _submit(record, "soviet", action, facts,
+			"sup-" + str(action.type))
+		expect.call(outcome.ok, "09 补给前推进 · %s" % str(action.type))
+		if not outcome.ok:
+			return
+		record = outcome.value.record
+	expect.call(str(record.state.cursor.phase) == "supply", "09 结束移动进入补给")
+	var early: Dictionary = _submit(record, "soviet",
+		{"type": "complete-campaign-supply"}, facts, "sup-early")
+	expect.call(str(early.get("errorCode", "")) == "campaign_supply_recovery_open",
+		"09 内部补给恢复前不能收口")
+	var recovery: Dictionary = _submit(record, "soviet",
+		{"type": "complete-campaign-stock-recovery"}, facts, "sup-recovery")
+	expect.call(recovery.ok, recovery.get("errorMessage", "09 可完成内部补给恢复"))
+	if not recovery.ok:
+		return
+	record = recovery.value.record
+	var stage: Dictionary = SupplyStage.view(record.state, facts, "soviet")
+	expect.call(str(stage.get("segment", "")) == "trace-and-feeding",
+		"09 恢复后进入 trace/喂食段")
+	var picks := 0
+	while picks < 20:
+		var pending: Array = stage.get("pending", [])
+		if pending.is_empty():
+			break
+		var entry: Dictionary = pending[0]
+		var chosen: Dictionary = _submit(record, "soviet",
+			{"type": "choose-campaign-formation-trace", "formation": str(entry.formation),
+				"anchor": str(entry.anchor)}, facts, "sup-anchor-%d" % picks)
+		expect.call(chosen.ok, "09 可选编队 trace 锚点")
+		if not chosen.ok:
+			return
+		record = chosen.value.record
+		picks += 1
+		stage = SupplyStage.view(record.state, facts, "soviet")
+	var checked: Dictionary = _submit(record, "soviet",
+		{"type": "check-campaign-attrition"}, facts, "sup-check")
+	expect.call(checked.ok, checked.get("errorMessage", "09 可检查缺补给损耗"))
+	if not checked.ok:
+		return
+	record = checked.value.record
+	for item: Dictionary in record.state.supplyPhase.attrition:
+		if item.get("assigned") == true:
+			continue
+		var allocation := []
+		var left := int(item.losses)
+		for raw: Variant in item.units:
+			if left <= 0:
+				break
+			var id := str(raw)
+			var unit: Dictionary = record.state.opening.units[id]
+			var steps := maxi(1, int(unit.get("printedSteps", 1))) - int(unit.get("stepsLost", 0))
+			var take := mini(steps, left)
+			allocation.append({"unitId": id, "steps": take})
+			left -= take
+		var assigned: Dictionary = _submit(record, "soviet",
+			{"type": "assign-campaign-attrition", "hex": str(item.hex),
+				"allocation": allocation}, facts, "sup-assign-" + str(item.hex))
+		expect.call(assigned.ok, assigned.get("errorMessage", "09 可分配断补损耗"))
+		if not assigned.ok:
+			return
+		record = assigned.value.record
+	var closed: Dictionary = _submit(record, "soviet",
+		{"type": "complete-campaign-supply"}, facts, "sup-close")
+	expect.call(closed.ok and str(closed.value.record.state.cursor.phase) == "reaction",
+		"09 补给收口后停在 reaction 入口")
+	if not closed.ok:
+		return
+	record = closed.value.record
+	var after: Dictionary = _submit(record, "soviet",
+		{"type": "ground-move", "unitId": "u-sov", "path": ["D14.31"]}, facts, "sup-after")
+	expect.call(str(after.get("errorCode", "")) == "movement_phase",
+		"09 补给后 ground-move 被拒（已不在移动阶段）")
+	var unknown: Dictionary = _submit(record, "soviet",
+		{"type": "reaction-move", "unitId": "u-sov", "path": ["D14.31"]}, facts, "sup-reaction")
+	expect.call(str(unknown.get("errorCode", "")) == "unsupported_action",
+		"09 reaction 动作尚未接入，明确拒绝")
 
 
 static func _test_arrival_placement(expect: Callable) -> void:

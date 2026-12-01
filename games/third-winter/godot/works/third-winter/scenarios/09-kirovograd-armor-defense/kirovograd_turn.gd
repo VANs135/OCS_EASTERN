@@ -9,6 +9,7 @@ const TerrainCost := preload("res://works/third-winter/rules/terrain_cost.gd")
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
 const DnieperFuel := preload("res://works/third-winter/rules/dnieper_fuel.gd")
+const SupplyStage := preload("res://works/third-winter/rules/dnieper_supply_stage.gd")
 
 ## p.62：29 坦克军在被释放前不得移动。父标记不进 units，按印面名识别。
 const TANK_CORPS_HOLD := "ttw-scenario-9:29th-tank-corps"
@@ -29,6 +30,9 @@ const MOVE_TYPES := [TYPE_MOVE, TYPE_FUEL, TYPE_END_MOVEMENT]
 static func apply(state: Dictionary, actor: String, action: Dictionary, data: Dictionary) -> Dictionary:
 	var kind := str(action.get("type", ""))
 	_canonical(state)
+	# 12.6/12.8/12.10e 补给段：恢复 → trace/喂食 → 损耗 → 收口；收口后停在 reaction 入口。
+	if str(state.get("cursor", {}).get("phase", "")) == "supply":
+		return SupplyStage.apply(state, actor, action, data)
 	match kind:
 		TYPE_REFIT:
 			return _complete_refit(state, actor)
