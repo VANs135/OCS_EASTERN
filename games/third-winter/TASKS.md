@@ -19,6 +19,8 @@
 
 ## 已通过核验
 
+- [x] 2026-12-01，接缝重叠格按 canonical 合并（`SEAM1023`）。上下图对同一物理格/同一条接缝边各印一次，地图库数据保持最新版原样；map index 把同组开放边并入对应的规范格边，公路/铁路按并集连通，不再把两边的印刷差异计为待裁定。新增用例覆盖双生格只算一个节点、`D56.33 ↔ B57.0` 跨图相邻与铁路连通、开放边不再重复计入图外接口。实测 01–09 审计的 `seamTransportDisagreements`、`seamGroupsWithDifferentEndpoints`、`mismatchedHexTwins`、`disputedConnections` 均为 0（`seamMergedGroups=1102`）；其余 exit 1 仅来自既有的 `family-choice` 等非接缝项。第三冬 npm **741/741**；仓根 `check` 通过。
+
 - [x] 2026-12-01，`audit:campaign` 剩余 exit 1 归因，先修可解项：
   - 已修渠道契约：03 `any army or army group hq (on map C or D)` 按 C/D 图幅解析；04 `at specified hex A62.20` 按 `fixed-hex` 解析。实测 `pendingOrders` 03 **4→3**、04 **78→31**；`unresolvedReferences` 不变。第三冬 npm **734/734**，仓根 `check` 通过。
   - 待裁定／数据缺口（未放宽审计、未造数）：① `river=pending` 是外部地图库 `map_edges.meta.river_state=pending`（3454 条 `river_class_status=auto_pending_visual`），需用户逐边目检封版；② 04/05/06 `victory.sourceRows=0` 与剧本「不使用 VP 累计」一致，审计要求 ≥1 条 `vpSources` 属过严，需补机器可读契约字段（如 `usesVp=false`）后再豁免；③ 02/03/05 `ambiguous-loss-source`（如 `one is -1 step` 未指明哪个单位减员）需原文或用户裁定；④ 01/02/03/05/07 的 `Supply Point`/`Truck Points`/`Wagon Points`/`8th Air Army HQ Marker` 等 marker 不在单位库别名，属数据缺口；⑤ 04 城市渠道 `Uman`/`Lvov`/`Vinnitsa`、07 `A1.22 or A1.24` 与「东缘 / xx.25 行」渠道、01/02 `variable`、02 `special arrival` 空组需规则或原文裁定；⑥ 06 的 13 个初设单位位于 C 幅 row34/35 接缝行，canonical 归到 A/B 后落在 `panels C` 之外，需裁定 C 幅是否包含接缝行，并让 map index 暴露面板归属。

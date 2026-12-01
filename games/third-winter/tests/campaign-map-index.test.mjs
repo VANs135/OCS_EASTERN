@@ -17,7 +17,9 @@ test('campaign indexing aligns reciprocal seam twins without deciding disputed t
   assert.equal(canonicalByHex.get('A2.1'), 'A2.1')
   assert.deepEqual(diagnostics.mismatchedHexTwins, ['A2.01'])
   assert.deepEqual(diagnostics.danglingEdges, [])
-  assert.deepEqual(diagnostics.seamTransportDisagreements, ['seam'])
+  assert.deepEqual(diagnostics.seamTransportDisagreements, [])
+  assert.deepEqual(diagnostics.seamMergedGroups, ['seam'])
+  assert.deepEqual(diagnostics.disputedConnections, [])
   assert.equal(diagnostics.connections, 1)
   assert.equal(diagnostics.duplicateConnections, 1)
   assert.deepEqual(neighbors('C2.34'), ['A2.1'])
@@ -25,6 +27,32 @@ test('campaign indexing aligns reciprocal seam twins without deciding disputed t
   assert.deepEqual(connection('A2.01', 'C2.34').disputedFields, ['road_present'])
   assert.deepEqual(connection('A2.0', 'A2.1').sourceEdges.map(({ edge_key }) => edge_key), ['first', 'second'])
   assert.equal(diagnostics.riverState, 'pending')
+})
+
+test('seam-overlap open edge joins the canonical twin link and stays transport-connected', () => {
+  const hexes = { items: [
+    { hex_id: 'B57.00', seam_twin: 'D57.34', seam_primary: true },
+    { hex_id: 'D57.34', seam_twin: 'B57.00', seam_primary: false },
+    { hex_id: 'D56.33', seam_twin: null, seam_primary: null },
+  ] }
+  const edges = { items: [
+    { edge_key: 'B57.00|dir5', hex_a: 'B57.00', hex_b: null, seam_dup_group: 'SEAM1023',
+      road_present: false, rail_present: true, rail_class: 'single' },
+    { edge_key: 'D56.33|D57.34', hex_a: 'D56.33', hex_b: 'D57.34', seam_dup_group: 'SEAM1023',
+      road_present: false, rail_present: false },
+  ] }
+  const { canonicalByHex, diagnostics, neighbors, connection, openEdges } = indexTtwCampaignMap(hexes, edges)
+  assert.equal(canonicalByHex.get('D57.34'), 'B57.0')
+  assert.deepEqual(neighbors('D56.33'), ['B57.0'])
+  assert.deepEqual(neighbors('B57.00'), ['D56.33'])
+  const link = connection('D56.33', 'B57.00')
+  assert.equal(link.sourceEdges.length, 2)
+  assert.equal(link.sourceEdges.some((edge) => edge.rail_present === true), true)
+  assert.deepEqual(diagnostics.seamTransportDisagreements, [])
+  assert.deepEqual(diagnostics.seamMergedGroups, ['SEAM1023'])
+  assert.deepEqual(diagnostics.disputedConnections, [])
+  assert.equal(diagnostics.openEndedEdges, 0)
+  assert.deepEqual(openEdges, [])
 })
 
 test('city sites group canonical city hexes and separate villages (§2.4a 城市格集)', () => {

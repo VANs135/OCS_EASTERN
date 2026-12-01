@@ -116,22 +116,13 @@ export function indexTtwCampaignMap(hexSource: unknown, edgeSource: unknown) {
   const edgeGroups = new Map<string, Set<string>>()
   const sourceByPair = new Map<string, { endpoints: [string, string]; sourceEdges: SourceEdge[] }>()
   const pairsBySeamGroup = new Map<string, Set<string>>()
+  const seamOpenByGroup = new Map<string, { hex: string; edge: SourceEdge }[]>()
   const selfEdges: string[] = []
   const openEdges: CampaignOpenEdge[] = []
   const openEdgeKeys = new Set<string>()
-  let openEndedEdges = 0
+  const plainOpenEdges: { hex: string; edge: SourceEdge }[] = []
   for (const edge of edges.items) {
     const endpoints = [edge.hex_a, edge.hex_b].map((id) => id === null ? null : canonicalByHex.get(campaignHexKey(id)))
-    if (endpoints.includes(null)) {
-      openEndedEdges++
-      const [a, b] = endpoints
-      const hex = a ?? b
-      const key = `${hex}|${edge.road_present}|${edge.rail_present}`
-      if (hex && (edge.road_present || edge.rail_present) && !openEdgeKeys.has(key)) {
-        openEdgeKeys.add(key)
-        openEdges.push({ hex, road: edge.road_present, rail: edge.rail_present })
-      }
-    }
     if (endpoints.includes(undefined)) danglingEdges.push(edge.edge_key)
     const [a, b] = endpoints
     if (a && b) {
@@ -148,12 +139,55 @@ export function indexTtwCampaignMap(hexSource: unknown, edgeSource: unknown) {
           pairsBySeamGroup.set(edge.seam_dup_group, pairs)
         }
       }
+    } else if (a || b) {
+      const item = { hex: (a ?? b)!, edge }
+      if (edge.seam_dup_group) {
+        const rows = seamOpenByGroup.get(edge.seam_dup_group) ?? []
+        rows.push(item)
+        seamOpenByGroup.set(edge.seam_dup_group, rows)
+      } else {
+        plainOpenEdges.push(item)
+      }
     }
     if (!edge.seam_dup_group) continue
     const keys = edgeGroups.get(edge.seam_dup_group) ?? new Set<string>()
     keys.add(JSON.stringify([edge.road_present, edge.road_subclass, edge.rail_present, edge.rail_class]))
     edgeGroups.set(edge.seam_dup_group, keys)
   }
+  // 接缝重叠格：上下两张图对同一物理格/同一条格边各印一次。canonical 已把双生格并成一格；
+  // 这里把同一 seam 组里指向该格的开放边并入对应格边，公路/铁路按并集连通，不再判为待裁定。
+  const seamMergedGroups = new Set<string>()
+  const seamMergedPairs = new Set<string>()
+  for (const [group, rows] of seamOpenByGroup) {
+    const pairs = pairsBySeamGroup.get(group)
+    if (!pairs || pairs.size !== 1) continue
+    const pairKey = [...pairs][0]!
+    const endpoints = sourceByPair.get(pairKey)!.endpoints
+    const merged = rows.filter(({ hex }) => endpoints.includes(hex))
+    if (merged.length === 0) continue
+    sourceByPair.get(pairKey)!.sourceEdges.push(...merged.map(({ edge }) => edge))
+    seamMergedGroups.add(group)
+    seamMergedPairs.add(pairKey)
+  }
+  for (const [group, pairs] of pairsBySeamGroup) {
+    if (seamMergedGroups.has(group) || pairs.size !== 1) continue
+    const pairKey = [...pairs][0]!
+    const endpoints = sourceByPair.get(pairKey)!.endpoints
+    if ((seamOpenByGroup.get(group) ?? []).some(({ hex }) => !endpoints.includes(hex))) continue
+    seamMergedGroups.add(group)
+    seamMergedPairs.add(pairKey)
+  }
+  for (const [group, rows] of seamOpenByGroup) {
+    if (!seamMergedGroups.has(group)) plainOpenEdges.push(...rows)
+  }
+  for (const { hex, edge } of plainOpenEdges) {
+    const key = `${hex}|${edge.road_present}|${edge.rail_present}`
+    if ((edge.road_present || edge.rail_present) && !openEdgeKeys.has(key)) {
+      openEdgeKeys.add(key)
+      openEdges.push({ hex, road: edge.road_present, rail: edge.rail_present })
+    }
+  }
+  const openEndedEdges = plainOpenEdges.length
   const neighborsByHex = new Map([...new Set(canonicalByHex.values())].map((id) => [id, [] as string[]]))
   const connections = new Map<string, CampaignConnection>()
   const disputedConnections = []
@@ -165,7 +199,7 @@ export function indexTtwCampaignMap(hexSource: unknown, edgeSource: unknown) {
     const disputedFields = connectionFields.filter((field) =>
       sourceEdges.some((row) => (row[field] ?? null) !== (sourceEdges[0]![field] ?? null)))
     if (sourceEdges.length > 1) duplicateConnections++
-    if (disputedFields.length) disputedConnections.push({
+    if (disputedFields.length && !seamMergedPairs.has(key)) disputedConnections.push({
       endpoints, sourceEdges: sourceEdges.map(({ edge_key }) => edge_key), fields: disputedFields,
     })
     connections.set(key, { endpoints, sourceEdges, disputedFields })
@@ -210,7 +244,9 @@ export function indexTtwCampaignMap(hexSource: unknown, edgeSource: unknown) {
       duplicateConnections,
       disputedConnections,
       mismatchedHexTwins,
-      seamTransportDisagreements: [...edgeGroups].filter(([, values]) => values.size > 1).map(([id]) => id),
+      seamTransportDisagreements: [...edgeGroups]
+        .filter(([id, values]) => values.size > 1 && !seamMergedGroups.has(id)).map(([id]) => id),
+      seamMergedGroups: [...seamMergedGroups],
       seamGroupsWithDifferentEndpoints: [...pairsBySeamGroup].filter(([, pairs]) => pairs.size > 1)
         .map(([id, pairs]) => ({ id, pairs: [...pairs].map((key) => connections.get(key)!.endpoints) })),
       riverState: edges.meta?.river_state ?? null,
