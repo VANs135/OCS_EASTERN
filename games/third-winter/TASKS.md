@@ -19,6 +19,8 @@
 
 ## 已通过核验
 
+- [x] 2026-12-01，09 接入补给段（12.6/12.8/12.10e）：`complete-movement` 后由 `dnieper_supply_stage.gd` 接管，内部补给恢复 → trace/喂食锚点 → 检查断补损耗 → 逐堆分配 → 收口进入 reaction；之后 `ground-move` 以 `movement_phase` 拒绝，未接的反应动作以 `unsupported_action` 拒绝。真实 09 包：73 个补给单位、4 个源、0 个编队锚点、26 堆断补、36 步损耗、27 个 `outOfSupply`，收口进入 reaction。Godot **7392/7392**；仓根 `check` 通过。
+
 - [x] 2026-12-01，接缝重叠格按 canonical 合并（`SEAM1023`）。上下图对同一物理格/同一条接缝边各印一次，地图库数据保持最新版原样；map index 把同组开放边并入对应的规范格边，公路/铁路按并集连通，不再把两边的印刷差异计为待裁定。新增用例覆盖双生格只算一个节点、`D56.33 ↔ B57.0` 跨图相邻与铁路连通、开放边不再重复计入图外接口。实测 01–09 审计的 `seamTransportDisagreements`、`seamGroupsWithDifferentEndpoints`、`mismatchedHexTwins`、`disputedConnections` 均为 0（`seamMergedGroups=1102`）；其余 exit 1 仅来自既有的 `family-choice` 等非接缝项。第三冬 npm **741/741**；仓根 `check` 通过。
 
 - [x] 2026-12-01，`Truck Points` 族选择定为 `Axis Truck`：别名族内恰有一个本方 `Axis `/`Sov ` 前缀规范名时直接取它，不再落到 `family-choice`。实测 01/02/03/05/07 的 `family-choice` 与 `pendingOrders` 均归零；02 仍 exit 1 仅因既有的 3 条 `ambiguous-loss-source`。第三冬 npm **742/742**；仓根 `check` 通过。
