@@ -70,7 +70,10 @@ export function settleScorpionTransports(state: Readonly<ScorpionInPlay>, choice
     } else {
       const nation = side === 'axis' ? 'Ge' : 'Sov'
       const alias = `${nation} ${kind === 'trucks' ? 'Truck' : 'Wagon'}`
-      const definition = assets.catalog.aliases.get(alias)?.[0]
+      // The duplicate "Ge Truck" rows were removed from the TTW catalog; the Axis one-point truck
+      // now lives under its canonical name "Axis Truck".
+      const canonical = side === 'axis' && kind === 'trucks' ? 'Axis Truck' : alias
+      const definition = assets.catalog.aliases.get(alias)?.[0] ?? assets.catalog.aliases.get(canonical)?.[0]
       if (points && !definition) throw new Error(`Missing one-point transport counter: ${alias}`)
       for (let copy = 1; copy <= points; copy++) {
         const id = `captured:${state.captureHistory!.length}:${side}:${copy}:${member.id}`
