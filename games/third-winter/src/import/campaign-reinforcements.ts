@@ -135,9 +135,19 @@ function classifyEntry(
     definition = picked
   } else definition = reference.definition
   const identity = { definition: definition.key, counterKind: definition.kind }
-  if (identity.counterKind === 'marker') return { ...identity, status: 'pending', issue: 'marker' }
-
   const channel = label.trim().toLowerCase()
+  if (identity.counterKind === 'marker') {
+    // 标记按原文渠道落位：available 由玩家在需要时放置；其余沿用同组渠道的合法落点集。
+    if (channel === 'available') {
+      return { ...identity, status: 'classified', operation: { kind: 'marker', placement: 'available', sourceText: label } }
+    }
+    const declaredForMarker = declaredChannel(channel, label)
+    if (declaredForMarker) return { ...identity, status: 'classified', operation: { kind: 'arrival', channel: declaredForMarker } }
+    const known = channels.get(channel)
+    if (known) return { ...identity, status: 'classified', operation: known }
+    return { ...identity, status: 'pending', issue: 'marker' }
+  }
+
   // 04 等剧本把落位写进渠道名：`at specified hex A62.20`。格号即印刷坐标，语义同 fixed-hex。
   const specifiedHex = /^at specified hex ([a-d]\d+\.\d+)$/.exec(channel)?.[1]?.toUpperCase()
   if (channel === 'kherson d14.03' || channel === 'reinforce hex' || specifiedHex) {

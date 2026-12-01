@@ -20,6 +20,7 @@ export type ArrivalChannel =
 export type CampaignReinforcementOperation =
   | { kind: 'arrival'; channel: ArrivalChannel }
   | { kind: 'withdraw' | 'dead-pile' }
+  | { kind: 'marker'; placement: 'available'; sourceText: string }
 
 interface ReinforcementSource {
   id: string

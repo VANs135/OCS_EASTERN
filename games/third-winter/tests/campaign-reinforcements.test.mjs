@@ -55,7 +55,7 @@ test('reinforcements keep unrecognized rows pending and report invalid fixed hex
   assert.deepEqual(entries[0].operation.channel, { kind: 'army-or-army-group-hq', panels: 'AB', nation: 'hungarian' })
   assert.deepEqual(entries.slice(1).map(({ status, issue }) => [status, issue]), [
     ['pending', 'outside-scenario'], ['pending', 'wrong-side'], ['pending', 'missing'],
-    ['pending', 'narrative'], ['pending', 'marker'], ['pending', 'unclassified-channel'],
+    ['pending', 'narrative'], ['classified', undefined], ['pending', 'unclassified-channel'],
   ])
   // 空组不再算解析失败，单独登记为声明。
   assert.deepEqual(declarations.map(({ kind, sourceChannel }) => [kind, sourceChannel]), [['empty-group', 'withdraw']])
