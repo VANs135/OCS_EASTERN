@@ -326,6 +326,12 @@ func _board_left(request: Dictionary) -> Dictionary:
 				return picked
 			_shown = _render()
 			return Result.success(_shown)
+		# 移动阶段点目标格：沿用已选算子提交单格 ground-move，规则层仍做整条路线校验。
+		if str(_record.state.get("kind", "")) == "playing" and hex != "":
+			var unit_id := str(_selection.get("unitId", ""))
+			var unit: Dictionary = _record.state.get("units", {}).get(unit_id, {})
+			if unit_id != "" and str(unit.get("hex", "")) != hex:
+				return _run([{"type": "ground-move", "unitId": unit_id, "path": [hex]}])
 		_selection = {} if hex.is_empty() else {"hex": hex}
 		_shown = _render()
 		return Result.success(_shown)

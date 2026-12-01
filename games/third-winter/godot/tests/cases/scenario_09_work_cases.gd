@@ -19,6 +19,8 @@ static func run(ctx: Dictionary) -> void:
 	_test_view(expect)
 	_test_session_branch(expect)
 	_test_declarations(expect)
+	_test_turn_flow(expect)
+	_test_arrival_placement(expect)
 
 
 static func _unit(definition: String, side: String, hex: String) -> Dictionary:
@@ -195,3 +197,157 @@ static func _test_declarations(expect: Callable) -> void:
 		expect.call(window.contains('"bridge": "interactive"'), "09 菜单入口为 interactive")
 	var session := FileAccess.get_file_as_string("res://scripts/session/local_session.gd")
 	expect.call(session.contains("Kirovograd"), "09 会话分支已接入 local_session")
+
+
+## 回合骨架夹具：两条苏军步行、一枚被扣 29 坦克军、一枚履带，外加轴心占位与具象补给站。
+static func _movement_facts() -> Dictionary:
+	var sov := _unit("land:id:3", "soviet", "D14.30")
+	var held := _unit("land:id:29", "soviet", "D13.30")
+	var mech := _unit("land:id:31", "soviet", "D15.30")
+	mech.mobility = "track"
+	mech.allowance = 6
+	var axis := _unit("land:id:1", "axis", "D10.30")
+	var hexes := ["D10.30", "D13.23", "D13.30", "D13.31", "D14.30", "D14.31", "D14.32",
+		"D15.30", "D15.31", "D16.28"]
+	var terrains := {}
+	for hex: String in hexes:
+		terrains[hex] = ["Open"]
+	return {
+		"scenarioId": S09, "rulesVersion": "4.3", "requiredSeriesRules": [],
+		"opening": {
+			"units": {"u-sov": sov, "u-held": held, "u-mech": mech, "u-axis": axis},
+			"availableUnits": {}, "pieces": [],
+			"dumps": {"supply:soviet:D15.30": {"side": "soviet", "tokens": 4,
+				"location": "on-map", "hex": "D15.30"}},
+			"alertPool": [], "alertProfiles": {},
+			"weather": {"ground": "freeze", "flight": "limited"},
+			"first": "soviet",
+			"dates": ["1944-01-05", "1944-01-08", "1944-01-12", "1944-01-15", "1944-01-19"],
+		},
+		"setup": {
+			"order": ["axis", "soviet"], "kirovogradHex": "D16.28",
+			"steps": [
+				{"id": "confirm:axis", "side": "axis", "kind": "confirm"},
+				{"id": "confirm:soviet", "side": "soviet", "kind": "confirm"},
+			],
+		},
+		"hexIds": hexes,
+		"deployment": {"airBases": []},
+		"view": {
+			"scenario": {"title": "基洛沃格勒装甲防御", "turns": 5, "first": "soviet"},
+			"dates": ["1944-01-05", "1944-01-08", "1944-01-12", "1944-01-15", "1944-01-19"],
+			"catalog": {"definitions": {
+				"land:id:1": {"name": "Axis 1", "side": "axis", "kind": "land", "re": 2, "faces": {}},
+				"land:id:3": {"name": "Sov Rifle", "side": "soviet", "kind": "land", "re": 2, "faces": {}},
+				"land:id:29": {"name": "Sov 29.Tk 25 Tk Bde", "side": "soviet", "kind": "land",
+					"re": 1, "faces": {}},
+				"land:id:31": {"name": "Sov Mech", "side": "soviet", "kind": "land", "re": 1, "faces": {}},
+			}, "markers": {}},
+			"mapGraph": {
+				"neighbors": {
+					"D10.30": [], "D13.23": [],
+					"D13.30": ["D13.31"], "D13.31": ["D13.30"],
+					"D14.30": ["D14.31"], "D14.31": ["D14.30", "D14.32"], "D14.32": ["D14.31"],
+					"D15.30": ["D15.31"], "D15.31": ["D15.30"], "D16.28": [],
+				},
+				"terrains": terrains,
+				"edges": {"D13.30|D13.31": {}, "D14.30|D14.31": {}, "D14.31|D14.32": {},
+					"D15.30|D15.31": {}},
+			},
+			"supplySources": {"axis": ["D10.30"], "soviet": ["D15.30"]},
+			"reinforcement": {"entryHex": "D13.23", "schedule": {"1": {
+				"axis": [{"id": "r1", "definition": "land:id:1", "side": "axis"}], "soviet": []}}},
+		},
+	}
+
+
+static func _test_turn_flow(expect: Callable) -> void:
+	var facts: Dictionary = _movement_facts()
+	var record: Dictionary = KirovogradOpening.create_record(facts, 21.0).value
+	for step: Dictionary in facts.setup.steps:
+		var outcome: Dictionary = _submit(record, str(step.side),
+			{"type": "setup-confirm", "stepId": str(step.id)}, facts, str(step.id))
+		expect.call(outcome.ok, "09 回合骨架初设 · %s" % step.id)
+		if not outcome.ok:
+			return
+		record = outcome.value.record
+	var weather: Dictionary = _submit(record, "soviet", {"type": "determine-campaign-weather"}, facts, "w")
+	expect.call(weather.ok, "09 回合骨架确定天气")
+	if not weather.ok:
+		return
+	record = weather.value.record
+	var early: Dictionary = _submit(record, "soviet",
+		{"type": "ground-move", "unitId": "u-sov", "path": ["D14.31"]}, facts, "early")
+	expect.call(str(early.get("errorCode", "")) == "movement_phase", "09 整备前拒绝移动")
+	var refit: Dictionary = _submit(record, "soviet", {"type": "complete-refit"}, facts, "refit")
+	expect.call(refit.ok and str(refit.value.record.state.cursor.phase) == "reinforcement",
+		"09 飞机整备收口进入增援")
+	if not refit.ok:
+		return
+	record = refit.value.record
+	var reinforce: Dictionary = _submit(record, "soviet", {"type": "complete-reinforcement"}, facts, "reinforce")
+	expect.call(reinforce.ok and str(reinforce.value.record.state.cursor.phase) == "movement",
+		"09 苏军无增援，收口进入移动")
+	if not reinforce.ok:
+		return
+	record = reinforce.value.record
+	var move: Dictionary = _submit(record, "soviet",
+		{"type": "ground-move", "unitId": "u-sov", "path": ["D14.31"]}, facts, "move")
+	expect.call(move.ok, "09 步行单位可走一格")
+	if not move.ok:
+		return
+	record = move.value.record
+	expect.call(str(record.state.units["u-sov"].hex) == "D14.31", "09 走子写回盘面格")
+	expect.call((record.state.moved as Array).has("u-sov"), "09 走子记入本阶段已动")
+	var spent: Dictionary = _submit(record, "soviet",
+		{"type": "ground-move", "unitId": "u-sov", "path": ["D14.30"]}, facts, "spent")
+	expect.call(str(spent.get("errorCode", "")) == "movement_spent", "09 同一单位本阶段不能再走")
+	var held: Dictionary = _submit(record, "soviet",
+		{"type": "ground-move", "unitId": "u-held", "path": ["D13.31"]}, facts, "held")
+	expect.call(str(held.get("errorCode", "")) == "movement_hold", "09 未释放的 29 坦克军不能移动")
+	var dry: Dictionary = _submit(record, "soviet",
+		{"type": "ground-move", "unitId": "u-mech", "path": ["D15.31"]}, facts, "mech")
+	expect.call(str(dry.get("errorCode", "")) == "movement_fuel", "09 履带未加油不能移动")
+	var fuel: Dictionary = _submit(record, "soviet",
+		{"type": "fuel-campaign-unit", "unitId": "u-mech", "sourceKey": "dump:D15.30"}, facts, "fuel")
+	expect.call(fuel.ok, "09 履带可从具象补给站加油")
+	if not fuel.ok:
+		return
+	record = fuel.value.record
+	expect.call(record.state.units["u-mech"].fueled == true, "09 加油后履带记 fueled")
+	expect.call(int(record.state.supplyDumps.soviet.get("D15.30", 0)) == 3, "09 加油从补给站扣 1T")
+	var moved: Dictionary = _submit(record, "soviet",
+		{"type": "ground-move", "unitId": "u-mech", "path": ["D15.31"]}, facts, "mech-move")
+	expect.call(moved.ok, "09 加油后的履带可移动")
+	if not moved.ok:
+		return
+	record = moved.value.record
+	var stopped: Dictionary = _submit(record, "soviet", {"type": "complete-movement"}, facts, "end")
+	expect.call(stopped.ok and str(stopped.value.record.state.cursor.phase) == "supply",
+		"09 结束移动进入补给入口")
+
+
+static func _test_arrival_placement(expect: Callable) -> void:
+	var facts: Dictionary = _movement_facts()
+	var state := {
+		"kind": "playing", "turn": 1,
+		"when": {"date": "1944-01-05", "scenarioId": S09},
+		"opening": {"units": {}, "dumps": {}}, "units": {},
+		"cursor": {"phase": "reinforcement", "phasing": "axis", "first": "soviet"},
+		"window": {"stage": "opening", "turn": 1, "side": "axis", "placed": []},
+		"weather": {"ground": "freeze", "flight": "limited"}, "moved": [],
+	}
+	var record := {"state": state, "revision": 0, "receipts": []}
+	var wrong: Dictionary = _submit(record, "axis",
+		{"type": "place-arrival", "arrivalId": "r1", "hex": "D14.30"}, facts, "arr-wrong")
+	expect.call(str(wrong.get("errorCode", "")) == "arrival_destination", "09 增援只能落到印刷入场格")
+	var placed: Dictionary = _submit(record, "axis",
+		{"type": "place-arrival", "arrivalId": "r1", "hex": "D13.23"}, facts, "arr")
+	expect.call(placed.ok, "09 轴心增援可落到 D13.23")
+	if not placed.ok:
+		return
+	expect.call(placed.value.record.state.units.has("r1"), "09 增援落子生成算子")
+	expect.call((placed.value.record.state.window.placed as Array).has("r1"), "09 增援记入本回合已落位")
+	var done: Dictionary = _submit(placed.value.record, "axis", {"type": "complete-reinforcement"}, facts, "arr-done")
+	expect.call(done.ok and str(done.value.record.state.cursor.phase) == "movement",
+		"09 落完增援后可进入移动")
