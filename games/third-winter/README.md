@@ -31,6 +31,7 @@
 - 瓶中蝎桌面使用外部资料根目录的新版小地图、`data` 下的 `ocs-wargame-db-v2` 算子表，以及 `scenarios/08-korsun-pocket` 的初设与增援。外部新版初设缺失时可读取仓库的已验收快照。桌面视觉资源和外部最新版数据仍需项目方提供。
 - 第二个路径可指定独立算子目录。若传入旧式 `DATA备份`，资料根目录仍须提供其配套的 `data/scenarios/08-scorpion` 初设与增援。
 - `npm run audit:scenario-import --workspace=@ocs-eastern/third-winter -- '<第三冬资料目录>'` 核对新版 08、09 数据，末尾可加 `08` 或 `09` 限定。08 验证开局命令，09 输出已装配的 D 图裁切、初设选择、增援和地图缺口。
+- 九个剧本的 Godot 开局包 `games/third-winter/dist/godot/0X-opening-data.json` 已纳入版本控制；其余 `dist` 产物仍不入库。包内 `view.model.imageDirectory` 保留生成机素材路径，地图与辅助卡图片仍需本机素材根。
 
 在安装了 PyMuPDF 的本机，也可从 OCS v4.3 原版图表第 3 页导出 CRT。指定这份表后，核对脚本会分别在真实盘面执行突袭和正规战斗，随后跑完双方整理并进入第 2 回合。导出文件留在本机。
 

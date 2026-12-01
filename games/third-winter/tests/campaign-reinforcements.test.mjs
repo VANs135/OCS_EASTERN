@@ -80,6 +80,17 @@ test('fixed entry rows bind to the cropped map and skip only marked formation he
   assert.equal(result.entries[1].issue, 'outside-scenario')
 })
 
+test('剧本把图幅或落位写进渠道名时按契约解析', () => {
+  const { entries } = prepareCampaignReinforcements([
+    group('any army or army group hq (on map C or D)', [axisUnit]),
+    group('at specified hex A1.1', [axisUnit]),
+  ], aliases, map)
+  assert.deepEqual(entries.map(({ status, operation }) => [status, operation]), [
+    ['classified', { kind: 'arrival', channel: { kind: 'army-or-army-group-hq', panels: 'CD' } }],
+    ['classified', { kind: 'arrival', channel: { kind: 'fixed-hex', hex: 'A1.1', printedHex: 'A1.1' } }],
+  ])
+})
+
 test('the revised arrival table names the Lvov optional rule and binds a mixed group to its Hungarian units', () => {
   const definitions = new Map(aliases)
   definitions.set('German Unit', [{ key: 'land:id:8', kind: 'land', source: { side: 'axis', nation: 'Ge' } }])

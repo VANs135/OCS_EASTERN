@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "05-ii-ss-pz-corps-strike",
+  "workId": "third-winter",
+  "name": "第 II SS 装甲军反击",
+  "status": "playable",
+  "seriesVersion": "4.3",
+  "implementationVersion": 1,
+  "requiredSeriesRules": [
+    "ground.terrain-cost",
+    "ground.modes",
+    "ground.stacking",
+    "supply.trace",
+    "supply.attrition"
+  ],
+  "provides": ["weather", "opening", "reinforcements", "victory", "map", "oob"],
+  "playArea": { "kind": "panels", "panels": ["A"] },
+  "data": { "version": "2026-12-01", "fingerprint": "sha256:7a6c7fbdba4c91de" }
+}

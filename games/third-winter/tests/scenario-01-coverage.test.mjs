@@ -6,7 +6,7 @@ import { indexTtwCampaignMap } from '../src/import/campaign-map-index.ts'
 import { prepareCampaignSetup } from '../src/import/campaign-setup.ts'
 import { prepareCampaignReinforcements } from '../src/import/campaign-reinforcements.ts'
 import { loadThirdWinterV2Units } from '../src/import/unit-v2.ts'
-import { campaignMapInPlayArea, ttwCampaignPlayArea } from '../src/ttw/campaign/play-area.ts'
+import { campaignMapInPlayArea, ttwCampaignPlayArea } from '../src/ttw/campaign/play-area-files.mjs'
 import { sourceOnMapHexes } from './support-map-source.mjs'
 
 const ROOT = 'D:/war game/OCS各作数据库/OCS第三个冬天'

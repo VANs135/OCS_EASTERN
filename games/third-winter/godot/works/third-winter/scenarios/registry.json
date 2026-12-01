@@ -1,0 +1,121 @@
+﻿{
+  "schema": "ttw-scenario-registry-v1",
+  "workId": "third-winter",
+  "note": "Godot 作品层的剧本可玩性声明。playable 表示作品层入口可直接进入；dataStatus 表示 Godot 数据面接线。scenario.json/work.json 的 status 是作品数据与规则声明，可先于 Godot 入口升为 playable；两者不一致时本表以 Godot 入口现状为准。playArea 与 packages 侧 play-area.ts 同义；data 只声明数据面是否存在，不复制数值。",
+  "scenarios": [
+    {
+      "scenarioId": "01-dnepr-battles",
+      "number": 1,
+      "playable": true,
+      "dataStatus": "wired",
+      "playArea": { "kind": "all-map" },
+      "data": { "source": "external", "pack": "", "files": [] },
+      "victory": { "rule": "campaign_vp" },
+      "events": "scenario-01-shared"
+    },
+    {
+      "scenarioId": "02-gotterdammerung",
+      "number": 2,
+      "playable": true,
+      "dataStatus": "wired",
+      "playArea": { "kind": "panels", "panels": ["A", "B", "C", "D"] },
+      "data": {
+        "source": "scenario-pack",
+        "pack": "02-gotterdammerung",
+        "files": ["setup.json", "reinforcements.json", "objectives.json", "terrain.json", "oob.json", "supply-sources.json"]
+      },
+      "victory": { "rule": "campaign_vp" },
+      "events": "pending"
+    },
+    {
+      "scenarioId": "03-red-thunder",
+      "number": 3,
+      "playable": true,
+      "dataStatus": "wired",
+      "playArea": { "kind": "panels", "panels": ["A", "C"] },
+      "data": {
+        "source": "scenario-pack",
+        "pack": "03-red-thunder",
+        "files": ["setup.json", "reinforcements.json", "objectives.json", "terrain.json", "oob.json", "supply-sources.json"]
+      },
+      "victory": { "rule": "campaign_vp" },
+      "events": "pending"
+    },
+    {
+      "scenarioId": "04-mansteins-fire-brigade",
+      "number": 4,
+      "playable": true,
+      "dataStatus": "wired",
+      "playArea": { "kind": "panels", "panels": ["A"] },
+      "data": {
+        "source": "scenario-pack",
+        "pack": "04-mansteins-fire-brigade",
+        "files": ["setup.json", "reinforcements.json", "objectives.json", "terrain.json", "oob.json", "supply-sources.json"]
+      },
+      "victory": { "rule": "objective" },
+      "events": "pending"
+    },
+    {
+      "scenarioId": "05-ii-ss-pz-corps-strike",
+      "number": 5,
+      "playable": true,
+      "dataStatus": "wired",
+      "playArea": { "kind": "panels", "panels": ["A"] },
+      "data": {
+        "source": "scenario-pack",
+        "pack": "05-ii-ss-pz-corps-strike",
+        "files": ["setup.json", "reinforcements.json", "objectives.json", "terrain.json", "oob.json", "supply-sources.json"]
+      },
+      "victory": { "rule": "objective" },
+      "events": "pending"
+    },
+    {
+      "scenarioId": "06-rumanian-finish",
+      "number": 6,
+      "playable": true,
+      "dataStatus": "wired",
+      "playArea": { "kind": "panels", "panels": ["C"] },
+      "data": {
+        "source": "scenario-pack",
+        "pack": "06-rumanian-finish",
+        "files": ["setup.json", "reinforcements.json", "objectives.json", "terrain.json", "oob.json", "supply-sources.json"]
+      },
+      "victory": { "rule": "objective" },
+      "events": "none"
+    },
+    {
+      "scenarioId": "07-hubes-pocket",
+      "number": 7,
+      "playable": true,
+      "dataStatus": "wired",
+      "playArea": { "kind": "panels", "panels": ["A"] },
+      "data": {
+        "source": "scenario-pack",
+        "pack": "07-hubes-pocket",
+        "files": ["setup.json", "reinforcements.json", "objectives.json", "terrain.json", "oob.json", "supply-sources.json"]
+      },
+      "victory": { "rule": "vp_threshold" },
+      "events": "pending"
+    },
+    {
+      "scenarioId": "08-korsun-pocket",
+      "number": 8,
+      "playable": true,
+      "dataStatus": "wired",
+      "playArea": { "kind": "separate-map", "map": "08-scorpion" },
+      "data": { "source": "repo-snapshot", "pack": "", "files": [] },
+      "victory": { "rule": "scorpion" },
+      "events": "restricted-41-42"
+    },
+    {
+      "scenarioId": "09-kirovograd-armor-defense",
+      "number": 9,
+      "playable": true,
+      "dataStatus": "wired",
+      "playArea": { "kind": "panel-window", "panel": "D", "columns": [1, 31], "rows": [23, 35] },
+      "data": { "source": "external", "pack": "", "files": [] },
+      "victory": { "rule": "vp_net" },
+      "events": "pending"
+    }
+  ]
+}

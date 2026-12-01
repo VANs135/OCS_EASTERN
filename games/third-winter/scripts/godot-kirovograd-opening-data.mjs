@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { campaignHexKey } from '../src/import/hex-id.ts'
 import { loadKirovogradScenario } from '../src/import/kirovograd-scenario.ts'
+import { ttwCampaignPlayArea } from '../src/ttw/campaign/play-area-files.mjs'
 import { prepareKirovogradOpening } from '../src/match/kirovograd-opening.ts'
 import { scorpionGroundProfile } from '../src/import/ground-profile.ts'
 import { scorpionCombatSymbols } from '../src/import/scorpion-combat-symbols.ts'
@@ -52,7 +53,7 @@ function campaignPitch(items) {
   return median
 }
 
-const data = await loadKirovogradScenario(read)
+const data = await loadKirovogradScenario(read, ttwCampaignPlayArea(SCENARIO))
 const prepared = prepareKirovogradOpening(data)
 const hexIds = [...data.map.availableHexes].sort()
 const catalog = data.catalog

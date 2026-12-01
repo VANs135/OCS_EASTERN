@@ -14,6 +14,16 @@ const DnieperMenu := preload("res://scripts/view/dnieper_menu.gd")
 const DnieperOpening := preload("res://works/third-winter/scenarios/01-dnepr-battles/opening.gd")
 const GotterdammerungOpening := preload("res://works/third-winter/scenarios/02-gotterdammerung/opening.gd")
 const GotterdammerungMatch := preload("res://works/third-winter/scenarios/02-gotterdammerung/gotterdammerung_match.gd")
+const RedThunderOpening := preload("res://works/third-winter/scenarios/03-red-thunder/opening.gd")
+const RedThunderMatch := preload("res://works/third-winter/scenarios/03-red-thunder/red_thunder_match.gd")
+const FireBrigadeOpening := preload("res://works/third-winter/scenarios/04-mansteins-fire-brigade/opening.gd")
+const FireBrigadeMatch := preload("res://works/third-winter/scenarios/04-mansteins-fire-brigade/fire_brigade_match.gd")
+const IiSsOpening := preload("res://works/third-winter/scenarios/05-ii-ss-pz-corps-strike/opening.gd")
+const IiSsMatch := preload("res://works/third-winter/scenarios/05-ii-ss-pz-corps-strike/ii_ss_match.gd")
+const RumanianOpening := preload("res://works/third-winter/scenarios/06-rumanian-finish/opening.gd")
+const RumanianMatch := preload("res://works/third-winter/scenarios/06-rumanian-finish/rumanian_match.gd")
+const HubeOpening := preload("res://works/third-winter/scenarios/07-hubes-pocket/opening.gd")
+const HubeMatch := preload("res://works/third-winter/scenarios/07-hubes-pocket/hube_match.gd")
 const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaign.gd")
 const DnieperReinforcement := preload("res://works/third-winter/rules/dnieper_reinforcement.gd")
 const KirovogradView := preload("res://scripts/view/kirovograd_view.gd")
@@ -27,6 +37,11 @@ const SeriesRules := preload("res://scripts/rules/series/ruleset.gd")
 
 const DNEPER := "01-dnepr-battles"
 const GOTTERDAMMERUNG := "02-gotterdammerung"
+const RED_THUNDER := "03-red-thunder"
+const FIRE_BRIGADE := "04-mansteins-fire-brigade"
+const II_SS := "05-ii-ss-pz-corps-strike"
+const RUMANIAN := "06-rumanian-finish"
+const HUBE := "07-hubes-pocket"
 const KIROVOGRAD := "09-kirovograd-armor-defense"
 
 const POINT_ACTIONS := ["base-aircraft", "place-setup-alert", "place-arrival", "place-supply", "place-alert"]
@@ -49,6 +64,16 @@ static func open(data: Dictionary, seed: float) -> Dictionary:
 		opening = DnieperOpening.create_record(data.opening, seed, data.get("campaign", {}))
 	elif _is_gotterdammerung(data):
 		opening = GotterdammerungOpening.create_record(data.opening, seed, data)
+	elif _is_red_thunder(data):
+		opening = RedThunderOpening.create_record(data.opening, seed, data)
+	elif _is_fire_brigade(data):
+		opening = FireBrigadeOpening.create_record(data.opening, seed, data)
+	elif _is_ii_ss(data):
+		opening = IiSsOpening.create_record(data.opening, seed, data)
+	elif _is_rumanian(data):
+		opening = RumanianOpening.create_record(data.opening, seed, data)
+	elif _is_hube(data):
+		opening = HubeOpening.create_record(data.opening, seed, data)
 	elif _is_kirovograd(data):
 		opening = KirovogradOpening.create_record(data.opening, seed, data)
 	else:
@@ -57,7 +82,9 @@ static func open(data: Dictionary, seed: float) -> Dictionary:
 		return opening
 	var session: RefCounted = load(SESSION_PATH).new(assembly.value)
 	session._record = opening.value
-	session._shown = session.project(DnieperOpening.SEAT if (_is_dnieper(data) or _is_gotterdammerung(data)) \
+	session._shown = session.project(DnieperOpening.SEAT if (_is_dnieper(data) or _is_gotterdammerung(data) \
+		or _is_red_thunder(data) or _is_fire_brigade(data) or _is_ii_ss(data) or _is_rumanian(data) \
+		or _is_hube(data)) \
 		else (KirovogradView.decision_side(opening.value.state) if _is_kirovograd(data) else "axis"))
 	return Result.success(session)
 
@@ -85,6 +112,26 @@ static func _is_gotterdammerung(data: Dictionary) -> bool:
 	return str(data.get("scenarioId", "")) == GOTTERDAMMERUNG
 
 
+static func _is_red_thunder(data: Dictionary) -> bool:
+	return str(data.get("scenarioId", "")) == RED_THUNDER
+
+
+static func _is_fire_brigade(data: Dictionary) -> bool:
+	return str(data.get("scenarioId", "")) == FIRE_BRIGADE
+
+
+static func _is_ii_ss(data: Dictionary) -> bool:
+	return str(data.get("scenarioId", "")) == II_SS
+
+
+static func _is_rumanian(data: Dictionary) -> bool:
+	return str(data.get("scenarioId", "")) == RUMANIAN
+
+
+static func _is_hube(data: Dictionary) -> bool:
+	return str(data.get("scenarioId", "")) == HUBE
+
+
 func _is_dnieper_session() -> bool:
 	return _is_dnieper(_data)
 
@@ -95,6 +142,26 @@ func _is_kirovograd_session() -> bool:
 
 func _is_gotterdammerung_session() -> bool:
 	return _is_gotterdammerung(_data)
+
+
+func _is_red_thunder_session() -> bool:
+	return _is_red_thunder(_data)
+
+
+func _is_fire_brigade_session() -> bool:
+	return _is_fire_brigade(_data)
+
+
+func _is_ii_ss_session() -> bool:
+	return _is_ii_ss(_data)
+
+
+func _is_rumanian_session() -> bool:
+	return _is_rumanian(_data)
+
+
+func _is_hube_session() -> bool:
+	return _is_hube(_data)
 
 
 func _init(data: Dictionary) -> void:
@@ -184,7 +251,8 @@ func dispatch(request: Dictionary) -> Dictionary:
 
 
 func project(viewer: String) -> Dictionary:
-	if _is_dnieper_session() or _is_gotterdammerung_session():
+	if _is_dnieper_session() or _is_gotterdammerung_session() or _is_red_thunder_session() \
+			or _is_fire_brigade_session() or _is_ii_ss_session() or _is_rumanian_session() or _is_hube_session():
 		return DnieperView.project(_record, _selection, _data, viewer)
 	if _is_kirovograd_session():
 		return KirovogradView.project(_record, _selection, _data, viewer)
@@ -197,7 +265,8 @@ func _render() -> Dictionary:
 
 
 func _actor() -> String:
-	if _is_dnieper_session() or _is_gotterdammerung_session():
+	if _is_dnieper_session() or _is_gotterdammerung_session() or _is_red_thunder_session() \
+			or _is_fire_brigade_session() or _is_ii_ss_session() or _is_rumanian_session() or _is_hube_session():
 		# 反应阶段由非行动方操作（OCS 2.2），其余阶段沿用当前行动方。
 		var pending: Variant = _record.state.get("barrage")
 		if pending is Dictionary and pending.get("kind") == "front":
@@ -370,17 +439,17 @@ func _available(actions: Array) -> bool:
 ## seat_override 仅用于集成用例把待决窗口的应答方（守方/被炮击方）显式送入规则层；
 ## 缺省仍按视图席位 _actor() 解析。规则层自身的席位门禁不变。
 func _run(actions: Array, seat_override: String = "") -> Dictionary:
-	if (_is_dnieper_session() or _is_gotterdammerung_session()) and actions.size() == 1 and actions[0] is Dictionary \
+	if (_is_dnieper_session() or _is_gotterdammerung_session() or _is_red_thunder_session() or _is_fire_brigade_session() or _is_ii_ss_session() or _is_rumanian_session() or _is_hube_session()) and actions.size() == 1 and actions[0] is Dictionary \
 			and str(actions[0].get("type", "")) == "select-campaign-stack":
 		return _begin_stack(actions[0].get("unitIds", []))
-	if (_is_dnieper_session() or _is_gotterdammerung_session()) and actions.size() == 1 and actions[0] is Dictionary \
+	if (_is_dnieper_session() or _is_gotterdammerung_session() or _is_red_thunder_session() or _is_fire_brigade_session() or _is_ii_ss_session() or _is_rumanian_session() or _is_hube_session()) and actions.size() == 1 and actions[0] is Dictionary \
 			and str(actions[0].get("type", "")) == "begin-reinforcement-placement":
 		return _begin_reinforcement(str(actions[0].get("orderId", "")))
-	if (_is_dnieper_session() or _is_gotterdammerung_session()) and actions.size() == 1 and actions[0] is Dictionary \
+	if (_is_dnieper_session() or _is_gotterdammerung_session() or _is_red_thunder_session() or _is_fire_brigade_session() or _is_ii_ss_session() or _is_rumanian_session() or _is_hube_session()) and actions.size() == 1 and actions[0] is Dictionary \
 			and str(actions[0].get("type", "")) == "toggle-front-barrage-battery":
 		return _toggle_front_battery(str(actions[0].get("unitId", "")))
 	var next := _record.duplicate(true)
-	var keep_selection := (_is_dnieper_session() or _is_gotterdammerung_session()) \
+	var keep_selection := (_is_dnieper_session() or _is_gotterdammerung_session() or _is_red_thunder_session() or _is_fire_brigade_session() or _is_ii_ss_session() or _is_rumanian_session() or _is_hube_session()) \
 		and actions.size() == 1 and actions[0] is Dictionary \
 		and str(actions[0].get("type", "")) == "set-campaign-mode"
 	var prior_selection: Dictionary = _selection.duplicate(true)
@@ -400,6 +469,41 @@ func _run(actions: Array, seat_override: String = "") -> Dictionary:
 			if not gotterdammerung.ok:
 				return gotterdammerung
 			next = gotterdammerung.value.record
+			continue
+		if _is_red_thunder_session():
+			var red_thunder := RedThunderMatch.submit(next, seat,
+				{"id": "native:%d" % _command_count, "expectedRevision": next.revision, "action": action}, _data)
+			if not red_thunder.ok:
+				return red_thunder
+			next = red_thunder.value.record
+			continue
+		if _is_fire_brigade_session():
+			var fire_brigade := FireBrigadeMatch.submit(next, seat,
+				{"id": "native:%d" % _command_count, "expectedRevision": next.revision, "action": action}, _data)
+			if not fire_brigade.ok:
+				return fire_brigade
+			next = fire_brigade.value.record
+			continue
+		if _is_ii_ss_session():
+			var ii_ss := IiSsMatch.submit(next, seat,
+				{"id": "native:%d" % _command_count, "expectedRevision": next.revision, "action": action}, _data)
+			if not ii_ss.ok:
+				return ii_ss
+			next = ii_ss.value.record
+			continue
+		if _is_rumanian_session():
+			var rumanian := RumanianMatch.submit(next, seat,
+				{"id": "native:%d" % _command_count, "expectedRevision": next.revision, "action": action}, _data)
+			if not rumanian.ok:
+				return rumanian
+			next = rumanian.value.record
+			continue
+		if _is_hube_session():
+			var hube := HubeMatch.submit(next, seat,
+				{"id": "native:%d" % _command_count, "expectedRevision": next.revision, "action": action}, _data)
+			if not hube.ok:
+				return hube
+			next = hube.value.record
 			continue
 		if _is_kirovograd_session():
 			var kirovograd := KirovogradMatch.submit(next, seat,

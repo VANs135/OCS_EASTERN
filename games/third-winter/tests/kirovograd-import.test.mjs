@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { indexTtwCampaignMap } from '../src/import/campaign-map-index.ts'
 import { campaignTerrain } from '../src/import/campaign-terrain.ts'
 import { openCampaignMatch, submitCampaignMatch } from '../src/match/campaign-match.ts'
-import { campaignMapInPlayArea, ttwCampaignPlayArea } from '../src/ttw/campaign/play-area.ts'
+import { campaignMapInPlayArea, ttwCampaignPlayArea } from '../src/ttw/campaign/play-area-files.mjs'
 import { kirovogradOpening, kirovogradScenario } from '../src/ttw/campaign/kirovograd.ts'
 
 const hex = (hex_id, fields = {}) => ({ hex_id, terrains_present: ['Woods', 'Open'], movement_terrain: 'Open', ...fields })

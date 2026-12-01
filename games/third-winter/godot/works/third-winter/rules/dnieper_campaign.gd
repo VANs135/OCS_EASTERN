@@ -149,7 +149,7 @@ static func apply(state: Dictionary, actor: String, action: Dictionary, data: Di
 		return Result.failure("campaign_preturn_closed", "预回合已经结束")
 	match kind:
 		"determine-campaign-weather":
-			return _weather(state)
+			return _weather(state, data)
 		"roll-campaign-event":
 			return _event(state)
 		DnieperEvents.TYPE_RESOLVE:
@@ -199,7 +199,7 @@ static func _reinforcement(state: Dictionary, actor: String, kind: String) -> Di
 	return Result.success(next)
 
 
-static func _weather(state: Dictionary) -> Dictionary:
+static func _weather(state: Dictionary, data: Dictionary = {}) -> Dictionary:
 	var cursor: Dictionary = state.cursor
 	if str(cursor.get("segment", "")) != "weather":
 		return Result.failure("campaign_weather_not_due", "当前不是天气判定步骤")
@@ -235,7 +235,11 @@ static func _weather(state: Dictionary) -> Dictionary:
 		var winner := DnieperVictory.result_for(DnieperVictory.score(next))
 		next = DnieperVictory.finish(next, winner, "april-mud")
 	else:
-		next.cursor.segment = "random-event"
+		# 剧本 04 不用随机事件；数据层显式关闭时直接跳到事件后的正式步骤。
+		if bool(data.get("view", {}).get("scenario", {}).get("randomEvents", true)):
+			next.cursor.segment = "random-event"
+		else:
+			next.cursor = _after_event_cursor(next)
 	return Result.success(next)
 
 

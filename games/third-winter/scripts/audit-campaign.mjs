@@ -4,7 +4,7 @@ import { indexTtwCampaignMap } from '../src/import/campaign-map-index.ts'
 import { prepareCampaignReinforcements } from '../src/import/campaign-reinforcements.ts'
 import { prepareCampaignSetup } from '../src/import/campaign-setup.ts'
 import { loadThirdWinterV2Units } from '../src/import/unit-v2.ts'
-import { campaignMapInPlayArea, ttwCampaignPlayArea } from '../src/ttw/campaign/play-area.ts'
+import { campaignMapInPlayArea, ttwCampaignPlayArea } from '../src/ttw/campaign/play-area-files.mjs'
 import { campaignReinforcementWindow } from '../src/ttw/campaign/reinforcement.ts'
 
 const [root, scenario = '01-dnepr-battles'] = process.argv.slice(2)
@@ -41,8 +41,12 @@ const unresolvedReferences = pendingOrders.filter(({ issue }) => ['ambiguous', '
 const firstTurn = Object.fromEntries(['axis', 'soviet'].map((phasing) =>
   [phasing, campaignReinforcementWindow(reinforcements.schedule, { phase: 'reinforcement', turn: 1, phasing })]))
 
+const vpUsage = objectives.vp?.net ?? null
+const vpExempt = vpUsage === 'none'
 const victory = {
   rule: objectives.campaign_vp?.rule ?? null,
+  vpUsage,
+  exemptFromSourceRows: vpExempt,
   sourceRows: (objectives.vp_sources ?? objectives.vpSources)?.length ?? 0,
   resultBands: (objectives.bands ?? objectives.terminal?.bands)?.length ?? 0,
 }
@@ -65,4 +69,4 @@ if (!playable || unresolvedSetup.length || pendingOrders.length || missingSetupH
   map.danglingEdges.length || map.selfEdges.length || map.mismatchedHexTwins.length || map.seamTransportDisagreements.length ||
   map.disputedConnections.length || map.seamGroupsWithDifferentEndpoints.length ||
   map.riverState === 'pending' || pendingMarkerRows.length ||
-  !victory.sourceRows || !victory.resultBands) process.exitCode = 1
+  (!victory.sourceRows && !vpExempt) || !victory.resultBands) process.exitCode = 1

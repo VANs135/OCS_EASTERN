@@ -1,7 +1,7 @@
 import type { Side } from '@ocs-eastern/series/state-types'
 import { kirovogradAircraftThrough, kirovogradCityName, kirovogradDates, kirovogradOpening, kirovogradRadiusCenters,
   kirovogradScenario } from '../ttw/campaign/kirovograd.ts'
-import { campaignMapInPlayArea, ttwCampaignPlayArea } from '../ttw/campaign/play-area.ts'
+import { campaignMapInPlayArea, type CampaignPlayArea } from '../ttw/campaign/play-area.ts'
 import { indexTtwCampaignMap } from './campaign-map-index.ts'
 import { prepareCampaignReinforcements } from './campaign-reinforcements.ts'
 import { resolveCampaignReference } from './campaign-reference.ts'
@@ -38,7 +38,9 @@ function cityHex(hexTable: unknown, name: string) {
 }
 
 /** Prepare the current scenario files without making player setup choices or changing sources. */
-export async function loadKirovogradScenario(read: (...parts: string[]) => Promise<unknown>) {
+export async function loadKirovogradScenario(read: (...parts: string[]) => Promise<unknown>,
+  playArea: CampaignPlayArea | undefined) {
+  if (!playArea) throw new Error('Missing Kirovograd play area declaration')
   const [hexes, edges, catalog, rawSetup, arrivals, rawObjectives] = await Promise.all([
     read('地图数据库', 'map_hexes.json'), read('地图数据库', 'map_edges.json'), loadThirdWinterV2Units((file) => read('data', file)),
     read('scenarios', kirovogradScenario, 'setup.json'), read('scenarios', kirovogradScenario, 'reinforcements.json'),
@@ -50,7 +52,7 @@ export async function loadKirovogradScenario(read: (...parts: string[]) => Promi
   if (meta.setup_order !== 'axis' && meta.setup_order !== 'soviet') throw new Error('Missing Kirovograd setup order')
   const setupOrder: readonly Side[] = [meta.setup_order, meta.setup_order === 'axis' ? 'soviet' : 'axis']
   const geometry = indexTtwCampaignMap(hexes, edges)
-  const map = campaignMapInPlayArea(geometry, ttwCampaignPlayArea(kirovogradScenario)!)
+  const map = campaignMapInPlayArea(geometry, playArea)
   const kirovogradHex = cityHex(hexes, kirovogradCityName)
   if (!map.resolveHex(kirovogradHex)) throw new Error(`Kirovograd city hex outside scenario area: ${kirovogradHex}`)
   const terrain = campaignTerrain(map)
