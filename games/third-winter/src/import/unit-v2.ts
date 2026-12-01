@@ -16,7 +16,7 @@ const tables = [
 
 /** Adapt the local TTW catalog to the existing runtime unit shape at the file boundary. */
 export async function loadThirdWinterV2Units(readJson: (file: string) => Promise<unknown>) {
-  const records = await Promise.all(tables.map(async ([file, kind, key]) => {
+  const splitRecords = await Promise.all(tables.map(async ([file, kind, key]) => {
     const document = record(await readJson(file), file)
     const meta = record(document.meta, `${file}: meta`)
     const rows = document[key]
@@ -26,6 +26,9 @@ export async function loadThirdWinterV2Units(readJson: (file: string) => Promise
     }
     return { file, kind, rows: rows.map((row: unknown) => readUnit(row, kind, file)) }
   }))
+  // README/manifest 约定的主库回退：拆分表没有的名称回退 units.json，不补名也不脑补数值。
+  const splitNames = new Set(splitRecords.flatMap(({ rows }) => rows.map(({ name }) => name)))
+  const records = [...splitRecords, ...await readMasterFallback(readJson, splitNames)]
   const catalog = unitCatalog(records)
   // 别名族来自 units_manifest.json：通用名指向多个同族条目，解析时交给落位规则/玩家选择。
   let manifest: unknown = null
@@ -37,6 +40,51 @@ export async function loadThirdWinterV2Units(readJson: (file: string) => Promise
     if (definitions.length) catalog.aliases.set(alias, definitions.map((item) => ({ ...item, family: alias })))
   }
   return catalog
+}
+
+/** units.json 主库只提供身份（名称/编号/兵种/阵营）；缺的印值保持 null，不猜。 */
+async function readMasterFallback(
+  readJson: (file: string) => Promise<unknown>, splitNames: ReadonlySet<string>,
+): Promise<{ kind: CatalogKind; file: string; rows: BackupUnit[] }[]> {
+  let document: unknown
+  try { document = await readJson('units.json') } catch { return [] }
+  if (document === null || typeof document !== 'object' || Array.isArray(document)) return []
+  const pieces = (document as { pieces?: unknown }).pieces
+  if (!Array.isArray(pieces)) return []
+  const byKind = new Map<CatalogKind, BackupUnit[]>()
+  const seen = new Set<string>()
+  for (const raw of pieces) {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) continue
+    const piece = raw as Record<string, unknown>
+    const name = typeof piece.name === 'string' ? piece.name.trim() : ''
+    if (!name || splitNames.has(name) || seen.has(name)) continue
+    seen.add(name)
+    const kind = legacyKind(piece)
+    const rows = byKind.get(kind) ?? []
+    rows.push({ id: '', name, side: legacySide(piece, kind), re: null, faces: { combat: null, move: null }, abilities: [] })
+    byKind.set(kind, rows)
+  }
+  return [...byKind].map(([kind, rows]) => ({ kind, file: 'units.json', rows }))
+}
+
+function legacyKind(piece: Record<string, unknown>): CatalogKind {
+  const category = typeof piece.category === 'string' ? piece.category : ''
+  if (category === 'marker') return 'marker'
+  if (category === 'air') return 'aircraft'
+  if (category === 'transport') return 'transport'
+  if (category === 'hq') return 'hq'
+  if (category === 'formation') return 'formation'
+  if (category === 'air-army-hq') return 'air-army-hq'
+  return 'land'
+}
+
+function legacySide(piece: Record<string, unknown>, kind: CatalogKind): Side | null {
+  if (kind === 'marker') return null
+  const base = String(piece.base_color ?? '').toLowerCase()
+  const name = String(piece.name ?? '')
+  if (/heer|axis|german|luftwaffe|hung|rum/.test(base) || /^(Ge|Hun|Rum)\b/.test(name)) return 'axis'
+  if (/soviet|red|guard/.test(base) || /^Sov\b/.test(name)) return 'soviet'
+  return null
 }
 function readUnit(value: unknown, kind: CatalogKind, file: string): BackupUnit {
   const row = record(value, file)
