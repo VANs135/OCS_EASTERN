@@ -83,4 +83,5 @@ if (!playable || unresolvedSetup.length || pendingOrders.length || missingSetupH
   map.danglingEdges.length || map.selfEdges.length || map.mismatchedHexTwins.length || map.seamTransportDisagreements.length ||
   map.disputedConnections.length || map.seamGroupsWithDifferentEndpoints.length ||
   map.riverState === 'pending' || pendingMarkerRows.length ||
+  ruleArrival.some(({ computable }) => computable === 0) ||
   (!victory.sourceRows && !vpExempt) || !victory.resultBands) process.exitCode = 1
