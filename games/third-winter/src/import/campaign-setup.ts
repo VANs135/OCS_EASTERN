@@ -41,15 +41,28 @@ interface SetupCounter {
   stepsLost?: number
 }
 
-/** Read an explicit loss in a single roster parenthesis. The marker name is not a loss count. */
-function lossFromSource(source: unknown) {
+/**
+ * 解析初设 `src` 里的减员写法。原文有三种合法形态：
+ * - `(359, -2 steps)` 单算子减 N；
+ * - `(68, 254; both -3 steps)` 括号内都减 N；
+ * - `(248, 267; one is -1 step)` 括号内择一减 N，属于玩家初设选择，不再判为解析失败。
+ * 其余含减员字样但无法归一的写法才记 `ambiguous-loss-source`。
+ */
+function lossFromSource(source: unknown): { stepsLost?: number; choiceSteps?: number; issue?: 'ambiguous-loss-source' } {
   if (typeof source !== 'string' || !/-\s*\d+\s*steps?\b/i.test(source)) return {}
-  const match = /^[^()]+\([^();]+;\s*-\s*(\d+)\s*steps?\s*\)$/i.exec(source.trim())
-  const stepsLost = match && Number(match[1])
-  return stepsLost && Number.isSafeInteger(stepsLost) ? { stepsLost } : { issue: 'ambiguous-loss-source' as const }
+  const text = source.trim()
+  const strict = /^[^()]+\([^();]+;\s*-\s*(\d+)\s*steps?\s*\)$/i.exec(text)
+  if (strict) return { stepsLost: Number(strict[1]) }
+  const single = /^[^()]+\(\s*\d+[^();]*,\s*-\s*(\d+)\s*steps?\s*\)$/i.exec(text)
+  if (single) return { stepsLost: Number(single[1]) }
+  const both = /^[^()]+\([^();]+;\s*both\s*-\s*(\d+)\s*steps?\s*\)$/i.exec(text)
+  if (both) return { stepsLost: Number(both[1]) }
+  const one = /^[^()]+\([^();]+;\s*one\s+is\s*-\s*(\d+)\s*steps?\s*\)$/i.exec(text)
+  if (one) return { choiceSteps: Number(one[1]) }
+  return { issue: 'ambiguous-loss-source' as const }
 }
 
-function readLoss(entry: Record<string, unknown>): { stepsLost?: number; issue?: string } {
+function readLoss(entry: Record<string, unknown>): { stepsLost?: number; choiceSteps?: number; issue?: string } {
   if (entry.steps_lost === undefined) return lossFromSource(entry.src)
   const stepsLost = entry.steps_lost
   return typeof stepsLost === 'number' && Number.isSafeInteger(stepsLost) && stepsLost > 0 ? { stepsLost }
@@ -57,11 +70,13 @@ function readLoss(entry: Record<string, unknown>): { stepsLost?: number; issue?:
 }
 
 /** Prepare known placements and retain pending setup actions. A prepared list alone cannot open a match. */
-export function prepareCampaignSetup(raw: unknown, aliases: CampaignAliases, map: TtwCampaignMapIndex, area?: PlayableMap) {
+export function prepareCampaignSetup(raw: unknown, aliases: CampaignAliases, map: TtwCampaignMapIndex, area?: PlayableMap,
+  lossChoices?: Readonly<Record<string, number>>) {
   if (!isRecord(raw) || !Array.isArray(raw.units) || (raw.random_draws !== undefined && !Array.isArray(raw.random_draws)) ||
     (raw.markers !== undefined && !Array.isArray(raw.markers))) {
     throw new Error('Invalid campaign setup rows')
   }
+  const unitRows = raw.units
   const counters: SetupCounter[] = []
   const initialHedgehogs: { hex: string; side: Side; level: 1 | 2 }[] = []
   const unresolvedHedgehogs: { row: number; ref: string; printedHex: string | null; issue: HexIssue | 'invalid-hedgehog-level' | 'invalid-hedgehog-count' }[] = []
@@ -71,6 +86,19 @@ export function prepareCampaignSetup(raw: unknown, aliases: CampaignAliases, map
   const missingSetupHexes: { row: number; ref: string; hex: string | null }[] = []
   const outsideSetupArea: typeof missingSetupHexes = []
   const unresolvedLosses: { row: number; ref: string; issue: string }[] = []
+  // 同一 `src` 的括号可能含多个单位；`one is -N step` 需要玩家选其中一个减员。
+  // 若同组已有显式 `steps_lost`，视为选择已落在该行，其余同组单位不再减员。
+  const pendingLossChoices: { id: string; source: string; steps: number;
+    candidates: { row: number; ref: string; hex: string | null }[] }[] = []
+  const srcRows = new Map<string, number[]>()
+  const explicitLossSources = new Set<string>()
+  for (const [index, entry] of raw.units.entries()) {
+    if (!isRecord(entry) || typeof entry.src !== 'string') continue
+    const rows = srcRows.get(entry.src) ?? []
+    rows.push(index + 1)
+    srcRows.set(entry.src, rows)
+    if (entry.steps_lost !== undefined) explicitLossSources.add(entry.src)
+  }
   let resolvedNonMarkers = 0
   for (const [index, entry] of raw.units.entries()) {
     const row = index + 1
@@ -93,19 +121,48 @@ export function prepareCampaignSetup(raw: unknown, aliases: CampaignAliases, map
       continue
     }
     const loss = readLoss(entry)
+    let stepsLost = loss.stepsLost
+    let lossIssue = loss.issue
+    let pendingChoice = false
+    if (loss.choiceSteps !== undefined) {
+      const source = typeof entry.src === 'string' ? entry.src : ''
+      if (explicitLossSources.has(source)) {
+        // 同组已有显式减员，选择已落在别的行；本行保持满员。
+        stepsLost = undefined
+      } else {
+        const groupRows = (srcRows.get(source) ?? [row]).slice().sort((left, right) => left - right)
+        const choiceId = `campaign-loss:${groupRows[0]}`
+        const chosen = lossChoices?.[choiceId]
+        if (chosen === row) stepsLost = loss.choiceSteps
+        else if (chosen !== undefined) stepsLost = undefined
+        else {
+          pendingChoice = true
+          if (!pendingLossChoices.some(({ id }) => id === choiceId)) {
+            pendingLossChoices.push({ id: choiceId, source, steps: loss.choiceSteps,
+              candidates: groupRows.map((candidateRow) => {
+                const candidate = unitRows[candidateRow - 1]
+                const at = isRecord(candidate) ? candidate.at : undefined
+                return { row: candidateRow, ref: isRecord(candidate) ? String(candidate.ref) : '',
+                  hex: isRecord(at) ? `${at.map}${at.col}.${at.row}` : null }
+              }) })
+          }
+        }
+      }
+    }
     if (definition.kind === 'marker') {
-      pendingMarkerRows.push({ row, ref, side, printedHex, ...(loss.stepsLost ? { lossHint: loss.stepsLost } : {}) })
+      pendingMarkerRows.push({ row, ref, side, printedHex, ...(stepsLost ? { lossHint: stepsLost } : {}) })
       continue
     }
     resolvedNonMarkers++
     const capacity = definition.source.re
-    const lossIssue = loss.issue ?? (loss.stepsLost !== undefined &&
-      (definition.kind !== 'land' || typeof capacity !== 'number' || loss.stepsLost >= capacity) ? 'invalid-loss-capacity' : undefined)
-    if (lossIssue) unresolvedLosses.push({ row, ref, issue: lossIssue })
-    if ('issue' in location || lossIssue || !printedHex) continue
+    const effectiveIssue = pendingChoice ? 'pending-loss-choice'
+      : lossIssue ?? (stepsLost !== undefined &&
+        (definition.kind !== 'land' || typeof capacity !== 'number' || stepsLost >= capacity) ? 'invalid-loss-capacity' : undefined)
+    if (effectiveIssue && effectiveIssue !== 'pending-loss-choice') unresolvedLosses.push({ row, ref, issue: effectiveIssue })
+    if ('issue' in location || effectiveIssue || !printedHex) continue
     counters.push({ id: `campaign-setup:${row}`, row, side, ref, printedHex, hex: location.hex,
       definition: definition.key, kind: definition.kind, face: entry.face ?? null,
-      ...(loss.stepsLost === undefined ? {} : { stepsLost: loss.stepsLost }) })
+      ...(stepsLost === undefined ? {} : { stepsLost }) })
   }
 
   for (const [index, entry] of (raw.markers ?? []).entries()) {
@@ -153,7 +210,7 @@ export function prepareCampaignSetup(raw: unknown, aliases: CampaignAliases, map
   }
   return {
     total: raw.units.length, resolvedNonMarkers, counters, pendingMarkerRows, unresolvedSetup, unresolvedLosses,
-    missingSetupHexes, outsideSetupArea, drawOrders, unresolvedDraws, formationHeadings,
+    pendingLossChoices, missingSetupHexes, outsideSetupArea, drawOrders, unresolvedDraws, formationHeadings,
     initialHedgehogs, unresolvedHedgehogs,
   }
 }

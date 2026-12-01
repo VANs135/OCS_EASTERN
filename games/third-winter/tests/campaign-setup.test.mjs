@@ -66,6 +66,27 @@ test('setup reports loss ambiguity, out-of-scope locations and wrong-side refere
   assert.deepEqual(result.unresolvedSetup.map(({ issue }) => issue), ['wrong-side'])
 })
 
+test('减员写法：单算子与 both 直接解析，one is 生成可序列化的初设选择并可回放', () => {
+  const area = campaignMapInPlayArea(map, { kind: 'hex-list', hexes: ['A2.00'] })
+  const single = prepareCampaignSetup({ units: [row({ src: 'Inf Div (359, -2 steps)' })] }, aliases, map, area)
+  assert.equal(single.counters[0].stepsLost, 2)
+  const both = prepareCampaignSetup({ units: [row({ src: 'Inf Div (68, 254; both -1 step)' })] }, aliases, map, area)
+  assert.equal(both.counters[0].stepsLost, 1)
+
+  const source = 'Inf Div (248, 267; one is -1 step)'
+  const raw = { units: [row({ src: source }), row({ src: source })] }
+  const pending = prepareCampaignSetup(raw, aliases, map, area)
+  assert.deepEqual(pending.unresolvedLosses, [])
+  assert.deepEqual(pending.pendingLossChoices.map(({ id, candidates }) => [id, candidates.map((c) => c.row)]),
+    [['campaign-loss:1', [1, 2]]])
+  const save = { 'campaign-loss:1': 2 }
+  const replayA = prepareCampaignSetup(raw, aliases, map, area, save)
+  const replayB = prepareCampaignSetup(raw, aliases, map, area, save)
+  assert.deepEqual(replayA.counters.map(({ row, stepsLost }) => [row, stepsLost]), [[1, undefined], [2, 1]])
+  assert.deepEqual(replayA.counters, replayB.counters)
+  assert.deepEqual(replayA.pendingLossChoices, [])
+})
+
 test('revised setup reads explicit losses and separates formation headings and draw quantities', () => {
   const definitions = new Map(aliases)
   definitions.set('Group heading', [{ key: 'formation:id:10', kind: 'formation', source: { side: 'axis' } }])
