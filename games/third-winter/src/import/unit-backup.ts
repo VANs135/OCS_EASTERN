@@ -44,6 +44,8 @@ export interface BackupUnit extends SourceUnit {
   abilities?: readonly string[]
   multiInstance?: boolean
   instancePool?: string
+  /** v2 库 organic_truck：编内卡车（编队 TO&E 运输点），只能由所属编队使用，不参与通用名族解析。 */
+  organicTruck?: boolean
 }
 
 export async function loadThirdWinterUnits(readJson: (file: string) => Promise<unknown>) {
