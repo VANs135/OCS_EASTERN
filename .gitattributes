@@ -2,3 +2,7 @@
 games/third-winter/data/scenario-pack/**/*.json text eol=lf
 # 开局包同样按字节计算指纹（packages/series/tests/contracts.test.mjs），不得转成 CRLF。
 dist/godot/*-opening-data.json text eol=lf
+# 地图库按字节复制并用 SHA-256 核对，禁止 Windows 检出时转 CRLF。
+games/third-winter/godot/data/map/**/*.json text eol=lf
+# 地图与辅助图是二进制，不做行尾转换。
+games/third-winter/godot/assets/images/** -text
