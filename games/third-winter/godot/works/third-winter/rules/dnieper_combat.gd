@@ -16,6 +16,7 @@ const CombatResult := preload("res://works/third-winter/rules/combat_result.gd")
 const CombatTerrain := preload("res://works/third-winter/rules/combat_terrain.gd")
 const DnieperMovement := preload("res://works/third-winter/rules/dnieper_movement.gd")
 const DnieperVolga := preload("res://works/third-winter/rules/dnieper_volga.gd")
+const DnieperFlak := preload("res://works/third-winter/rules/dnieper_flak.gd")
 const DnieperSupply := preload("res://works/third-winter/rules/dnieper_supply.gd")
 const Losses := preload("res://works/third-winter/rules/dnieper_combat_losses.gd")
 const DnieperVictory := preload("res://works/third-winter/rules/dnieper_victory.gd")
@@ -415,7 +416,9 @@ static func _declare_air_barrage(state: Dictionary, actor: String, action: Dicti
 	var next: Dictionary = state.duplicate(true)
 	next["barrage"] = {"target": target, "defender": defender, "batteries": [],
 		"aircraft": ids, "strength": strength, "initialColumn": column, "cost": 0,
-		"hedgehog": 0, "kind": "air", "shortRange": short_range}
+		"hedgehog": 0, "kind": "air", "shortRange": short_range,
+		# TTW 1.6a：目标格敌方战斗面高射炮每格只取一个最高印值（+1/+2）。
+		"flakDrm": DnieperFlak.value_at(state, data, target, defender)}
 	return Result.success(next)
 
 
