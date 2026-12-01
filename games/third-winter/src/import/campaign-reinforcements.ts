@@ -1,7 +1,8 @@
 import type { Side } from '@ocs-eastern/series/state-types'
 import type { campaignMapInPlayArea } from '../ttw/campaign/play-area.ts'
 import type {
-  CampaignReinforcement, CampaignReinforcementClassification, CampaignReinforcementOperation, CampaignReinforcementSchedule,
+  ArrivalChannel, CampaignReinforcement, CampaignReinforcementClassification, CampaignReinforcementOperation,
+  CampaignReinforcementSchedule,
 } from '../ttw/campaign/reinforcement.ts'
 import type { TtwCampaignMapIndex } from './campaign-map-index.ts'
 import { resolveCampaignReference } from './campaign-reference.ts'
@@ -32,6 +33,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+interface CampaignReinforcementDeclaration {
+  row: number
+  turn: number
+  side: Side
+  date: string
+  sourceChannel: string
+  kind: 'empty-group'
+}
+
 export function prepareCampaignReinforcements(
   raw: unknown,
   aliases: CampaignAliases,
@@ -40,6 +50,7 @@ export function prepareCampaignReinforcements(
 ) {
   if (!Array.isArray(raw)) throw new Error('Invalid campaign reinforcement rows')
   const entries: CampaignReinforcement[] = []
+  const declarations: CampaignReinforcementDeclaration[] = []
   const formationHeadings: { row: number; entry: number; side: Side; turn: number; ref: string }[] = []
   const byTurn = new Map<number, Record<Side, CampaignReinforcement[]>>()
   const groupCounts = new Map<string, number>()
@@ -58,10 +69,9 @@ export function prepareCampaignReinforcements(
     byTurn.set(turn, window)
     const position = { row, turn, side, date, sourceDate: sourceDate ?? null, sourceChannel } as const
     if (group.entries.length === 0) {
-      const pending: CampaignReinforcement = { ...position, id: `campaign-reinforcement:${row}`, entry: null,
-        ref: null, note: null, status: 'pending', issue: 'empty-group' }
-      entries.push(pending)
-      window[side].push(pending)
+      // 空组不是解析失败：原文只给了到达时点或占位标题，没有算子可落。保留为声明供审计列出。
+      declarations.push({ row, turn, side, date, sourceChannel, kind: 'empty-group' })
+      continue
     }
     for (const [entryIndex, source] of group.entries.entries()) {
       const entry = entryIndex + 1
@@ -81,7 +91,23 @@ export function prepareCampaignReinforcements(
     }
   }
   const schedule: CampaignReinforcementSchedule = byTurn
-  return { entries, schedule, groups: raw.length, groupCounts, formationHeadings }
+  return { entries, schedule, groups: raw.length, groupCounts, formationHeadings, declarations }
+}
+
+function declaredChannel(channel: string, sourceText: string): ArrivalChannel | undefined {
+  if (channel === 'variable') return { kind: 'variable', sourceText }
+  const city = /^(uman|lvov|vinnitsa)$/.exec(channel)
+  if (city) return { kind: 'city', city: city[1]!.toUpperCase(), sourceText }
+  const either = /^([a-d]\d+\.\d+) or ([a-d]\d+\.\d+)$/.exec(channel)
+  if (either) {
+    return { kind: 'either-of', printedHexes: [either[1]!.toUpperCase(), either[2]!.toUpperCase()], sourceText }
+  }
+  if (channel.includes('east edge') && channel.includes('xx.25')) {
+    const panel = /map ([a-d])/.exec(channel)?.[1]?.toUpperCase() ?? 'A'
+    return { kind: 'edge-or-row', panels: [panel as 'A' | 'B' | 'C' | 'D'], edges: ['east'], row: 25,
+      frontLine: channel.includes('front line'), sourceText }
+  }
+  return undefined
 }
 
 function classifyEntry(
@@ -110,6 +136,8 @@ function classifyEntry(
     if (area && !area.availableHexes.has(hex)) return { ...identity, status: 'pending', issue: 'outside-scenario' }
     return { ...identity, status: 'classified', operation: { kind: 'arrival', channel: { kind: 'fixed-hex', hex, printedHex } } }
   }
+  const declared = declaredChannel(channel, label)
+  if (declared) return { ...identity, status: 'classified', operation: { kind: 'arrival', channel: declared } }
   const operation = channels.get(channel)
   if (!operation) return { ...identity, status: 'pending', issue: 'unclassified-channel' }
   return { ...identity, status: 'classified', operation: scopedOperation(operation, reference.definition.source.nation) }
