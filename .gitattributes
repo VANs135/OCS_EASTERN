@@ -1,2 +1,4 @@
 # 剧本数据包按字节计算指纹，禁止 Windows 检出时把 LF 转成 CRLF。
 games/third-winter/data/scenario-pack/**/*.json text eol=lf
+# 开局包同样按字节计算指纹（packages/series/tests/contracts.test.mjs），不得转成 CRLF。
+dist/godot/*-opening-data.json text eol=lf
