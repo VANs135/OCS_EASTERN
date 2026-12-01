@@ -25,7 +25,7 @@
 
 - [x] 2026-12-01，`Truck Points` 族选择定为 `Axis Truck`：别名族内恰有一个本方 `Axis `/`Sov ` 前缀规范名时直接取它，不再落到 `family-choice`。实测 01/02/03/05/07 的 `family-choice` 与 `pendingOrders` 均归零；02 仍 exit 1 仅因既有的 3 条 `ambiguous-loss-source`。第三冬 npm **742/742**；仓根 `check` 通过。
 
-- [x] 2026-12-01，`Ge Truck` 五条已删，编内卡车能力属建库失误，需要时自行重建。已从外部 TTW 库 `units_transport.json`（`meta.count` 14）与主库 `units.json`（1650）移除 `ttw_truck_066`–`070`，`units_manifest.json` 的 `Truck Points` 只剩 `Axis Truck`；`audit:campaign` 01–07、09 与 `audit:scenario-import` 08 均可正常加载。`08-opening-data.json` 的 `capturedTransports["Ge Truck"].definition=transport:id:ttw_truck_067` 属瓶中蝎既有引用，本次未动；其余开局包、用例、脚本不按这五个 id 引用。
+- [x] 2026-12-01，`Ge Truck` 五条已删，编内卡车能力属建库失误，需要时自行重建。已从外部 TTW 库 `units_transport.json`（`meta.count` 14）与主库 `units.json`（1650）移除 `ttw_truck_066`–`070`，`units_manifest.json` 的 `Truck Points` 只剩 `Axis Truck`；`audit:campaign` 01–07、09 与 `audit:scenario-import` 08 均可正常加载。`08-opening-data.json` 的 `capturedTransports["Ge Truck"]` 已改指 `transport:id:tp_003`（Axis Truck，一点运输），并把该定义补进包内 `definitions`/`counters`/`faces`；生成脚本增加 `Axis Truck` 回退，避免重生成再落回已删 id；08 指纹 pin 同步更新。其余开局包、用例、脚本不按这五个 id 引用。
 
 - [x] 2026-12-01，`audit:campaign` 剩余 exit 1 归因，先修可解项：
   - 已修渠道契约：03 `any army or army group hq (on map C or D)` 按 C/D 图幅解析；04 `at specified hex A62.20` 按 `fixed-hex` 解析。实测 `pendingOrders` 03 **4→3**、04 **78→31**；`unresolvedReferences` 不变。第三冬 npm **734/734**，仓根 `check` 通过。

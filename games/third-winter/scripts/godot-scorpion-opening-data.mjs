@@ -54,12 +54,27 @@ const breakdownPoolSource = ['axis', 'soviet'].flatMap((side) =>
   }))
 // Every definition referenced by an on-board unit, a dead-pile piece, the opening Alert pool or the
 // reinforcement catalog. Aircraft, markers and formation headings have no ground counter profile.
+// Captured transports deploy one-point counters of the captor's nation. The TS engine resolves
+// them through the catalog alias; after the duplicate "Ge Truck" rows were removed, the Axis
+// one-point truck resolves through its canonical name "Axis Truck".
+const capturedRefs = [
+  ['Ge Truck', ['Ge Truck', 'Axis Truck']],
+  ['Ge Wagon', ['Ge Wagon']],
+  ['Sov Truck', ['Sov Truck']],
+  ['Sov Wagon', ['Sov Wagon']],
+]
+const capturedMatches = capturedRefs.flatMap(([ref, names]) => {
+  const match = names.flatMap((name) => catalog.aliases.get(name) ?? [])
+    .find((item) => item.kind === 'transport' && transportPoints(item))
+  return match ? [[ref, match, `${match.kind}:id:${match.sourceId}`]] : []
+})
 const referencedIds = [...new Set([
   ...arrivalCatalogSource.map(({ definition }) => definition),
   ...opening.pool.map(({ definition }) => definition),
   ...Object.values(opening.units).map((unit) => unit.definition),
   ...opening.pieces.map((piece) => piece.definition),
   ...breakdownPoolSource.map(({ definition }) => definition),
+  ...capturedMatches.map(([, , key]) => key),
 ])]
 const deployableDefinition = (id) => {
   const definition = catalog.definitions.get(id)
@@ -200,16 +215,13 @@ for (const hex of map.hexes.keys()) {
 const arrivalCatalog = arrivalCatalogSource.map(({ id, side, turn, destinations, definition, face,
   stepsLost, organicTruck, optionalForce }) =>
   ({ id, side, turn, destinations, definition, face, stepsLost, organicTruck, optionalForce }))
-// Captured transports deploy one-point counters of the captor's nation. The TS engine resolves
-// them through the catalog alias ("Ge Truck" / "Sov Wagon"), so ship the same alias lookup and the
-// deployed template the native side clones.
-const capturedTransports = Object.fromEntries(
-  ['Ge Truck', 'Ge Wagon', 'Sov Truck', 'Sov Wagon'].flatMap((ref) => {
-    const match = catalog.aliases.get(ref)?.[0]
-    if (!match || match.kind !== 'transport' || !transportPoints(match)) return []
-    const { hex, ...body } = deployScorpionGroundCounter(match, hexIds[0], 0)
-    return [[ref, body]]
-  }))
+// Captured transports deploy one-point counters of the captor's nation; the deployed template the
+// native side clones. Their definition ids are folded into referencedIds above so the catalog slice
+// ships the matching definition, counter and faces.
+const capturedTransports = Object.fromEntries(capturedMatches.map(([ref, match]) => {
+  const { hex, ...body } = deployScorpionGroundCounter(match, hexIds[0], 0)
+  return [ref, body]
+}))
 const view = {
   catalog: { definitions, markers, counters, faces, capturedTransports },
   dates: [...scorpionDates],
