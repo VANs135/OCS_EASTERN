@@ -28,3 +28,11 @@ test('同族按面值挑成员；对不上或多成员时交给玩家', () => {
   assert.equal(pickFamilyMember(trucks, 2), undefined)
   assert.equal(pickFamilyMember(trucks, undefined), undefined)
 })
+
+test('轴心通用名优先取 Axis 前缀的规范成员，不进入 family-choice', () => {
+  const trucks = [definition('transport:id:1', 'Axis Truck', 'transport', 'axis', 'Truck Points'),
+    definition('transport:id:2', 'Ge Truck', 'transport', 'axis', 'Truck Points')]
+  const aliases = new Map([['Truck Points', trucks], ...trucks.map((item) => [item.source.name, [item]])])
+  const result = resolveCampaignReference(aliases, 'Truck Points', 'axis')
+  assert.equal(result.definition.source.name, 'Axis Truck')
+})
