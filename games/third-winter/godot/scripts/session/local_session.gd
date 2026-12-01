@@ -14,8 +14,6 @@ const DnieperMenu := preload("res://scripts/view/dnieper_menu.gd")
 const DnieperOpening := preload("res://works/third-winter/scenarios/01-dnepr-battles/opening.gd")
 const GotterdammerungOpening := preload("res://works/third-winter/scenarios/02-gotterdammerung/opening.gd")
 const GotterdammerungMatch := preload("res://works/third-winter/scenarios/02-gotterdammerung/gotterdammerung_match.gd")
-const RedThunderOpening := preload("res://works/third-winter/scenarios/03-red-thunder/opening.gd")
-const RedThunderMatch := preload("res://works/third-winter/scenarios/03-red-thunder/red_thunder_match.gd")
 const FireBrigadeOpening := preload("res://works/third-winter/scenarios/04-mansteins-fire-brigade/opening.gd")
 const FireBrigadeMatch := preload("res://works/third-winter/scenarios/04-mansteins-fire-brigade/fire_brigade_match.gd")
 const IiSsOpening := preload("res://works/third-winter/scenarios/05-ii-ss-pz-corps-strike/opening.gd")
@@ -25,6 +23,7 @@ const RumanianMatch := preload("res://works/third-winter/scenarios/06-rumanian-f
 const HubeOpening := preload("res://works/third-winter/scenarios/07-hubes-pocket/opening.gd")
 const HubeMatch := preload("res://works/third-winter/scenarios/07-hubes-pocket/hube_match.gd")
 const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaign.gd")
+const CampaignScenario := preload("res://works/third-winter/runtime/campaign_scenario.gd")
 const DnieperReinforcement := preload("res://works/third-winter/rules/dnieper_reinforcement.gd")
 const KirovogradView := preload("res://scripts/view/kirovograd_view.gd")
 const KirovogradOpening := preload("res://works/third-winter/scenarios/09-kirovograd-armor-defense/opening.gd")
@@ -65,7 +64,7 @@ static func open(data: Dictionary, seed: float) -> Dictionary:
 	elif _is_gotterdammerung(data):
 		opening = GotterdammerungOpening.create_record(data.opening, seed, data)
 	elif _is_red_thunder(data):
-		opening = RedThunderOpening.create_record(data.opening, seed, data)
+		opening = CampaignScenario.create_record(data.opening, seed, data)
 	elif _is_fire_brigade(data):
 		opening = FireBrigadeOpening.create_record(data.opening, seed, data)
 	elif _is_ii_ss(data):
@@ -477,7 +476,7 @@ func _run(actions: Array, seat_override: String = "") -> Dictionary:
 			next = gotterdammerung.value.record
 			continue
 		if _is_red_thunder_session():
-			var red_thunder := RedThunderMatch.submit(next, seat,
+			var red_thunder := CampaignScenario.submit(next, seat,
 				{"id": "native:%d" % _command_count, "expectedRevision": next.revision, "action": action}, _data)
 			if not red_thunder.ok:
 				return red_thunder

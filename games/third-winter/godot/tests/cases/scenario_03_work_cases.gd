@@ -6,7 +6,6 @@ extends RefCounted
 const LocalSession := preload("res://scripts/session/local_session.gd")
 const DnieperCampaign := preload("res://works/third-winter/rules/dnieper_campaign.gd")
 const DnieperVictory := preload("res://works/third-winter/rules/dnieper_victory.gd")
-const Rules := preload("res://works/third-winter/scenarios/03-red-thunder/red_thunder_rules.gd")
 
 const PACK := "../../../dist/godot/03-opening-data.json"
 
@@ -87,19 +86,22 @@ static func _test_setup_and_weather(data: Dictionary, expect: Callable) -> void:
 
 
 static func _test_rules(data: Dictionary, expect: Callable) -> void:
-	expect.call(Rules.SCENARIO == "03-red-thunder", "03 专规模块场景号")
-	expect.call(not Rules.BARRAGE, "03 专规无弹幕")
-	expect.call((Rules.FORTRESSES as Array).size() == 4, "03 宣布四座要塞")
-	expect.call(int(Rules.MUD_END_AFTER) == 3, "03 连续三次泥泞终局")
-	expect.call(int(Rules.VICTORY.start) == 4, "03 专规起始 VP")
+	var raw := FileAccess.get_file_as_string("res://../scenarios/03-red-thunder/scenario.json")
+	var manifest: Variant = JSON.parse_string(raw)
+	expect.call(manifest is Dictionary, "03 剧本清单可读")
+	var rules: Dictionary = {}
+	if manifest is Dictionary:
+		rules = manifest.get("rules", {})
+	expect.call(str(rules.get("scenarioId", "")) == "03-red-thunder", "03 专规声明场景号")
+	expect.call(not bool(rules.get("barrage", true)), "03 专规无弹幕")
+	expect.call((rules.get("fortresses", []) as Array).size() == 4, "03 宣布四座要塞")
+	expect.call(int(rules.get("mudEndAfter", 0)) == 3, "03 连续三次泥泞终局")
+	expect.call(int(rules.get("victory", {}).get("start", 0)) == 4, "03 专规起始 VP")
 	expect.call(DnieperVictory.result_for(12) == "soviet", "03 ≥12 苏军胜")
 	expect.call(DnieperVictory.result_for(6) == "axis", "03 ≤6 轴心胜")
 	expect.call(DnieperVictory.result_for(7) == "draw", "03 7–11 平局")
 	expect.call(DnieperVictory.sudden_death(16) == "soviet", "03 突然死亡 16")
 	expect.call(DnieperVictory.sudden_death(-2) == "axis", "03 突然死亡 −2")
-	var raw := FileAccess.get_file_as_string("res://../scenarios/03-red-thunder/scenario.json")
-	var manifest: Variant = JSON.parse_string(raw)
-	expect.call(manifest is Dictionary, "03 剧本清单可读")
 	if manifest is Dictionary:
 		expect.call(str(manifest.status) == "playable", "03 清单状态 playable")
 		expect.call(str(manifest.playArea.get("kind", "")) == "panels", "03 清单 play-area 为 A/C 双图")
