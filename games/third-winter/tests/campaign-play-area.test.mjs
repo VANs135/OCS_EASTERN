@@ -48,6 +48,12 @@ test('panels 只保留所列图幅的在图格', () => {
   assert.equal(map.resolveHex('D1.01'), undefined)
 })
 
+test('C 幅可玩区包含印刷为 C 的接缝行，即使 canonical 归到 A 幅', () => {
+  const map = campaignMapInPlayArea(geometry, { kind: 'panels', panels: ['C'] })
+  assert.deepEqual([...map.availableHexes].sort(), ['A2.0', 'C2.33'])
+  assert.equal(map.resolveHex('C2.34'), 'A2.0')
+})
+
 test('an explicit scenario area rejects destinations outside the area and validates its source list', () => {
   assert.equal(ttwCampaignPlayArea('99-unknown'), undefined)
   const map = campaignMapInPlayArea(geometry, { kind: 'hex-list', hexes: ['C2.34', 'A2.00'] })

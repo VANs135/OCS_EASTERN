@@ -90,6 +90,16 @@ export function indexTtwCampaignMap(hexSource: unknown, edgeSource: unknown) {
   const onMapHexes: ReadonlySet<string> = new Set([...byHex]
     .filter(([, hex]) => hex.on_map !== false)
     .map(([key]) => canonicalByHex.get(key)!))
+  // 接缝行同一物理格有两个印刷坐标：canonical 只取 seam_primary 一侧，
+  // 但按图幅圈定可玩区时，两个印刷面板都应算作该格所属图幅。
+  const printedPanelsByCanonical = new Map<string, Set<string>>()
+  for (const [key, hex] of byHex) {
+    if (hex.on_map === false) continue
+    const canonical = canonicalByHex.get(key)!
+    const panels = printedPanelsByCanonical.get(canonical) ?? new Set<string>()
+    panels.add(key.charAt(0))
+    printedPanelsByCanonical.set(canonical, panels)
+  }
   const cityGroups = new Map<string, { level: string; hexes: Set<string> }>()
   for (const [key, hex] of byHex) {
     if (hex.city_hex !== true || !hex.city_name) continue
@@ -163,6 +173,10 @@ export function indexTtwCampaignMap(hexSource: unknown, edgeSource: unknown) {
   return {
     canonicalByHex,
     onMapHexes,
+    printedPanels(hex: string): readonly string[] {
+      const id = canonicalByHex.get(campaignHexKey(hex))
+      return id ? [...(printedPanelsByCanonical.get(id) ?? [])] : []
+    },
     openEdges,
     cities,
     cityOf(hex: string): CampaignCitySite | undefined {

@@ -61,7 +61,9 @@ export function campaignMapInPlayArea(map: TtwCampaignMapIndex, area: CampaignPl
     if (area.kind === 'panels') {
       const panels = new Set<string>(area.panels)
       const hexes = new Set<string>()
-      for (const hex of map.onMapHexes) if (panels.has(hex.charAt(0))) hexes.add(hex)
+      for (const hex of map.onMapHexes) {
+        if (map.printedPanels(hex).some((panel) => panels.has(panel))) hexes.add(hex)
+      }
       return hexes
     }
     if (area.kind === 'panel-window') {
