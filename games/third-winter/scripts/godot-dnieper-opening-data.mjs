@@ -360,8 +360,10 @@ for (const side of ['axis', 'soviet']) {
 // 地图合版：A–D 四张扫描图拼成一张，格心直接取资料库判读出的 center_px。
 // 命中判定与算子缩放都以实测格距为准，08 的 92.886 只作计数器基准比例。
 const MAP_IMAGE = '4-Map-Composite-Final.png'
-const imageDirectory = resolve(root, 'vmod', 'images')
-const imageSize = await pngSize(join(imageDirectory, MAP_IMAGE))
+// 地图随 Godot 项目走：地图文件放在 godot/assets/images，导出包只写 res:// 相对路径。
+const projectImages = fileURLToPath(new URL('../godot/assets/images/', import.meta.url))
+const imageDirectory = 'res://assets/images'
+const imageSize = await pngSize(join(projectImages, MAP_IMAGE))
 const centerByHex = new Map(hexes.items.filter((hex) => Array.isArray(hex.center_px))
   .map((hex) => [campaignHexKey(hex.hex_id), hex.center_px]))
 const hexCenters = {}

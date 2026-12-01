@@ -217,8 +217,9 @@ const view = {
   fixedSupply: scorpionFixedSupply.map(({ side, turn, sp, destinations }) => ({ side, turn, sp, destinations })),
   mapGraph,
   supplySources: { axis: [...scorpionSupplySources.axis], soviet: [...scorpionSupplySources.soviet] },
-  model: { ...data.model, map: basename(data.model.map),
-    aid: { ...data.model.aid, asset: basename(data.model.aid.asset) },
+  // 地图与辅助图随 Godot 项目走，包内只留 res:// 相对目录与文件名。
+  model: { ...data.model, map: basename(data.model.map), imageDirectory: 'res://assets/images',
+    aid: { ...data.model.aid, path: undefined, asset: basename(data.model.aid.asset) },
     cards: data.model.cards.map(({ path, ...card }) => ({ ...card, asset: basename(card.asset) })) },
 }
 const manifest = { version: 1, workId: 'third-winter', scenarioId: '08-korsun-pocket',

@@ -15,5 +15,5 @@
   ],
   "provides": ["weather", "opening", "reinforcements", "victory", "map", "oob"],
   "playArea": { "kind": "panels", "panels": ["A"] },
-  "data": { "version": "2026-12-01", "fingerprint": "sha256:7a6c7fbdba4c91de" }
+  "data": { "version": "2026-12-01", "fingerprint": "sha256:cf50da9a3ac7227c" }
 }

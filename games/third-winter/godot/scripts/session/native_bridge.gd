@@ -173,10 +173,13 @@ func _resolve_path(value: String) -> String:
 	return (base + "/" + value).simplify_path().replace("\\", "/")
 
 
-## 地图在 TS 模型里是相对素材名，Godot 侧直接读绝对路径；计数图仍按 imageDirectory 拼接。
+## 地图随项目走：开局包给 res://assets/images，这里解析成运行时绝对路径；
+## 计数图仍按同一 imageDirectory 拼接，地图与辅助图都不再依赖外部素材根。
 func _native_model(raw_model: Dictionary) -> Dictionary:
 	var next: Dictionary = raw_model.duplicate(true)
 	var directory := str(next.get("imageDirectory", "")).replace("\\", "/")
+	if directory.begins_with("res://") or directory.begins_with("user://"):
+		directory = _resolve_path(directory)
 	next.imageDirectory = directory
 	var map := str(next.get("map", ""))
 	if not map.is_empty():

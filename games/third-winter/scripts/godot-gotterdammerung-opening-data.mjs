@@ -394,8 +394,10 @@ for (const side of ['axis', 'soviet']) {
 const supply = { axis: {}, soviet: {} }
 
 const MAP_IMAGE = '4-Map-Composite-Final.png'
-const imageDirectory = resolve(root, 'vmod', 'images')
-const imageSize = await pngSize(join(imageDirectory, MAP_IMAGE))
+// 地图随 Godot 项目走：地图文件放在 godot/assets/images，导出包只写 res:// 相对路径。
+const projectImages = fileURLToPath(new URL('../godot/assets/images/', import.meta.url))
+const imageDirectory = 'res://assets/images'
+const imageSize = await pngSize(join(projectImages, MAP_IMAGE))
 const centerByHex = new Map(hexes.items.filter((hex) => Array.isArray(hex.center_px))
   .map((hex) => [campaignHexKey(hex.hex_id), hex.center_px]))
 const hexCenters = {}
