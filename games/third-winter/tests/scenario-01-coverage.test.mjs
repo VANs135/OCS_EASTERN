@@ -83,7 +83,13 @@ test('scenario 01 real-library coverage keeps every special-rule family present'
     ['any army or army group hq (Hungarian units on maps A/B)', 1],
     ['Lviv or within 10 hexes of Lviv, western map edge (optional rule 4.1)', 1],
   ]))
-  assert.equal(reinforcement.entries.filter((row) => row.status === 'pending').length, 19)
+  assert.equal(reinforcement.entries.filter((row) => row.status === 'pending').length, 2)
+  // 通用名经别名族解析：missing 归零；Truck Points 多成员留给玩家选择。
+  assert.equal(reinforcement.entries.filter((row) => row.issue === 'missing').length, 0)
+  assert.equal(reinforcement.entries.filter((row) => row.issue === 'family-choice').length, 2)
+  // `variable` 为规则驱动通道，已声明，不再计入解析失败。
+  assert.equal(reinforcement.entries.filter((row) =>
+    row.operation?.channel?.kind === 'variable').length, 2)
 
   assert.equal((objectives.vpSources ?? []).length, 14)
   assert.equal((objectives.terminal?.bands ?? []).length, 3)

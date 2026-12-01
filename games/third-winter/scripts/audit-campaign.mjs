@@ -6,6 +6,7 @@ import { prepareCampaignSetup } from '../src/import/campaign-setup.ts'
 import { loadThirdWinterV2Units } from '../src/import/unit-v2.ts'
 import { campaignMapInPlayArea, ttwCampaignPlayArea } from '../src/ttw/campaign/play-area-files.mjs'
 import { campaignReinforcementWindow } from '../src/ttw/campaign/reinforcement.ts'
+import { campaignRuleArrivalHexes } from '../src/ttw/campaign/arrival-sites.ts'
 
 const [root, scenario = '01-dnepr-battles'] = process.argv.slice(2)
 if (!root || !/^0[1-9]-[a-z0-9-]+$/.test(scenario)) {
@@ -38,6 +39,19 @@ const pendingOrders = reinforcements.entries.filter(({ status }) => status === '
 const classified = reinforcements.entries.filter(({ status }) => status === 'classified')
 const classifiedByOperation = Map.groupBy(classified, ({ operation }) => operation.kind)
 const unresolvedReferences = pendingOrders.filter(({ issue }) => ['ambiguous', 'wrong-side', 'missing'].includes(issue))
+const familyChoices = pendingOrders.filter(({ issue }) => issue === 'family-choice')
+// 规则驱动通道：校验声明完整（有 sourceText）并能由地图/可玩区算出候选集，而不是要求唯一格。
+const RULE_CHANNELS = new Set(['city', 'either-of', 'edge-or-row', 'variable'])
+const ruleChannels = {}
+const ruleArrival = []
+for (const entry of classified) {
+  const channel = entry.operation?.kind === 'arrival' ? entry.operation.channel : null
+  if (!channel || !RULE_CHANNELS.has(channel.kind)) continue
+  ruleChannels[channel.kind] = (ruleChannels[channel.kind] ?? 0) + 1
+  const hexes = playable ? campaignRuleArrivalHexes(channel, geometry, playable) : undefined
+  ruleArrival.push({ id: entry.id, channel: channel.kind, sourceText: channel.sourceText,
+    computable: hexes ? hexes.size : null })
+}
 const firstTurn = Object.fromEntries(['axis', 'soviet'].map((phasing) =>
   [phasing, campaignReinforcementWindow(reinforcements.schedule, { phase: 'reinforcement', turn: 1, phasing })]))
 
@@ -60,7 +74,8 @@ const report = { scenario, map, playArea,
     resolvedNonMarkers: reinforcements.entries.filter(({ counterKind }) => counterKind && counterKind !== 'marker').length,
     channels: Object.fromEntries(reinforcements.groupCounts),
     classifiedByOperation: Object.fromEntries([...classifiedByOperation].map(([kind, rows]) => [kind, rows.length])),
-    pendingOrders, unresolvedReferences, formationHeadings: reinforcements.formationHeadings, firstTurn },
+    pendingOrders, unresolvedReferences, familyChoices, formationHeadings: reinforcements.formationHeadings, firstTurn,
+    declarations: reinforcements.declarations, ruleChannels, ruleArrival },
   victory,
 }
 console.log(JSON.stringify(report, null, 2))
@@ -69,4 +84,5 @@ if (!playable || unresolvedSetup.length || pendingOrders.length || missingSetupH
   map.danglingEdges.length || map.selfEdges.length || map.mismatchedHexTwins.length || map.seamTransportDisagreements.length ||
   map.disputedConnections.length || map.seamGroupsWithDifferentEndpoints.length ||
   map.riverState === 'pending' || pendingMarkerRows.length ||
+  ruleArrival.some(({ computable }) => computable === 0) ||
   (!victory.sourceRows && !vpExempt) || !victory.resultBands) process.exitCode = 1

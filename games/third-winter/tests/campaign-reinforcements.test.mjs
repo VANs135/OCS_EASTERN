@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { indexTtwCampaignMap } from '../src/import/campaign-map-index.ts'
 import { prepareCampaignReinforcements } from '../src/import/campaign-reinforcements.ts'
-import { supportsCampaignArrival } from '../src/ttw/campaign/arrival-sites.ts'
+import { supportsCampaignArrival, campaignRuleArrivalHexes } from '../src/ttw/campaign/arrival-sites.ts'
 import { campaignMapInPlayArea } from '../src/ttw/campaign/play-area.ts'
 import { campaignReinforcementWindow } from '../src/ttw/campaign/reinforcement.ts'
 
@@ -51,13 +51,14 @@ test('reinforcements keep unrecognized rows pending and report invalid fixed hex
     group('special arrival', [axisUnit]),
     group('withdraw', []),
   ]
-  const { entries } = prepareCampaignReinforcements(input, aliases, map, area)
+  const { entries, declarations } = prepareCampaignReinforcements(input, aliases, map, area)
   assert.deepEqual(entries[0].operation.channel, { kind: 'army-or-army-group-hq', panels: 'AB', nation: 'hungarian' })
   assert.deepEqual(entries.slice(1).map(({ status, issue }) => [status, issue]), [
     ['pending', 'outside-scenario'], ['pending', 'wrong-side'], ['pending', 'missing'],
-    ['pending', 'narrative'], ['pending', 'marker'], ['pending', 'unclassified-channel'], ['pending', 'empty-group'],
+    ['pending', 'narrative'], ['classified', undefined], ['pending', 'unclassified-channel'],
   ])
-  assert.equal(entries[7].entry, null)
+  // 空组不再算解析失败，单独登记为声明。
+  assert.deepEqual(declarations.map(({ kind, sourceChannel }) => [kind, sourceChannel]), [['empty-group', 'withdraw']])
   const croppedMap = indexTtwCampaignMap({ items: [{ hex_id: 'A1.1' }] }, { items: [] })
   assert.equal(prepareCampaignReinforcements([input[1]], aliases, croppedMap).entries[0].issue, 'missing-entry-hex')
 })
@@ -89,6 +90,31 @@ test('剧本把图幅或落位写进渠道名时按契约解析', () => {
     ['classified', { kind: 'arrival', channel: { kind: 'army-or-army-group-hq', panels: 'CD' } }],
     ['classified', { kind: 'arrival', channel: { kind: 'fixed-hex', hex: 'A1.1', printedHex: 'A1.1' } }],
   ])
+})
+
+test('规则驱动通道只声明参数，合法落点集由地图与可玩区算出', () => {
+  const cityMap = indexTtwCampaignMap({ items: [
+    { hex_id: 'A1.1', city_hex: true, city_name: 'Uman', city_level: 'city' },
+    { hex_id: 'A1.2' }, { hex_id: 'A2.25' }, { hex_id: 'A1.22' }, { hex_id: 'A1.24' },
+  ] }, { items: [] })
+  const area = campaignMapInPlayArea(cityMap,
+    { kind: 'hex-list', hexes: ['A1.1', 'A1.2', 'A2.25', 'A1.22', 'A1.24'] })
+  const { entries, declarations } = prepareCampaignReinforcements([
+    group('Uman', [axisUnit]),
+    group('A1.22 or A1.24', [axisUnit]),
+    group('any road or rail hex on east edge of Map A or on the xx.25 hex row east of the front lines', [axisUnit]),
+    group('variable', [axisUnit]),
+    group('special arrival', []),
+  ], aliases, cityMap, area)
+  assert.deepEqual(entries.map(({ operation }) => operation.channel.kind), ['city', 'either-of', 'edge-or-row', 'variable'])
+  assert.equal(entries[0].operation.channel.city, 'UMAN')
+  assert.deepEqual(entries[1].operation.channel.printedHexes, ['A1.22', 'A1.24'])
+  assert.equal(entries[2].operation.channel.row, 25)
+  assert.deepEqual([...campaignRuleArrivalHexes(entries[0].operation.channel, cityMap, area)], ['A1.1'])
+  assert.deepEqual([...campaignRuleArrivalHexes(entries[1].operation.channel, cityMap, area)].sort(), ['A1.22', 'A1.24'])
+  assert.deepEqual([...campaignRuleArrivalHexes(entries[2].operation.channel, cityMap, area)].sort(), ['A2.25'])
+  assert.equal(campaignRuleArrivalHexes(entries[3].operation.channel, cityMap, area), undefined)
+  assert.deepEqual(declarations.map(({ kind, sourceChannel }) => [kind, sourceChannel]), [['empty-group', 'special arrival']])
 })
 
 test('the revised arrival table names the Lvov optional rule and binds a mixed group to its Hungarian units', () => {

@@ -1,11 +1,14 @@
 import type { Side } from '@ocs-eastern/series/state-types'
 import type { campaignMapInPlayArea } from '../ttw/campaign/play-area.ts'
 import type {
-  CampaignReinforcement, CampaignReinforcementClassification, CampaignReinforcementOperation, CampaignReinforcementSchedule,
+  ArrivalChannel, CampaignReinforcement, CampaignReinforcementClassification, CampaignReinforcementOperation,
+  CampaignReinforcementSchedule,
 } from '../ttw/campaign/reinforcement.ts'
 import type { TtwCampaignMapIndex } from './campaign-map-index.ts'
 import { resolveCampaignReference } from './campaign-reference.ts'
 import type { CampaignAliases } from './campaign-reference.ts'
+import type { Definition } from './unit-catalog.ts'
+import type { BackupUnit } from './unit-backup.ts'
 import { tryCampaignHexKey } from './hex-id.ts'
 
 const channels = new Map<string, CampaignReinforcementOperation>([
@@ -32,6 +35,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+interface CampaignReinforcementDeclaration {
+  row: number
+  turn: number
+  side: Side
+  date: string
+  sourceChannel: string
+  kind: 'empty-group'
+}
+
 export function prepareCampaignReinforcements(
   raw: unknown,
   aliases: CampaignAliases,
@@ -40,6 +52,7 @@ export function prepareCampaignReinforcements(
 ) {
   if (!Array.isArray(raw)) throw new Error('Invalid campaign reinforcement rows')
   const entries: CampaignReinforcement[] = []
+  const declarations: CampaignReinforcementDeclaration[] = []
   const formationHeadings: { row: number; entry: number; side: Side; turn: number; ref: string }[] = []
   const byTurn = new Map<number, Record<Side, CampaignReinforcement[]>>()
   const groupCounts = new Map<string, number>()
@@ -58,10 +71,9 @@ export function prepareCampaignReinforcements(
     byTurn.set(turn, window)
     const position = { row, turn, side, date, sourceDate: sourceDate ?? null, sourceChannel } as const
     if (group.entries.length === 0) {
-      const pending: CampaignReinforcement = { ...position, id: `campaign-reinforcement:${row}`, entry: null,
-        ref: null, note: null, status: 'pending', issue: 'empty-group' }
-      entries.push(pending)
-      window[side].push(pending)
+      // 空组不是解析失败：原文只给了到达时点或占位标题，没有算子可落。保留为声明供审计列出。
+      declarations.push({ row, turn, side, date, sourceChannel, kind: 'empty-group' })
+      continue
     }
     for (const [entryIndex, source] of group.entries.entries()) {
       const entry = entryIndex + 1
@@ -75,13 +87,30 @@ export function prepareCampaignReinforcements(
         }
       }
       const result: CampaignReinforcement = { ...position, id: `campaign-reinforcement:${row}:${entry}`, entry,
-        ref: source.ref, note: source.note ?? null, ...classifyEntry(source.ref, side, sourceChannel, source.entry, aliases, map, area) }
+        ref: source.ref, note: source.note ?? null,
+        ...classifyEntry(source.ref, side, sourceChannel, source.entry, source.qty, aliases, map, area) }
       entries.push(result)
       window[side].push(result)
     }
   }
   const schedule: CampaignReinforcementSchedule = byTurn
-  return { entries, schedule, groups: raw.length, groupCounts, formationHeadings }
+  return { entries, schedule, groups: raw.length, groupCounts, formationHeadings, declarations }
+}
+
+function declaredChannel(channel: string, sourceText: string): ArrivalChannel | undefined {
+  if (channel === 'variable') return { kind: 'variable', sourceText }
+  const city = /^(uman|lvov|vinnitsa)$/.exec(channel)
+  if (city) return { kind: 'city', city: city[1]!.toUpperCase(), sourceText }
+  const either = /^([a-d]\d+\.\d+) or ([a-d]\d+\.\d+)$/.exec(channel)
+  if (either) {
+    return { kind: 'either-of', printedHexes: [either[1]!.toUpperCase(), either[2]!.toUpperCase()], sourceText }
+  }
+  if (channel.includes('east edge') && channel.includes('xx.25')) {
+    const panel = /map ([a-d])/.exec(channel)?.[1]?.toUpperCase() ?? 'A'
+    return { kind: 'edge-or-row', panels: [panel as 'A' | 'B' | 'C' | 'D'], edges: ['east'], row: 25,
+      frontLine: channel.includes('front line'), sourceText }
+  }
+  return undefined
 }
 
 function classifyEntry(
@@ -89,6 +118,7 @@ function classifyEntry(
   side: Side,
   label: string,
   entryHex: unknown,
+  quantity: unknown,
   aliases: CampaignAliases,
   map: TtwCampaignMapIndex,
   area?: ReturnType<typeof campaignMapInPlayArea>,
@@ -96,10 +126,28 @@ function classifyEntry(
   if (ref === null) return { status: 'pending', issue: 'narrative' }
   const reference = resolveCampaignReference(aliases, ref, side)
   if ('issue' in reference) return { status: 'pending', issue: reference.issue }
-  const identity = { definition: reference.definition.key, counterKind: reference.definition.kind }
-  if (identity.counterKind === 'marker') return { ...identity, status: 'pending', issue: 'marker' }
-
+  let definition: Definition<BackupUnit>
+  if ('family' in reference) {
+    const picked = pickFamilyMember(reference.family, quantity)
+    if (!picked) {
+      return { status: 'pending', issue: 'family-choice', definition: reference.family.map(({ key }) => key).join(',') }
+    }
+    definition = picked
+  } else definition = reference.definition
+  const identity = { definition: definition.key, counterKind: definition.kind }
   const channel = label.trim().toLowerCase()
+  if (identity.counterKind === 'marker') {
+    // 标记按原文渠道落位：available 由玩家在需要时放置；其余沿用同组渠道的合法落点集。
+    if (channel === 'available') {
+      return { ...identity, status: 'classified', operation: { kind: 'marker', placement: 'available', sourceText: label } }
+    }
+    const declaredForMarker = declaredChannel(channel, label)
+    if (declaredForMarker) return { ...identity, status: 'classified', operation: { kind: 'arrival', channel: declaredForMarker } }
+    const known = channels.get(channel)
+    if (known) return { ...identity, status: 'classified', operation: known }
+    return { ...identity, status: 'pending', issue: 'marker' }
+  }
+
   // 04 等剧本把落位写进渠道名：`at specified hex A62.20`。格号即印刷坐标，语义同 fixed-hex。
   const specifiedHex = /^at specified hex ([a-d]\d+\.\d+)$/.exec(channel)?.[1]?.toUpperCase()
   if (channel === 'kherson d14.03' || channel === 'reinforce hex' || specifiedHex) {
@@ -110,9 +158,30 @@ function classifyEntry(
     if (area && !area.availableHexes.has(hex)) return { ...identity, status: 'pending', issue: 'outside-scenario' }
     return { ...identity, status: 'classified', operation: { kind: 'arrival', channel: { kind: 'fixed-hex', hex, printedHex } } }
   }
+  const declared = declaredChannel(channel, label)
+  if (declared) return { ...identity, status: 'classified', operation: { kind: 'arrival', channel: declared } }
   const operation = channels.get(channel)
   if (!operation) return { ...identity, status: 'pending', issue: 'unclassified-channel' }
-  return { ...identity, status: 'classified', operation: scopedOperation(operation, reference.definition.source.nation) }
+  return { ...identity, status: 'classified', operation: scopedOperation(operation, definition.source.nation) }
+}
+
+/** 同族按面值（名称末尾数字）挑一个；未指明或对不上时返回 undefined，交给玩家选择。 */
+export function pickFamilyMember(
+  definitions: readonly Definition<BackupUnit>[], quantity: unknown,
+): Definition<BackupUnit> | undefined {
+  if (definitions.length === 1) return definitions[0]
+  const qty = typeof quantity === 'number' ? quantity
+    : typeof quantity === 'string' && /^\d+$/.test(quantity) ? Number(quantity) : null
+  if (qty === null) return undefined
+  const matches = definitions.filter(({ source }) => faceValue(source.name)?.includes(qty) ?? false)
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+/** 从名称末尾读面值：`Supply Point 4` → [4]；`Supply Point 15/10` → [15,10]。 */
+function faceValue(name: string): number[] | null {
+  const match = /(\d+)(?:\/(\d+))?\s*$/.exec(name)
+  if (!match) return null
+  return match[2] === undefined ? [Number(match[1])] : [Number(match[1]), Number(match[2])]
 }
 
 /** TTW 2.1b and 2.5c. The Hungarian entry restriction of a mixed group binds only its Hungarian units. */
