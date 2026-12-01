@@ -3,6 +3,8 @@
   "engine_dir": "../../..",
   "bridge_script": "res://bridge/eastern_bridge.mjs",
   "data_root": "D:/war game/OCS各作数据库/OCS第三个冬天",
+  "map_root": "data/map",
+  "asset_root": "assets/images",
   "tables": "../../../dist",
   "save_path": "user://eastern-godot-save.json",
   "seed": 20261127,

@@ -9,7 +9,7 @@ import { resolveCampaignReference } from './campaign-reference.ts'
 
 const verifiedSetup = fileURLToPath(new URL('../../data/scorpion-real-library/scenario/setup.json', import.meta.url))
 
-export async function loadScorpionFiles(root, unitRoot, readJson) {
+export async function loadScorpionFiles(root, unitRoot, readJson, mapRoot = root) {
   const units = unitRoot ?? join(root, 'data')
   const schema = unitRoot && !await exists(join(units, 'units_inf_div.json')) ? 'legacy' : 'v2'
   const legacyScenario = join(root, 'data', 'scenarios', '08-scorpion')
@@ -22,7 +22,7 @@ export async function loadScorpionFiles(root, unitRoot, readJson) {
     : join(legacyScenario, 'reinforcements.json')
   const [catalog, map, setup, arrivals] = await Promise.all([
     loadScorpionUnits((file) => readJson(join(units, file)), schema),
-    loadScorpionMap((...parts) => readJson(join(root, ...parts))),
+    loadScorpionMap((...parts) => readJson(join(mapRoot, ...parts))),
     readJson(setupFile),
     readJson(arrivalsFile),
   ])

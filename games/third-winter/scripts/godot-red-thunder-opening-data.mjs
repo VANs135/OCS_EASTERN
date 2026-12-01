@@ -30,7 +30,10 @@ if (!root) throw new Error('请提供第三冬资料库目录，可另传输出�
 const repo = fileURLToPath(new URL('..', import.meta.url))
 const packRoot = join(repo, 'data', 'scenario-pack', SCENARIO)
 const readJson = async (path) => JSON.parse((await readFile(path, 'utf8')).replace(/^\uFEFF/, ''))
-const read = async (...parts) => readJson(join(resolve(root), ...parts))
+const projectMapRoot = fileURLToPath(new URL('../godot/data/map/', import.meta.url))
+const read = async (...parts) => parts[0] === '地图数据库'
+  ? readJson(join(projectMapRoot, ...parts))
+  : readJson(join(resolve(root), ...parts))
 const readPack = async (name) => readJson(join(packRoot, name))
 
 async function pngSize(path) {

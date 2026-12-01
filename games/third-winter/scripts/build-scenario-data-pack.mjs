@@ -10,6 +10,7 @@ const scriptDir = dirname(fileURLToPath(import.meta.url))
 const workRoot = resolve(scriptDir, '..')
 const outputRoot = resolve(workRoot, 'data', 'scenario-pack')
 const defaultSourceRoot = 'D:/war game/OCS各作数据库/OCS第三个冬天'
+const projectMapRoot = resolve(workRoot, 'godot', 'data', 'map')
 
 const scenarios = [
   { scenarioId: '02-gotterdammerung', number: 2, turns: 27, panels: ['A', 'B', 'C', 'D'], rule: 'TTW S02 pp.12–22', start: '1944-01-26' },
@@ -648,8 +649,8 @@ async function buildMapSlices(hexTable, edgeTable, panels) {
 async function renderPack(sourceRoot) {
   const definitionIndex = await buildDefinitionIndex(sourceRoot)
   const panels = [...new Set(scenarios.flatMap((scenario) => scenario.panels))].sort()
-  const hexTable = await readJson(sourceRoot, '地图数据库/map_hexes.json')
-  const edgeTable = await readJson(sourceRoot, '地图数据库/map_edges.json')
+  const hexTable = await readJson(projectMapRoot, '地图数据库', 'map_hexes.json')
+  const edgeTable = await readJson(projectMapRoot, '地图数据库', 'map_edges.json')
   const mapTables = { hexTable, edgeTable, bounds: panelBounds(hexTable) }
   const mapSlices = await buildMapSlices(hexTable, edgeTable, panels)
   const supplySources = await buildSupplySources(sourceRoot, scenarios, mapTables)

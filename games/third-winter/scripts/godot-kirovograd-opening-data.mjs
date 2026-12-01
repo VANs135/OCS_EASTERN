@@ -17,8 +17,13 @@ const [root, output = join(dist, 'godot', '09-opening-data.json')] = process.arg
 if (!root) throw new Error('请提供第三冬资料库目录，可另传输出路径')
 
 const SCENARIO = '09-kirovograd-armor-defense'
-const read = async (...parts) =>
-  JSON.parse((await readFile(join(resolve(root), ...parts), 'utf8')).replace(/^\uFEFF/, ''))
+const projectMapRoot = fileURLToPath(new URL('../godot/data/map/', import.meta.url))
+const read = async (...parts) => {
+  const path = parts[0] === '地图数据库'
+    ? join(projectMapRoot, ...parts)
+    : join(resolve(root), ...parts)
+  return JSON.parse((await readFile(path, 'utf8')).replace(/^\uFEFF/, ''))
+}
 
 async function pngSize(path) {
   const handle = await open(path, 'r')

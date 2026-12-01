@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { indexTtwCampaignMap } from '../src/import/campaign-map-index.ts'
 import { prepareCampaignReinforcements } from '../src/import/campaign-reinforcements.ts'
 import { prepareCampaignSetup } from '../src/import/campaign-setup.ts'
@@ -13,7 +14,13 @@ if (!root || !/^0[1-9]-[a-z0-9-]+$/.test(scenario)) {
   throw new Error('Usage: npm run audit:campaign --workspace=@ocs-eastern/third-winter -- <TTW directory> [scenario directory]')
 }
 if (scenario === '08-korsun-pocket') throw new Error('Scorpion uses a separate map. Run audit:scenario-import with scenario 08')
-const read = async (...parts) => JSON.parse((await readFile(join(root, ...parts), 'utf8')).replace(/^\uFEFF/, ''))
+const projectMapRoot = fileURLToPath(new URL('../godot/data/map/', import.meta.url))
+const read = async (...parts) => {
+  const path = parts[0] === '地图数据库'
+    ? join(projectMapRoot, ...parts)
+    : join(root, ...parts)
+  return JSON.parse((await readFile(path, 'utf8')).replace(/^\uFEFF/, ''))
+}
 const scenarioFile = (name) => read('scenarios', scenario, name)
 const [hexes, edges, catalog, setup, arrivals, objectives] = await Promise.all([
   read('地图数据库', 'map_hexes.json'),

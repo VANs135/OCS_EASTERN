@@ -70,6 +70,12 @@ func _worker() -> void:
 	var data_root := OS.get_environment("OCS_DATA_ROOT")
 	if data_root.is_empty():
 		data_root = _resolve_path(str(config.get("data_root", "")))
+	var map_root := OS.get_environment("OCS_MAP_ROOT")
+	if map_root.is_empty() and config.has("map_root"):
+		map_root = _resolve_path(str(config.get("map_root", "")))
+	var asset_root := OS.get_environment("OCS_ASSET_ROOT")
+	if asset_root.is_empty() and config.has("asset_root"):
+		asset_root = _resolve_path(str(config.get("asset_root", "")))
 	var tables := OS.get_environment("OCS_TABLES")
 	if tables.is_empty():
 		tables = _resolve_path(str(config.get("tables", "")))
@@ -85,6 +91,10 @@ func _worker() -> void:
 		"--save=" + save_path,
 		"--seed=" + str(config.get("seed", 20261127)),
 	])
+	if not map_root.is_empty():
+		args.append("--map-root=" + map_root)
+	if not asset_root.is_empty():
+		args.append("--asset-root=" + asset_root)
 	var result := OS.execute_with_pipe(node_path, args, true)
 	if result.is_empty() or int(result.get("pid", -1)) <= 0:
 		call_deferred("_emit_failure", "无法启动 Node：%s" % node_path)

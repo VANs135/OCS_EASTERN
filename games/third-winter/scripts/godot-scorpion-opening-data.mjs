@@ -21,7 +21,9 @@ const dist = fileURLToPath(new URL('../../../dist/', import.meta.url))
 const [root, output = join(dist, 'godot', '08-opening-data.json'), tables = dist] = process.argv.slice(2)
 if (!root) throw new Error('请提供第三冬资料库目录，可另传输出路径和图表目录')
 
-const data = await loadLocalScorpion(resolve(root), resolve(tables))
+const projectMapRoot = fileURLToPath(new URL('../godot/data/map/', import.meta.url))
+const projectAssetRoot = fileURLToPath(new URL('../godot/assets/images/', import.meta.url))
+const data = await loadLocalScorpion(resolve(root), resolve(tables), undefined, projectMapRoot, projectAssetRoot)
 const opening = prepareScorpionOpening(data.setup, data.assets)
 const { catalog, map } = data.assets
 const hexIds = [...map.hexes.keys()]

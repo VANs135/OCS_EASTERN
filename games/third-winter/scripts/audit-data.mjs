@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { basename, dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { barrageColumn } from '@ocs-eastern/series/tables/barrage'
 import { scorpionHexDistance, scorpionHexId, scorpionSetupHex } from '../src/import/hex-id.ts'
 import { indexTtwCampaignMap } from '../src/import/campaign-map-index.ts'
@@ -40,10 +41,13 @@ const args = process.argv.slice(3)
 const scorpionOnly = args.includes('--scorpion-only')
 if (!root) throw new Error('Usage: npm run audit:data --workspace=@ocs-eastern/third-winter -- <TTW directory> [unit directory] [--scorpion-only]')
 const unitRoot = args.find((arg) => !arg.startsWith('--'))
+const projectMapRoot = fileURLToPath(new URL('../godot/data/map/', import.meta.url))
 const readAt = async (folder, ...path) => JSON.parse((await readFile(join(folder, ...path), 'utf8')).replace(/^\uFEFF/, ''))
-const read = (...path) => readAt(root, ...path)
+const read = (...path) => path[0] === '地图数据库'
+  ? readAt(projectMapRoot, ...path)
+  : readAt(root, ...path)
 const [{ catalog: { definitions, aliases, rawIds }, setup, arrivals: reinforcement, map }, campaign] = await Promise.all([
-  loadScorpionFiles(root, unitRoot, (file) => readAt(file)),
+  loadScorpionFiles(root, unitRoot, (file) => readAt(file), projectMapRoot),
   scorpionOnly ? null : Promise.all([read('地图数据库', 'map_hexes.json'), read('地图数据库', 'map_edges.json')]),
 ])
 const campaignMap = campaign && indexTtwCampaignMap(...campaign).diagnostics

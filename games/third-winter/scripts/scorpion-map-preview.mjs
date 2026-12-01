@@ -33,14 +33,16 @@ if (!root) throw new Error('Usage: preview:map -- <TTW directory> [unit director
 const renderOption = options.find((arg) => arg.startsWith('--render=') || arg.startsWith('--render-aid='))
 const renderIndex = options.find((arg) => arg.startsWith('--frame='))?.slice('--frame='.length)
 const unitRoot = options.find((arg) => !arg.startsWith('--'))
+const projectMapRoot = fileURLToPath(new URL('../godot/data/map/', import.meta.url))
+const projectAssetRoot = fileURLToPath(new URL('../godot/assets/images/', import.meta.url))
 const json = async (...path) => JSON.parse((await readFile(join(...path), 'utf8')).replace(/^\uFEFF/, ''))
 const [calibration, { catalog, setup, arrivals, map: groundMap }] = await Promise.all([
-  json(root, '地图标定', 'hex-calib-瓶中蝎.json'),
-  loadScorpionFiles(root, unitRoot, json),
+  json(projectMapRoot, '地图标定', 'hex-calib-瓶中蝎.json'),
+  loadScorpionFiles(root, unitRoot, json, projectMapRoot),
 ])
 const surface = calibratedSurface(calibration)
 const boxes = scorpionSurfaceBoxes(surface)
-const imageDirectory = resolve(root, 'vmod', 'images')
+const imageDirectory = resolve(projectAssetRoot)
 const map = join(imageDirectory, 'Scorpion-Map-200929.png')
 const aid = { ...scorpionSovietAid, path: join(imageDirectory, scorpionSovietAid.asset) }
 const { before, axisConfirmed, started } = sampleScorpionOpening(setup, { map: groundMap, catalog })

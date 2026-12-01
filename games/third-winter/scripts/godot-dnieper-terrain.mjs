@@ -16,8 +16,13 @@ const [root, output = join(dist, 'godot', '01-terrain.json'), openingPath = join
 if (!root) throw new Error('请提供第三冬资料库目录，可另传输出路径与 01 初设包路径')
 
 const SCENARIO = '01-dnepr-battles'
-const read = async (...parts) =>
-  JSON.parse((await readFile(join(resolve(root), ...parts), 'utf8')).replace(/^\uFEFF/, ''))
+const projectMapRoot = fileURLToPath(new URL('../godot/data/map/', import.meta.url))
+const read = async (...parts) => {
+  const path = parts[0] === '地图数据库'
+    ? join(projectMapRoot, ...parts)
+    : join(resolve(root), ...parts)
+  return JSON.parse((await readFile(path, 'utf8')).replace(/^\uFEFF/, ''))
+}
 const [hexes, edges, openingRaw] = await Promise.all([
   read('地图数据库', 'map_hexes.json'), read('地图数据库', 'map_edges.json'),
   readFile(resolve(openingPath), 'utf8'),

@@ -14,7 +14,7 @@ import { auxiliaryCardFiles } from '../../src/view/scorpion-auxiliary-cards.ts'
 // OCS v4.3 通规表只从通规层取；OCS_V43_* 环境变量仅作本机构建期覆盖。
 const seriesTables = fileURLToPath(new URL('../../../../packages/series/data/tables/', import.meta.url))
 
-export async function loadLocalScorpion(root, tables, unitRoot) {
+export async function loadLocalScorpion(root, tables, unitRoot, mapRoot = root, assetRoot) {
   const data = new Map()
   async function json(path, optional = false) {
     let raw
@@ -26,8 +26,8 @@ export async function loadLocalScorpion(root, tables, unitRoot) {
     return JSON.parse(raw.toString('utf8').replace(/^\uFEFF/, ''))
   }
   const [{ map, catalog, setup, arrivals: arrivalsData, schema, breakdownCounts }, calibration, table, barrage, facilityBarrage, breakdownData] = await Promise.all([
-    loadScorpionFiles(root, unitRoot, json),
-    json(join(root, '地图标定', 'hex-calib-瓶中蝎.json')),
+    loadScorpionFiles(root, unitRoot, json, mapRoot),
+    json(join(mapRoot, '地图标定', 'hex-calib-瓶中蝎.json')),
     json(process.env.OCS_V43_CRT || join(seriesTables, 'ocs-v43-crt.json')),
     json(process.env.OCS_V43_BARRAGE || join(seriesTables, 'ocs-v43-barrage.json')),
     json(process.env.OCS_V43_FACILITY || join(seriesTables, 'ocs-v43-facility.json')),
@@ -37,7 +37,7 @@ export async function loadLocalScorpion(root, tables, unitRoot) {
   const liveBreakdownCards = new Set([...(breakdowns?.boxes.keys() ?? [])].map((id) => `${catalog.definitions.get(id).source.side}-breakdowns`))
   const arrivals = scorpionArrivalCatalog(arrivalsData, catalog.aliases)
   const surface = calibratedSurface(calibration)
-  const imageDirectory = resolve(root, 'vmod', 'images')
+  const imageDirectory = assetRoot ? resolve(assetRoot) : resolve(root, 'vmod', 'images')
   const artwork = join(imageDirectory, 'Scorpion-Map-200929.png')
   const aid = { ...scorpionSovietAid, path: join(imageDirectory, scorpionSovietAid.asset) }
   await Promise.all([access(artwork), access(aid.path)])

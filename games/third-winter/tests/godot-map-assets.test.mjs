@@ -4,6 +4,8 @@ import { test } from 'node:test'
 
 const distDir = new URL('../../../dist/godot/', import.meta.url)
 const assetsDir = new URL('../godot/assets/images/', import.meta.url)
+const mapDbDir = new URL('../godot/data/map/', import.meta.url)
+const projectDir = new URL('../godot/', import.meta.url)
 const openingFiles = [
   '01-opening-data.json', '02-opening-data.json', '03-opening-data.json',
   '04-opening-data.json', '05-opening-data.json', '06-opening-data.json',
@@ -26,4 +28,19 @@ test('开局包的地图与辅助图都指向项目内 assets/images', () => {
         `${file} 辅助图不得越出 assets/images：${asset}`)
     }
   }
+})
+
+test('地图库与桥接默认路径都在项目内', () => {
+  for (const file of [
+    '地图数据库/map_hexes.json', '地图数据库/map_edges.json',
+    '地图数据库/map_hexes_scorpion.json', '地图数据库/map_edges_scorpion.json',
+    '地图标定/hex-calib-瓶中蝎.json',
+  ]) {
+    assert.ok(existsSync(new URL(file, mapDbDir)), `地图库文件存在：${file}`)
+  }
+  const config = JSON.parse(readFileSync(new URL('bridge.config.json', projectDir), 'utf8'))
+  assert.equal(config.map_root, 'data/map')
+  assert.equal(config.asset_root, 'assets/images')
+  assert.ok(existsSync(new URL('地图数据库/map_hexes.json', new URL(`${config.map_root}/`, projectDir))))
+  assert.ok(existsSync(new URL('4-Map-Composite-Final.png', new URL(`${config.asset_root}/`, projectDir))))
 })

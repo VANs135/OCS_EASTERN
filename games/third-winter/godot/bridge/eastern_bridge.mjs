@@ -14,6 +14,8 @@ const absolute = (value, base) => isAbsolute(value) ? value : resolve(base, valu
 
 const engineDir = resolve(arg('engine-dir', resolve(here, '../../..')))
 const dataRoot = absolute(arg('data-root', 'D:/war game/OCS各作数据库/OCS第三个冬天'), engineDir)
+const mapRoot = absolute(arg('map-root', resolve(engineDir, 'games/third-winter/godot/data/map')), engineDir)
+const assetRoot = absolute(arg('asset-root', resolve(engineDir, 'games/third-winter/godot/assets/images')), engineDir)
 const tables = absolute(arg('tables', resolve(engineDir, 'dist')), engineDir)
 const savePath = absolute(arg('save', 'E:/OCS/工作文件/eastern-godot-save.json'), engineDir)
 const seed = Number(arg('seed', '20261127'))
@@ -29,7 +31,7 @@ function send(message) {
 
 let controller
 try {
-  const data = await loadLocalScorpion(dataRoot, tables)
+  const data = await loadLocalScorpion(dataRoot, tables, undefined, mapRoot, assetRoot)
   controller = await openLocalScorpion(data, savePath, seed)
   send({ id: 0, ok: true, bootstrap: true, model: data.model, view: projectLocalScorpion(controller.view()) })
 } catch (error) {
