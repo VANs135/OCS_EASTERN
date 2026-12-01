@@ -115,6 +115,7 @@ function readUnit(value: unknown, kind: CatalogKind, file: string): BackupUnit {
     abilities: [...runtimeAbilities],
     ...(typeof row.multi_instance === 'boolean' ? { multiInstance: row.multi_instance } : {}),
     ...(typeof row.instance_pool === 'string' ? { instancePool: row.instance_pool } : {}),
+    ...(row.organic_truck === true ? { organicTruck: true } : {}),
     faces: {
       combat: readFace(row.front, row.defensiveOnly === true, `${label} · front`),
       move: readFace(row.back, row.defensiveOnly === true, `${label} · back`),
